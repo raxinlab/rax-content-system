@@ -1,0 +1,59 @@
+# Configuración de raxcs. `raxcs init` la copia como config.toml; edítala con tu nicho.
+# Todo lo que hay aquí es un EJEMPLO: ningún número de este archivo es un dato medido.
+# No hace falta ninguna clave de API.
+
+[channel]
+name = "Mi canal"                       # aparece en el título del panel
+
+[paths]
+data_dir = "data"                       # relativo a la carpeta de este archivo
+output_dir = "output"
+
+[goal]
+# Tu meta y tu presupuesto de tiempo. Son valores de ejemplo: pon los tuyos.
+monthly_views_target = 100000           # vistas al mes que quieres de la biblioteca evergreen
+hours_per_week = 10                     # horas a la semana que le dedicas
+# Escenarios HIPOTÉTICOS: solo se usan con `raxcs goal --escenarios` y salen marcados como supuestos.
+# El v real sale de `raxcs goal --csv` y el ritmo real de `raxcs horas`.
+scenario_views_per_video = [1000, 2500, 5000, 10000]
+scenario_evergreen_per_month = [2, 4]
+
+[mix]
+evergreen_share = 0.8                   # parte evergreen de la selección semanal (0 a 1)
+slate_size = 10                         # ideas en la selección semanal
+# Fuerza el tipo de una fuente si las reglas se equivocan:
+# source_kind = { hackernews = "trend", mis_palabras = "evergreen" }
+
+[scoring]
+w_demand = 0.40
+w_fit = 0.35
+w_fresh = 0.25
+w_competition = 0.20
+half_life_days = 14                     # una tendencia pierde la mitad de su valor en ~2 semanas
+evergreen_half_life_days = 365
+use_embeddings = false                  # true necesita: pip install sentence-transformers
+
+[niche]
+description = "Programación y matemáticas explicadas con proyectos reales: código, demos y la matemática detrás."
+own_titles = []                         # títulos de tus videos: afinan la relevancia
+# peso = qué tan central es la palabra para tu canal. Las tildes no importan.
+keywords = { python = 2, programacion = 2, algoritmo = 2, matematicas = 2, estadistica = 1.5, "machine learning" = 1.5, api = 1, sql = 1, datos = 1 }
+exclude = ["giveaway", "casino", "apuestas"]
+
+[sources]
+# @handles o ids UC... de canales que quieras vigilar. Vacío por defecto: pon canales que existan.
+youtube_channels = []
+hn_queries = ["python", "algorithms", "machine learning"]
+github_queries = ["python tutorial", "algorithms"]
+csv_files = []                          # tus exportaciones reales: title,url,engagement[,competition,kind,published,metric]
+
+[shorts]
+hook_words = []                         # palabras extra que hacen buen gancho en tu nicho
+
+# Temas para ver si la demanda es estable o un pico: nombre = título del artículo en Wikipedia.
+# Revisa que cada artículo exista en el idioma de _lang.
+[topics]
+_lang = "es"
+"python" = "Python"
+"búsqueda binaria" = "Búsqueda binaria"
+"aprendizaje automático" = "Aprendizaje automático"

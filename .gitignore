@@ -1,0 +1,37 @@
+# Tu configuración y tus datos: nunca van al repositorio
+config.toml
+data/
+output/
+projects/
+privado/
+REQUISITOS.md
+*.db
+*.db-journal
+
+# Grabaciones, audio y voces (incluida cualquier voz clonada)
+*.mp4
+*.mov
+*.mkv
+*.wav
+*.mp3
+*.m4a
+*.flac
+*.aac
+voces/
+voice/
+*.segments.json
+*.cuts.json
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+
+# Notas de trabajo y sistema
+.task-notes/
+.DS_Store
+Thumbs.db

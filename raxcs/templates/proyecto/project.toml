@@ -1,0 +1,60 @@
+# Proyecto de EJEMPLO. Cópialo a projects/<tu-video>/project.toml y cámbialo.
+# Los tiempos de las secciones son el plan; `raxcs chapters` los confirma con la grabación.
+
+[video]
+working_title = "Búsqueda binaria: encuentra un número en 20 pasos entre un millón"
+kind = "evergreen"                      # evergreen | trend
+target_minutes = 8
+voice = "real"                          # real | clone_fixes | clone_main
+finance_topic = false                   # true añade "No es asesoría financiera"
+language = "Español"
+promise = "Entender por qué la búsqueda binaria necesita tan pocos pasos, con código que puedes correr."
+demo = "Un script en Python cuenta los pasos para listas de 10, 1.000 y 1.000.000 elementos"
+own_take = "La idea importante no es el código sino el invariante: si lo entiendes, no te equivocas en los bordes"
+hook = "Piensa un número entre uno y un millón. Lo adivino en veinte preguntas o menos. Te enseño cómo, y el error que casi todos cometen al programarlo."
+title_options = [
+  "Búsqueda binaria: 20 pasos para encontrar un número entre un millón",
+  "El algoritmo que adivina tu número en 20 preguntas",
+]
+tags = ["búsqueda binaria", "algoritmos", "python", "programación"]
+description_lead = "Cómo funciona la búsqueda binaria, por qué tarda tan poco y el error de bordes que casi todos cometen."
+disclaimer = ""
+
+[links]
+repo = ""
+site = ""
+
+[[sections]]
+start = 0
+title = "Adivino tu número"
+notes = "El gancho: el reto y el resultado antes de explicar."
+show = "Tu cara y el contador de preguntas"
+
+[[sections]]
+start = 40
+title = "La idea: partir por la mitad"
+cues = ["mitad", "partir"]
+notes = "Cada pregunta descarta la mitad. Mostrarlo con una lista ordenada."
+
+[[sections]]
+start = 120
+title = "Por qué son 20 pasos"
+cues = ["logaritmo", "veinte pasos", "dos a la"]
+notes = "2 elevado a 20 pasa del millón; log2(n)."
+
+[[sections]]
+start = 220
+title = "El código en Python"
+cues = ["codigo", "python", "funcion"]
+notes = "La función y el invariante bajo <= alto."
+show = "El editor con el script"
+
+[[sections]]
+start = 340
+title = "El error de los bordes"
+cues = ["error", "bordes", "infinito"]
+notes = "mitad + 1 y mitad - 1; qué pasa si no."
+
+[[sources]]
+label = "Búsqueda binaria (Wikipedia)"
+url = "https://es.wikipedia.org/wiki/B%C3%BAsqueda_binaria"

@@ -1,0 +1,596 @@
+"""raxcs command line. Run `python -m raxcs --help` (or `raxcs --help` after pip install)."""
+from __future__ import annotations
+
+import argparse
+import json
+import shutil
+import sqlite3
+import sys
+from pathlib import Path
+
+from . import __version__, analytics, brief, goal, ideas, media, publish, signals
+from .config import data_dir, load_config, out_dir, resolve_path, template_text, validate_config
+from .db import connect, file_ref, history, now_iso, record, snapshot, upsert_ideas
+from .errors import UserError
+
+STAGES = ["ideas", "guion", "grabacion", "edicion", "miniatura", "publicacion", "shorts", "analisis"]
+
+
+_OPEN: list[sqlite3.Connection] = []
+
+
+def _db(cfg):
+    con = connect(data_dir(cfg) / "raxcs.db")
+    _OPEN.append(con)
+    return con
+
+
+def _projects_dir(cfg) -> Path:
+    return resolve_path(cfg, cfg.get("paths", {}).get("projects_dir", "projects"))
+
+
+def _project_path(cfg, name_or_path: str) -> Path:
+    """A project can be given as a path (file or folder) or as a name under projects/."""
+    p = Path(name_or_path)
+    if p.exists():
+        return p
+    cand = _projects_dir(cfg) / name_or_path
+    return cand if cand.exists() else p
+
+
+# ---------- setup ----------
+
+def cmd_init(a, cfg):
+    dest = Path(a.dir).resolve()
+    dest.mkdir(parents=True, exist_ok=True)
+    conf = dest / "config.toml"
+    if conf.exists() and not a.force:
+        raise UserError(f"Ya existe {conf}. Usa --force para reemplazarlo")
+    conf.write_text(template_text(), encoding="utf-8")
+    ex = dest / "projects" / "ejemplo" / "project.toml"
+    if not ex.exists():
+        ex.parent.mkdir(parents=True, exist_ok=True)
+        ex.write_text(template_text("proyecto/project.toml"), encoding="utf-8")
+    for d in ("data", "output"):
+        (dest / d).mkdir(exist_ok=True)
+    print(f"Listo en {dest}:\n  config.toml        edítalo con tu nicho, tus fuentes y tu meta\n"
+          f"  projects/ejemplo/  un proyecto de video de ejemplo\n"
+          f"Siguiente: `raxcs doctor` para revisar qué tienes instalado.")
+
+
+def cmd_new(a, cfg):
+    name = a.name.strip().replace(" ", "-")
+    if not name or any(c in name for c in "/\\:") or name.startswith("."):
+        raise UserError("Usa un nombre simple para el proyecto, sin barras")
+    d = _projects_dir(cfg) / name
+    f = d / "project.toml"
+    if f.exists():
+        raise UserError(f"Ya existe {f}")
+    d.mkdir(parents=True, exist_ok=True)
+    text = template_text("proyecto/project.toml")
+    if a.title:
+        text = text.replace('working_title = "Búsqueda binaria: encuentra un número en 20 pasos entre un millón"',
+                            f"working_title = {json.dumps(a.title, ensure_ascii=False)}", 1)
+    f.write_text(text, encoding="utf-8")
+    print(f"Proyecto en {f}. Es el ejemplo: reemplaza cada campo con tu video.")
+
+
+def cmd_doctor(a, cfg):
+    ok = True
+
+    def line(good, label, note=""):
+        print(f"  {'✓' if good else '✗'} {label}{(': ' + note) if note else ''}")
+
+    def opt(good, label, note=""):
+        print(f"  {'✓' if good else '·'} {label}{(': ' + note) if note else ''}")
+
+    print(f"raxcs {__version__}")
+    py = sys.version_info >= (3, 11)
+    line(py, f"Python {sys.version.split()[0]}", "" if py else "se necesita 3.11 o más nuevo")
+    ok &= py
+    line(True, "Configuración", cfg["_path"] + (" (corre `raxcs init` para tener la tuya)" if cfg.get("_example") else ""))
+    problems = validate_config(cfg)
+    for pr in problems:
+        line(False, "config", pr)
+    ok &= not problems
+    try:
+        con = _db(cfg)
+        con.execute("SELECT 1")
+        line(True, "Base de datos", str(data_dir(cfg) / "raxcs.db"))
+    except (sqlite3.Error, UserError) as exc:
+        line(False, "Base de datos", str(exc))
+        ok = False
+    print("Opcional (solo para los comandos que lo usan):")
+    has_ff = bool(shutil.which("ffmpeg"))
+    opt(has_ff, "ffmpeg", "cut, shorts --render, pruebas de audio" if has_ff else "falta: lo necesitan cut y shorts --render")
+    for mod, pkg, use in (("faster_whisper", "faster-whisper", "transcribe"),
+                          ("sentence_transformers", "sentence-transformers", "use_embeddings = true")):
+        try:
+            __import__(mod)
+            opt(True, pkg, use)
+        except ImportError:
+            opt(False, pkg, f"no instalado; lo usa {use}")
+    try:
+        import urllib.request
+        with urllib.request.urlopen("http://localhost:11434/api/tags", timeout=2) as r:
+            models = [m.get("name") for m in json.loads(r.read()).get("models", [])]
+        opt(True, "Ollama", ", ".join(models) or "abierto, sin modelos descargados")
+    except Exception:
+        opt(False, "Ollama", "no responde en localhost:11434; lo usa brief --llm ollama")
+    if not ok:
+        raise UserError("Hay problemas que corregir arriba")
+
+
+# ---------- ideas and topics ----------
+
+def cmd_ideas(a, cfg):
+    src = cfg.get("sources", {})
+    items = []
+    if not a.offline:
+        print("Buscando ideas en las fuentes públicas…")
+        items += ideas.fetch_youtube(src.get("youtube_channels", []))
+        items += ideas.fetch_hackernews(src.get("hn_queries", []))
+        items += ideas.fetch_github(src.get("github_queries", []))
+        if not items:
+            ideas.warn("ninguna fuente de internet respondió; sigo con tus CSV")
+    for c in a.csv or []:
+        items += ideas.load_csv(c, label=Path(c).stem)
+    for c in src.get("csv_files", []):
+        p = resolve_path(cfg, c)
+        if p.exists():
+            items += ideas.load_csv(p, label=p.stem)
+        else:
+            ideas.warn(f"el CSV {p} de sources.csv_files no existe; lo salto")
+    if not items:
+        raise UserError("No hay ideas: revisa la conexión o pasa un CSV con --csv")
+    con = _db(cfg)
+    snapshot(con, items)
+    for it in items:
+        if it["source"].startswith("youtube"):
+            vel, acc = signals.velocity_accel(history(con, it["url"]))
+            it["velocity"], it["accel"] = vel, acc
+    ranked = ideas.score_ideas(items, cfg)
+    if not ranked:
+        raise UserError("Todas las ideas quedaron fuera por niche.exclude o no tenían título")
+    mix = cfg.get("mix", {})
+    share, n = mix.get("evergreen_share", 0.8), mix.get("slate_size", 10)
+    slate = ideas.build_slate(ranked, n, share)
+    new = upsert_ideas(con, ranked)
+    out = Path(a.out) if a.out else out_dir(cfg) / "ideas.md"
+    out.write_text(ideas.slate_markdown(slate, share, n) + "\n" + ideas.to_markdown(ranked, a.top), encoding="utf-8")
+    print(f"{len(ranked)} ideas ({new} nuevas). Lista en {out}")
+
+
+def cmd_topics(a, cfg):
+    topics = dict(cfg.get("topics", {}))
+    lang = topics.pop("_lang", "es")
+    series = {}
+    if a.series:
+        series = media.load_json(a.series, "series de temas")
+        if not isinstance(series, dict):
+            raise UserError("--series debe ser un JSON {tema: [vistas diarias]}")
+        for name in series:
+            topics.setdefault(name, name)
+    if not topics:
+        raise UserError("No hay temas: agrega [topics] al config (nombre = \"Artículo de Wikipedia\") o usa --series")
+    lines = ["# Temas: demanda estable o pico", "",
+             f"Leído {now_iso()[:10]}. Fuente por tema en la última columna. Evergreen = demanda estable; "
+             "tendencia = pico o crecimiento fuerte; mixto = ni estable ni pico. Es interés público en Wikipedia "
+             "(o tu serie), no búsquedas de YouTube.", "",
+             "| Tema | Tipo | Vistas/día | Variación semanal (CV) | Crecimiento %/semana | Aceleración | Pico (z) | Fuente |",
+             "|---|---|---|---|---|---|---|---|"]
+    con = _db(cfg)
+    for name, article in topics.items():
+        try:
+            if name in series:
+                daily = [float(x) for x in series[name]]
+                src = f"archivo {file_ref(a.series)}"
+            else:
+                daily = signals.fetch_wikipedia_daily(article, lang)
+                src = f"Wikimedia Pageviews API, {lang}.wikipedia/{article}"
+        except (TypeError, ValueError) as exc:
+            ideas.warn(f"{name}: la serie no son números ({exc})")
+            lines.append(f"| {name} | sin dato | | | | | | serie inválida |")
+            continue
+        except Exception as exc:  # network or API error: say so, never fill in
+            ideas.warn(f"[wikipedia] {name}: {exc}")
+            lines.append(f"| {name} | sin dato | | | | | | no se pudo leer |")
+            continue
+        if len(daily) < 28:
+            lines.append(f"| {name} | sin dato (solo {len(daily)} días; hacen falta 28) | | | | | | {src} |")
+            continue
+        f = signals.ts_features(daily)
+        record(con, [{"platform": "wikipedia" if name not in series else "archivo", "entity": article,
+                      "entity_title": name, "metric": "pageviews_dia", "value": f["level"], "unit": "vistas/día",
+                      "kind": "derived", "source": src, "period": f"últimos {len(daily)} días", "fetched_at": now_iso(),
+                      "inputs": {"formula": "promedio diario del periodo; cv, pendiente y pico según signals.ts_features",
+                                 **{k: round(v, 4) for k, v in f.items()}}}])
+        kind = signals.classify_series(f)
+        lines.append(f"| {name} | {kind} | {f['level']:,.0f} | {f['cv_weekly']:.2f} | {f['slope_pct_week']:+.1f} | "
+                     f"{f['accel']:+.3f} | {f['spike_z']:+.1f} | {src} |")
+    out = out_dir(cfg) / "topics.md"
+    out.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print("\n".join(lines))
+    print(f"\nGuardado en {out}")
+
+
+# ---------- one video ----------
+
+def cmd_brief(a, cfg):
+    p = brief.load_project(_project_path(cfg, a.project))
+    d = Path(p["_dir"])
+    niche = cfg.get("niche", {}).get("description", "")
+    (d / "brief.md").write_text(brief.brief_markdown(p), encoding="utf-8")
+    (d / "prompt.txt").write_text(brief.llm_prompt(p, niche), encoding="utf-8")
+    print(f"Brief en {d / 'brief.md'}; prompt para un modelo en {d / 'prompt.txt'}")
+    for prob in brief.check_authenticity(p):
+        print("  ⚠", prob)
+    if a.llm == "ollama":
+        draft = brief.draft_with_ollama(p, model=a.model, niche=niche)
+        (d / "draft.md").write_text(draft, encoding="utf-8")
+        print(f"Borrador del modelo local en {d / 'draft.md'}. Corrígelo antes de grabar.")
+
+
+def cmd_transcribe(a, cfg):
+    segs = media.transcribe(a.media, a.model, a.lang)
+    base = Path(a.out) if a.out else Path(a.media).with_suffix("")
+    media.save_json(segs, base.with_name(base.name + ".segments.json"))
+    base.with_name(base.name + ".srt").write_text(media.to_srt(segs), encoding="utf-8")
+    base.with_name(base.name + ".txt").write_text("\n".join(s["text"] for s in segs), encoding="utf-8")
+    print(f"{len(segs)} segmentos → {base}.segments.json / .srt / .txt")
+    if not segs:
+        print("  ⚠ No se oyó voz. Revisa el audio o el idioma (--lang)")
+
+
+def cmd_cut(a, cfg):
+    sil, dur = media.detect_silences(a.media, a.noise, a.min_silence)
+    keep = media.keep_segments(sil, dur)
+    kept = sum(b - x for x, b in keep)
+    base = Path(a.media).with_suffix("")
+    out_json = base.with_name(base.name + ".cuts.json")
+    media.save_json({"media": Path(a.media).name, "duration": dur, "silences": sil, "keep": keep,
+                     "settings": {"noise_db": a.noise, "min_silence": a.min_silence}}, out_json)
+    print(f"Duración {dur:.1f}s → {kept:.1f}s sin silencios ({100 * (1 - kept / dur):.0f}% menos). Lista en {out_json}")
+    if not keep:
+        print("  ⚠ Todo el archivo quedó como silencio: baja --noise (p. ej. -45)")
+    if a.render:
+        out = base.with_name(base.name + "_cut" + (Path(a.media).suffix or ".mp4"))
+        media.render_cut(a.media, keep, out)
+        print(f"Video cortado en {out}")
+
+
+def cmd_chapters(a, cfg):
+    p = brief.load_project(_project_path(cfg, a.project))
+    segs = media.load_segments(a.segments)
+    ch = media.chapters_from_transcript(segs, p.get("sections", []))
+    d = Path(p["_dir"])
+    (d / "chapters.txt").write_text(media.chapters_text(ch), encoding="utf-8")
+    hooks = cfg.get("shorts", {}).get("hook_words", [])
+    shorts = media.shorts_candidates(segs, hook_words=hooks)
+    media.save_json(shorts, d / "shorts.json")
+    for c in ch:
+        print(f"  {media.chapters_text([c])}   ({c['how']})")
+    for e in media.validate_chapters(ch):
+        print("  ⚠", e)
+    unconfirmed = [c["title"] for c in ch if c["how"] == "plan, sin confirmar"]
+    if unconfirmed:
+        print(f"  ⚠ {len(unconfirmed)} capítulos usan el tiempo del plan porque no se oyó su palabra clave: revísalos antes de publicar")
+    print(f"Capítulos en {d / 'chapters.txt'}; {len(shorts)} candidatos a Shorts en {d / 'shorts.json'}")
+
+
+def cmd_shorts(a, cfg):
+    p = brief.load_project(_project_path(cfg, a.project))
+    d = Path(p["_dir"])
+    cands = publish.load_shorts(d)
+    if not cands:
+        raise UserError(f"No hay {d / 'shorts.json'}: corre `raxcs chapters` primero")
+    pick = a.n or list(range(1, len(cands) + 1))
+    bad = [i for i in pick if not 1 <= i <= len(cands)]
+    if bad:
+        raise UserError(f"Hay {len(cands)} candidatos; no existe el número {bad[0]}")
+    segs = media.load_segments(a.segments) if a.segments else None
+    out = d / "shorts"
+    out.mkdir(exist_ok=True)
+    limit = publish.LIMITS["short_max_seconds"]
+    for i in pick:
+        c = cands[i - 1]
+        dur = c["end"] - c["start"]
+        print(f"  Short {i}: {c['start']:.1f}s a {c['end']:.1f}s ({dur:.0f} s)" + (f"  ⚠ pasa de {limit} s" if dur > limit else ""))
+        if segs:
+            (out / f"short{i}.srt").write_text(media.to_srt(media.segments_between(segs, c["start"], c["end"])), encoding="utf-8")
+        if a.render:
+            media.render_short(a.media, c["start"], c["end"], out / f"short{i}.mp4")
+    made = (["subtítulos .srt"] if segs else []) + (["videos 9:16"] if a.render else [])
+    print(f"En {out}: " + (", ".join(made) if made else "nada que generar; usa --segments y/o --render"))
+
+
+def cmd_resolve(a, cfg):
+    from . import resolve
+    p = brief.load_project(_project_path(cfg, a.project))
+    segs = media.load_segments(a.segments)
+    keep, cuts = None, None
+    if a.cuts:
+        cuts = media.load_json(a.cuts, "lista de cortes")
+        if not isinstance(cuts, dict) or "keep" not in cuts:
+            raise UserError(f"{a.cuts} no es una lista de cortes de `raxcs cut`")
+        keep = [tuple(k) for k in cuts["keep"]]
+    if a.clip:
+        clip = a.clip
+    elif cuts and cuts.get("media"):
+        clip = cuts["media"]
+    elif a.cuts:
+        clip = Path(a.cuts).name.replace(".cuts.json", "") + ".mp4"
+    else:
+        clip = "grabacion.mp4"
+    res = resolve.build(p, segs, keep, clip, a.fps)
+    d = resolve.write(res["files"], Path(p["_dir"]) / "resolve")
+    for w in res["avisos"]:
+        print("  ⚠", w)
+    print(f"Archivos para DaVinci Resolve en {d}: " + ", ".join(res["files"]) + ". Pasos en LEEME.txt")
+
+
+def cmd_publish(a, cfg):
+    p = brief.load_project(_project_path(cfg, a.project))
+    d = Path(p["_dir"])
+    ch_file = d / "chapters.txt"
+    pack, errs = publish.build_pack(p, ch_file.read_text(encoding="utf-8") if ch_file.exists() else "")
+    (d / "upload_pack.md").write_text(pack, encoding="utf-8")
+    print(f"Paquete en {d / 'upload_pack.md'} (no se sube nada).")
+    for e in errs:
+        print("  ⚠", e)
+    if errs and a.strict:
+        raise UserError(f"{len(errs)} cosas por corregir antes de subir")
+
+
+# ---------- numbers ----------
+
+def cmd_dashboard(a, cfg):
+    rows = analytics.load_studio_csv(a.csv)
+    if not rows:
+        raise UserError(f"{a.csv} no tiene filas de videos")
+    data = analytics.enrich(rows)
+    ref, fetched = file_ref(a.csv), now_iso()
+    no_data = [k for k in analytics.ALIASES if all(r.get(k) is None for r in rows) and k not in ("video_id", "title", "published")]
+    data["provenance"] = {"Fuente": "YouTube Studio, exportación CSV", "Archivo": ref,
+                          "Periodo": a.period or "sin dato (pásalo con --period)", "Leído por el sistema": fetched,
+                          "Columnas sin dato": ", ".join(no_data) or "ninguna"}
+    record(_db(cfg), analytics.to_metrics(rows, ref, fetched, a.period))
+    exps = analytics.load_experiments(a.experiments) if a.experiments else None
+    if exps is not None:
+        data["provenance"]["Pruebas A/B"] = file_ref(a.experiments)
+    out = Path(a.out) if a.out else out_dir(cfg) / "dashboard.html"
+    title = f"{cfg.get('channel', {}).get('name', 'Mi canal')}: panel del canal"
+    out.write_text(analytics.render_dashboard(data, exps, title), encoding="utf-8")
+    print(f"Panel en {out} ({len(rows)} videos). Ábrelo en el navegador.")
+
+
+def cmd_goal(a, cfg):
+    g = cfg.get("goal", {})
+    target = a.target or g.get("monthly_views_target")
+    if not target or target <= 0:
+        raise UserError("Falta la meta: pon goal.monthly_views_target en el config o usa --target")
+    hours_week = a.hours_week or g.get("hours_per_week")
+    share = cfg.get("mix", {}).get("evergreen_share", 0.8)
+    con = _db(cfg)
+    measured = []
+    v_opts = list(a.v or [])
+    if a.csv:
+        v, n, unread = goal.v_from_studio(analytics.load_studio_csv(a.csv))
+        if unread:
+            print(f"  ⚠ {unread} videos sin fecha legible quedaron fuera del cálculo de v")
+        if v:
+            measured.append(f"v = {v:,.0f} vistas al mes por video: mediana de {n} videos tuyos con más de 90 días ({file_ref(a.csv)})")
+            v_opts = sorted(set(v_opts + [round(v)]))
+        else:
+            print("Tu exportación no tiene videos de más de 90 días con vistas: todavía no hay v medido.")
+    hrs = [r[0] for r in con.execute(
+        "SELECT SUM(value) FROM metrics WHERE metric='horas_trabajo' GROUP BY entity HAVING MAX(entity_title='terminado')")]
+    per = list(a.per_month or [])
+    if hrs and not hours_week:
+        print("  ⚠ Hay horas registradas pero no sé cuántas horas a la semana tienes: pon goal.hours_per_week o --hours-week")
+    elif hrs:
+        cap, n_cap = goal.capacity(hours_week, hrs)
+        measured.append(f"capacidad = {cap:.1f} videos largos al mes con {hours_week:g} h/semana "
+                        f"(mediana de horas de {n_cap} videos terminados, de tu registro `raxcs horas`)")
+        per = sorted(set(per + [round(cap * share, 1)]))
+    if a.escenarios:
+        v_opts = sorted(set(v_opts + g.get("scenario_views_per_video", [])))
+        per = sorted(set(per + g.get("scenario_evergreen_per_month", [])))
+    if any(x <= 0 for x in v_opts + per):
+        raise UserError("--v y --per-month deben ser mayores que 0")
+    if not v_opts or not per:
+        print("No hay datos suficientes para proyectar, y el sistema no los inventa. Falta:")
+        if not v_opts:
+            print("  - v: exporta de YouTube Studio tus videos evergreen y corre `raxcs goal --csv archivo.csv`")
+        if not per:
+            print("  - ritmo: registra horas por video con `raxcs horas`, o escribe un ritmo con --per-month")
+        print("Para ver escenarios hipotéticos (no datos) usa --escenarios.")
+        return
+    print("PROYECCIÓN, no dato. Entradas:")
+    print(f"  meta: {target:,.0f} vistas al mes solo de la biblioteca evergreen ({round(share * 100)}% de lo que publicas)")
+    for m_ in measured:
+        print(f"  medido: {m_}")
+    typed = [x for x in v_opts if not any(f"{x:,.0f}" in m_ for m_ in measured)]
+    if typed:
+        print(f"  supuesto: v = {', '.join(f'{x:,.0f}' for x in typed)} (escenarios que escribiste o del config, no medidos)")
+    print(f"  supuesto: cada video llega a su nivel con rampa de 2 meses; crecimiento {a.growth:g}% al mes")
+    print(f"  ritmo evergreen al mes: {', '.join(f'{p:g}' for p in per)}\n")
+    print(goal.table(target, per, v_opts, growth_pct=a.growth))
+    record(con, [{"platform": "raxcs", "entity": "meta", "metric": "proyeccion_meta", "value": None, "kind": "projection",
+                  "source": "raxcs goal", "fetched_at": now_iso(),
+                  "inputs": {"target": target, "v": v_opts, "per_month": per, "growth_pct": a.growth, "measured": measured}}])
+
+
+def cmd_horas(a, cfg):
+    con = _db(cfg)
+    if a.horas is None:
+        rows = con.execute("SELECT entity, SUM(value), MAX(entity_title='terminado') FROM metrics "
+                           "WHERE metric='horas_trabajo' GROUP BY entity ORDER BY entity").fetchall()
+        if not rows:
+            print("Todavía no hay horas registradas. Ejemplo: raxcs horas mi-video guion 1.5")
+            return
+        for ent, total, done in rows:
+            by = con.execute("SELECT source_ref, SUM(value) FROM metrics WHERE metric='horas_trabajo' AND entity=? "
+                             "GROUP BY source_ref ORDER BY source_ref", (ent,)).fetchall()
+            print(f"- {ent}: {total:g} h{' (terminado)' if done else ''}  " + ", ".join(f"{s} {h:g}" for s, h in by))
+        return
+    if a.etapa not in STAGES:
+        raise UserError(f"Etapa desconocida {a.etapa}. Usa una de: {', '.join(STAGES)}")
+    if a.horas <= 0 or a.horas > 24:
+        raise UserError("Las horas deben estar entre 0 y 24 por registro")
+    record(con, [{"platform": "raxcs", "entity": a.project, "entity_title": "terminado" if a.terminado else "en curso",
+                  "metric": "horas_trabajo", "value": a.horas, "unit": "horas", "kind": "measured",
+                  "source": "registro manual (raxcs horas)", "source_ref": a.etapa, "fetched_at": now_iso()}])
+    if a.terminado:
+        con.execute("UPDATE metrics SET entity_title='terminado' WHERE metric='horas_trabajo' AND entity=?", (a.project,))
+        con.commit()
+    total = con.execute("SELECT SUM(value) FROM metrics WHERE metric='horas_trabajo' AND entity=?", (a.project,)).fetchone()[0]
+    print(f"{a.horas:g} h en {a.etapa}. Total de {a.project}: {total:g} h{' (terminado)' if a.terminado else ''}")
+
+
+def cmd_platforms(a, cfg):
+    from .platforms import REGISTRY
+    for p in REGISTRY.values():
+        print(f"- {p.name}: {p.status}. {p.notes}")
+
+
+# ---------- parser ----------
+
+def build_parser() -> argparse.ArgumentParser:
+    ap = argparse.ArgumentParser(prog="raxcs", description="Sistema de contenido local y gratis para creadores que programan")
+    ap.add_argument("--config", help="ruta a config.toml (por defecto: ./config.toml)")
+    ap.add_argument("--version", action="version", version=f"raxcs {__version__}")
+    sub = ap.add_subparsers(dest="cmd", required=True, metavar="comando")
+
+    s = sub.add_parser("init", help="crea config.toml y un proyecto de ejemplo en una carpeta")
+    s.add_argument("dir", nargs="?", default=".")
+    s.add_argument("--force", action="store_true", help="reemplaza un config.toml existente")
+    s.set_defaults(fn=cmd_init, needs_config=False)
+
+    s = sub.add_parser("new", help="crea projects/<nombre>/project.toml desde el ejemplo")
+    s.add_argument("name")
+    s.add_argument("--title", help="título de trabajo del video")
+    s.set_defaults(fn=cmd_new)
+
+    s = sub.add_parser("doctor", help="revisa Python, config, base de datos y herramientas opcionales")
+    s.set_defaults(fn=cmd_doctor)
+
+    s = sub.add_parser("ideas", help="junta y ordena ideas según la mezcla evergreen/tendencia")
+    s.add_argument("--csv", nargs="*", help="CSV extra: title,url,engagement[,competition,kind,published,metric]")
+    s.add_argument("--offline", action="store_true", help="solo CSV, sin internet")
+    s.add_argument("--top", type=int, default=25)
+    s.add_argument("--out", help="archivo de salida (por defecto output/ideas.md)")
+    s.set_defaults(fn=cmd_ideas)
+
+    s = sub.add_parser("topics", help="¿demanda estable o pico? series de Wikipedia por tema")
+    s.add_argument("--series", help="JSON {tema: [vistas diarias]} para trabajar sin internet")
+    s.set_defaults(fn=cmd_topics)
+
+    s = sub.add_parser("brief", help="brief y prompt de guion desde project.toml")
+    s.add_argument("project", help="ruta al project.toml, su carpeta o el nombre en projects/")
+    s.add_argument("--llm", choices=["none", "ollama"], default="none")
+    s.add_argument("--model", default="llama3.1:8b")
+    s.set_defaults(fn=cmd_brief)
+
+    s = sub.add_parser("transcribe", help="transcripción + .srt con faster-whisper")
+    s.add_argument("media")
+    s.add_argument("--model", default="small")
+    s.add_argument("--lang", default="es")
+    s.add_argument("--out", help="ruta base de salida, sin extensión")
+    s.set_defaults(fn=cmd_transcribe)
+
+    s = sub.add_parser("cut", help="detecta silencios y arma la lista de cortes")
+    s.add_argument("media")
+    s.add_argument("--noise", type=int, default=-35, help="dB bajo los que cuenta como silencio")
+    s.add_argument("--min-silence", type=float, default=0.6)
+    s.add_argument("--render", action="store_true", help="además genera el archivo cortado")
+    s.set_defaults(fn=cmd_cut)
+
+    s = sub.add_parser("chapters", help="capítulos y candidatos a Shorts desde la transcripción")
+    s.add_argument("project")
+    s.add_argument("segments")
+    s.set_defaults(fn=cmd_chapters)
+
+    s = sub.add_parser("shorts", help="subtítulos y render vertical 9:16 de los candidatos a Shorts")
+    s.add_argument("project")
+    s.add_argument("media", nargs="?", help="la grabación original (necesaria con --render)")
+    s.add_argument("--n", type=int, nargs="*", help="números de los candidatos (por defecto todos)")
+    s.add_argument("--segments", help="<grabación>.segments.json para el .srt de cada Short")
+    s.add_argument("--render", action="store_true", help="renderiza cada Short a 1080x1920 con ffmpeg")
+    s.set_defaults(fn=cmd_shorts)
+
+    s = sub.add_parser("resolve", help="EDL de cortes, marcadores y subtítulos para DaVinci Resolve")
+    s.add_argument("project")
+    s.add_argument("segments", help="<grabación>.segments.json de raxcs transcribe")
+    s.add_argument("--cuts", help="<grabación>.cuts.json de raxcs cut")
+    s.add_argument("--clip", help="nombre exacto del archivo de la grabación en el Media Pool")
+    s.add_argument("--fps", type=int, default=30, choices=[24, 25, 30, 50, 60])
+    s.set_defaults(fn=cmd_resolve)
+
+    s = sub.add_parser("publish", help="paquete de subida revisado, con Shorts (no sube nada)")
+    s.add_argument("project")
+    s.add_argument("--strict", action="store_true", help="termina con error si hay algo por corregir")
+    s.set_defaults(fn=cmd_publish)
+
+    s = sub.add_parser("dashboard", help="panel HTML desde el CSV de YouTube Studio")
+    s.add_argument("csv")
+    s.add_argument("--experiments", help="CSV de pruebas A/B: video,variant,watch_time_share[,note]")
+    s.add_argument("--period", help="rango de fechas de la exportación, p. ej. 2026-11-01..2026-11-30")
+    s.add_argument("--out")
+    s.set_defaults(fn=cmd_dashboard)
+
+    s = sub.add_parser("goal", help="cuántos videos evergreen y cuántos meses para la meta de vistas")
+    s.add_argument("--target", type=float, help="vistas al mes (por defecto goal.monthly_views_target)")
+    s.add_argument("--per-month", type=float, nargs="*", help="videos evergreen al mes")
+    s.add_argument("--v", type=float, nargs="*", help="vistas al mes por video ya maduro")
+    s.add_argument("--growth", type=float, default=0.0, help="%% al mes que sube cada video nuevo")
+    s.add_argument("--csv", help="CSV de Studio para medir tu v real")
+    s.add_argument("--hours-week", type=float, help="horas a la semana (por defecto goal.hours_per_week)")
+    s.add_argument("--escenarios", action="store_true", help="añade los escenarios hipotéticos del config")
+    s.set_defaults(fn=cmd_goal)
+
+    s = sub.add_parser("horas", help="registra horas reales por video; sin argumentos muestra el resumen")
+    s.add_argument("project", nargs="?")
+    s.add_argument("etapa", nargs="?", help=", ".join(STAGES))
+    s.add_argument("horas", nargs="?", type=float)
+    s.add_argument("--terminado", action="store_true", help="marca el video como terminado")
+    s.set_defaults(fn=cmd_horas)
+
+    s = sub.add_parser("platforms", help="plataformas disponibles y su estado")
+    s.set_defaults(fn=cmd_platforms)
+    return ap
+
+
+def main(argv=None) -> int:
+    ap = build_parser()
+    a = ap.parse_args(argv)
+    try:
+        if a.cmd == "horas" and (a.project is None) != (a.horas is None):
+            raise UserError("Uso: raxcs horas <video> <etapa> <horas> [--terminado], o raxcs horas solo para el resumen")
+        if a.cmd == "shorts" and a.render and not a.media:
+            raise UserError("--render necesita la grabación: raxcs shorts <proyecto> <grabación> --render")
+        cfg = load_config(a.config) if getattr(a, "needs_config", True) else {}
+        if cfg and a.cmd != "doctor":
+            problems = validate_config(cfg)
+            if problems:
+                raise UserError(f"Revisa {cfg['_path']}: " + "; ".join(problems))
+        a.fn(a, cfg)
+    except UserError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 2
+    except KeyboardInterrupt:
+        print("\nCancelado.", file=sys.stderr)
+        return 130
+    finally:
+        while _OPEN:
+            _OPEN.pop().close()
+    return 0
+
+
+def entry() -> None:
+    """Console script for `pip install`: exits with main()'s code."""
+    sys.exit(main())
+
+
+if __name__ == "__main__":
+    entry()

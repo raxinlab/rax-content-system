@@ -1,0 +1,8 @@
+Content,Video title,Video publish time,Duration,Views,Watch time (hours),Subscribers,Impressions,Impressions click-through rate (%),Average view duration,Average percentage viewed (%)
+Total,,,,,,,,,,
+SAMPLE01,"[EJEMPLO] Programé un score de crédito para colmados","Mar 3, 2026",612,4200,310.5,95,61000,5.1,4:26,43.5
+SAMPLE02,"[EJEMPLO] Qué es un buró de crédito","Apr 10, 2026",540,9800,640.2,180,120000,6.3,3:55,43.6
+SAMPLE03,"[EJEMPLO] FastAPI en 10 minutos","May 2, 2026",600,2100,120.4,22,52000,3.2,3:26,34.4
+SAMPLE04,"[EJEMPLO] Nuevo modelo de IA: lo probé","Jun 20, 2026",480,15000,610.0,140,210000,6.8,2:26,30.5
+SAMPLE05,"[EJEMPLO] Regresión logística explicada","Jul 15, 2026",720,1500,140.1,30,30000,4.4,5:36,46.7
+SAMPLE06,"[EJEMPLO] Punto de venta en C#","Sep 1, 2026",660,800,52.8,9,24000,2.9,3:58,36.0

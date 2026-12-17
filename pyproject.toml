@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "raxcs"
+dynamic = ["version"]
+description = "Sistema de contenido local y gratis para creadores que programan: ideas con datos reales, guion, cortes, capítulos, Shorts, DaVinci Resolve y métricas."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { file = "LICENSE" }
+authors = [{ name = "Raymond Paradell" }]
+keywords = ["youtube", "content", "creator", "ffmpeg", "davinci-resolve", "whisper"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Environment :: Console",
+  "Natural Language :: Spanish",
+  "Topic :: Multimedia :: Video",
+]
+dependencies = []
+
+[project.optional-dependencies]
+transcribe = ["faster-whisper"]
+embeddings = ["sentence-transformers"]
+all = ["faster-whisper", "sentence-transformers"]
+
+[project.scripts]
+raxcs = "raxcs.__main__:entry"
+
+[project.urls]
+Repository = "https://github.com/raxinlab/rax-content-system"
+
+[tool.setuptools]
+packages = ["raxcs", "raxcs.platforms"]
+
+[tool.setuptools.dynamic]
+version = { attr = "raxcs.__version__" }
+
+[tool.setuptools.package-data]
+raxcs = ["templates/*.toml", "templates/proyecto/*.toml"]
