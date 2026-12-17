@@ -13,7 +13,7 @@ Empieza por YouTube y está pensado para sumar otras plataformas (TikTok, Reels,
 
 > **Estado:** prototipo en desarrollo. El núcleo funciona y tiene 30 pruebas automáticas; las fuentes de internet y la importación en DaVinci Resolve se están probando en uso real. Lee los [límites conocidos](#16-límites-conocidos).
 
-Creado por Raymond Paradell ([RaxLab.Tech](https://raxlab.tech)).
+Creado por Raymond Paradell ([@raxinlab](https://github.com/raxinlab), [RaxLab.Tech](https://raxlab.tech)).
 
 ---
 
