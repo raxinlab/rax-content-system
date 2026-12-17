@@ -16,6 +16,7 @@ characters in total, Shorts up to 180 seconds (YouTube Help, read 2026-12-17).
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 from .brief import check_authenticity
@@ -56,7 +57,7 @@ def build_description(p: dict, chapters_txt: str) -> str:
     srcs = p.get("sources", [])
     if srcs:
         parts += ["", "Fuentes"] + [f"{s['label']}: {s['url']}" for s in srcs]
-    return "\n".join(parts).strip() + "\n"
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(parts)).strip() + "\n"
 
 
 def validate(p: dict, description: str) -> list[str]:

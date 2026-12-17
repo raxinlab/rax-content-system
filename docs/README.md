@@ -1,0 +1,16 @@
+# Documentación de raxcs
+
+| Documento | Para qué |
+|---|---|
+| [Tutorial](tutorial/README.md) | Aprender a usar el sistema paso a paso, de la instalación a la rutina de cada semana |
+| [README del proyecto](../README.md) | Referencia completa: arquitectura, diagramas UML, fórmulas, modelo de datos y comandos |
+| [Registro de cambios](../CHANGELOG.md) | Qué cambió en cada versión |
+| [Archivos de práctica](tutorial/practica/README.md) | Datos inventados para seguir el tutorial sin datos propios |
+
+## Cómo se mantiene esta documentación
+
+La documentación crece con el código:
+
+- Cada comando nuevo o cambiado actualiza su capítulo del tutorial, la tabla de comandos del README y el [registro de cambios](../CHANGELOG.md), en el mismo cambio.
+- Las pruebas automáticas fallan si un comando no aparece en el tutorial o en el README, si un enlace entre documentos está roto, o si los comandos del tutorial dejan de funcionar con los archivos de práctica.
+- Las salidas que se muestran en el tutorial son reales: salen de correr esos comandos con los archivos de práctica. Las fechas y las rutas cambian en tu computadora.

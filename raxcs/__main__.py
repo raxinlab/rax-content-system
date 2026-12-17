@@ -171,6 +171,10 @@ def cmd_topics(a, cfg):
             raise UserError("--series debe ser un JSON {tema: [vistas diarias]}")
         for name in series:
             topics.setdefault(name, name)
+    if a.offline:
+        if not series:
+            raise UserError("--offline necesita --series con tus datos: sin internet no hay otra fuente")
+        topics = {name: name for name in series}
     if not topics:
         raise UserError("No hay temas: agrega [topics] al config (nombre = \"Artículo de Wikipedia\") o usa --series")
     lines = ["# Temas: demanda estable o pico", "",
@@ -204,10 +208,12 @@ def cmd_topics(a, cfg):
                       "entity_title": name, "metric": "pageviews_dia", "value": f["level"], "unit": "vistas/día",
                       "kind": "derived", "source": src, "period": f"últimos {len(daily)} días", "fetched_at": now_iso(),
                       "inputs": {"formula": "promedio diario del periodo; cv, pendiente y pico según signals.ts_features",
-                                 **{k: round(v, 4) for k, v in f.items()}}}])
+                                 **{k: (None if v is None else round(v, 4)) for k, v in f.items()}}}])
         kind = signals.classify_series(f)
+        acc = "sin dato (hacen falta 12 semanas)" if f["accel"] is None else f"{f['accel']:+.3f}"
+        spk = "sin dato (hacen falta 35 días)" if f["spike_z"] is None else f"{f['spike_z']:+.1f}"
         lines.append(f"| {name} | {kind} | {f['level']:,.0f} | {f['cv_weekly']:.2f} | {f['slope_pct_week']:+.1f} | "
-                     f"{f['accel']:+.3f} | {f['spike_z']:+.1f} | {src} |")
+                     f"{acc} | {spk} | {src} |")
     out = out_dir(cfg) / "topics.md"
     out.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("\n".join(lines))
@@ -375,24 +381,35 @@ def cmd_goal(a, cfg):
     measured = []
     v_opts = list(a.v or [])
     if a.csv:
-        v, n, unread = goal.v_from_studio(analytics.load_studio_csv(a.csv))
+        period = None
+        if a.period:
+            period = goal.parse_period(a.period)
+            if not period:
+                raise UserError("--period debe ser AAAA-MM-DD..AAAA-MM-DD, el rango que elegiste en Studio")
+        v, n, unread = goal.v_from_studio(analytics.load_studio_csv(a.csv), period=period)
         if unread:
             print(f"  ⚠ {unread} videos sin fecha legible quedaron fuera del cálculo de v")
         if v:
-            measured.append(f"v = {v:,.0f} vistas al mes por video: mediana de {n} videos tuyos con más de 90 días ({file_ref(a.csv)})")
+            how = (f"vistas del periodo {a.period} entre su duración, videos con 90 días o más al empezar el periodo"
+                   if period else "vistas de toda su vida entre su edad (exportación de toda la vida; "
+                                  "si exportaste un periodo, pásalo con --period)")
+            measured.append(f"v = {v:,.0f} vistas al mes por video: mediana de {n} videos tuyos ({how}; {file_ref(a.csv)})")
             v_opts = sorted(set(v_opts + [round(v)]))
         else:
             print("Tu exportación no tiene videos de más de 90 días con vistas: todavía no hay v medido.")
     hrs = [r[0] for r in con.execute(
         "SELECT SUM(value) FROM metrics WHERE metric='horas_trabajo' GROUP BY entity HAVING MAX(entity_title='terminado')")]
     per = list(a.per_month or [])
+    per_measured = None
     if hrs and not hours_week:
         print("  ⚠ Hay horas registradas pero no sé cuántas horas a la semana tienes: pon goal.hours_per_week o --hours-week")
     elif hrs:
         cap, n_cap = goal.capacity(hours_week, hrs)
         measured.append(f"capacidad = {cap:.1f} videos largos al mes con {hours_week:g} h/semana "
-                        f"(mediana de horas de {n_cap} videos terminados, de tu registro `raxcs horas`)")
-        per = sorted(set(per + [round(cap * share, 1)]))
+                        f"(mediana de horas de {n_cap} {'video terminado' if n_cap == 1 else 'videos terminados'}, "
+                        f"de tu registro `raxcs horas`)")
+        per_measured = round(cap * share, 1)
+        per = sorted(set(per + [per_measured]))
     if a.escenarios:
         v_opts = sorted(set(v_opts + g.get("scenario_views_per_video", [])))
         per = sorted(set(per + g.get("scenario_evergreen_per_month", [])))
@@ -414,7 +431,8 @@ def cmd_goal(a, cfg):
     if typed:
         print(f"  supuesto: v = {', '.join(f'{x:,.0f}' for x in typed)} (escenarios que escribiste o del config, no medidos)")
     print(f"  supuesto: cada video llega a su nivel con rampa de 2 meses; crecimiento {a.growth:g}% al mes")
-    print(f"  ritmo evergreen al mes: {', '.join(f'{p:g}' for p in per)}\n")
+    print("  ritmo evergreen al mes: " + ", ".join(
+        f"{p:g} ({'medido' if p == per_measured else 'supuesto'})" for p in per) + "\n")
     print(goal.table(target, per, v_opts, growth_pct=a.growth))
     record(con, [{"platform": "raxcs", "entity": "meta", "metric": "proyeccion_meta", "value": None, "kind": "projection",
                   "source": "raxcs goal", "fetched_at": now_iso(),
@@ -484,6 +502,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser("topics", help="¿demanda estable o pico? series de Wikipedia por tema")
     s.add_argument("--series", help="JSON {tema: [vistas diarias]} para trabajar sin internet")
+    s.add_argument("--offline", action="store_true", help="solo los temas de --series, sin consultar Wikipedia")
     s.set_defaults(fn=cmd_topics)
 
     s = sub.add_parser("brief", help="brief y prompt de guion desde project.toml")
@@ -545,6 +564,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--v", type=float, nargs="*", help="vistas al mes por video ya maduro")
     s.add_argument("--growth", type=float, default=0.0, help="%% al mes que sube cada video nuevo")
     s.add_argument("--csv", help="CSV de Studio para medir tu v real")
+    s.add_argument("--period", help="rango de fechas de esa exportación, p. ej. 2026-11-01..2026-11-30")
     s.add_argument("--hours-week", type=float, help="horas a la semana (por defecto goal.hours_per_week)")
     s.add_argument("--escenarios", action="store_true", help="añade los escenarios hipotéticos del config")
     s.set_defaults(fn=cmd_goal)

@@ -135,7 +135,7 @@ Grabación: {clip_name} · {fps} fps · {n_cuts} partes · {n_marks} marcadores
    Azul = capítulo · Rojo = capítulo sin confirmar · Verde = candidato a Short · Amarillo = qué mostrar.
 5. File > Import > Subtitle... y elige subtitulos.srt; arrástralo a la línea de tiempo.
 6. Edita. Si mueves partes, los capítulos cambian: exporta el video final y corre
-   `python -m raxcs transcribe` y `python -m raxcs chapters` sobre el video final antes de publicar.
+   `raxcs transcribe` y `raxcs chapters` sobre el video final antes de publicar.
 
 Si un paso falla, anota la versión de Resolve y el mensaje: el formato EDL se ajusta en raxcs/resolve.py.
 """

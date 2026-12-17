@@ -146,7 +146,8 @@ def _bar_svg(items: list[tuple[str, float]], unit: str = "", width: int = 640, r
         short = (lab[:38] + "…") if len(lab) > 39 else lab
         parts.append(f'<text x="{label_w - 8}" y="{y + 15}" text-anchor="end" class="lab">{html.escape(short)}</text>')
         parts.append(f'<rect x="{label_w}" y="{y}" width="{w:.1f}" height="{bar_h}" rx="4" class="bar"/>')
-        parts.append(f'<text x="{label_w + w + 6:.1f}" y="{y + 15}" class="val">{v:,.1f}{unit}</text>')
+        parts.append(f'<text x="{label_w + w + 6:.1f}" y="{y + 15}" class="val">{v:,.0f}{unit}</text>' if v == int(v) and unit != "%" else
+                     f'<text x="{label_w + w + 6:.1f}" y="{y + 15}" class="val">{v:,.1f}{unit}</text>')
     if ref is not None:
         x = label_w + plot_w * ref / vmax
         parts.append(f'<line x1="{x:.1f}" x2="{x:.1f}" y1="0" y2="{h}" class="ref"/>')

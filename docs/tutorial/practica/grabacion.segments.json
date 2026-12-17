@@ -1,0 +1,52 @@
+[
+ {
+  "start": 0.0,
+  "end": 9.0,
+  "text": "Piensa un número entre uno y un millón. Lo adivino en veinte preguntas o menos."
+ },
+ {
+  "start": 9.5,
+  "end": 18.0,
+  "text": "Y al final te muestro el error que casi todos cometen al programarlo."
+ },
+ {
+  "start": 41.0,
+  "end": 52.0,
+  "text": "La idea es partir la lista por la mitad en cada pregunta."
+ },
+ {
+  "start": 52.5,
+  "end": 63.0,
+  "text": "Si tu número es mayor, descarto toda la mitad de abajo de una vez."
+ },
+ {
+  "start": 121.0,
+  "end": 133.0,
+  "text": "Dos a la veinte pasa del millón, por eso bastan veinte pasos."
+ },
+ {
+  "start": 133.5,
+  "end": 145.0,
+  "text": "En general son logaritmo en base dos de n preguntas."
+ },
+ {
+  "start": 221.0,
+  "end": 232.0,
+  "text": "Ahora el código en Python: una función con dos índices, bajo y alto."
+ },
+ {
+  "start": 232.5,
+  "end": 246.0,
+  "text": "El invariante es que el número siempre está entre bajo y alto."
+ },
+ {
+  "start": 341.0,
+  "end": 352.0,
+  "text": "El error de los bordes: si no sumas uno a la mitad, el ciclo puede ser infinito."
+ },
+ {
+  "start": 352.5,
+  "end": 366.0,
+  "text": "Por eso el truco es entender el invariante, no memorizar el código."
+ }
+]

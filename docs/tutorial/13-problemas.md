@@ -1,0 +1,98 @@
+# 13. Solución de problemas
+
+[Tutorial](README.md) · Anterior: [Tu rutina semanal](12-rutina-semanal.md)
+
+Cuando algo falla por un dato tuyo, raxcs escribe una sola línea que empieza con `Error:` y termina con código 2. Busca aquí el inicio de ese mensaje.
+
+Los avisos que empiezan con `⚠` o `aviso:` no detienen el comando: te dicen qué revisar.
+
+## Primero: `raxcs doctor`
+
+```bash
+raxcs doctor
+```
+
+Revisa Python, tu `config.toml`, la base de datos y las herramientas opcionales (ffmpeg, faster-whisper, Ollama). Si algo falta, te dice qué instalar.
+
+## Configuración
+
+| Mensaje | Qué pasa | Cómo arreglarlo |
+|---|---|---|
+| `No existe el archivo de configuración …` | La ruta de `--config` o `RAXCS_CONFIG` no existe | Corrige la ruta, o corre el comando dentro de la carpeta que tiene `config.toml` |
+| `… no es TOML válido: …` | Hay un error de formato en el archivo | El mensaje dice la línea. Revisa comillas y corchetes |
+| `Revisa …: …` | Un valor del config no es válido | El mensaje lista cada problema. Corrígelos y corre `raxcs doctor` |
+| `No pude crear la carpeta …` | No hay permiso para escribir ahí | Cambia `paths` en el config a una carpeta tuya |
+| `Ya existe … Usa --force para reemplazarlo` | `init` encontró un `config.toml` | Usa otra carpeta, o `--force` si quieres empezar de cero |
+
+## Ideas y temas
+
+| Mensaje | Qué pasa | Cómo arreglarlo |
+|---|---|---|
+| `No hay ideas: revisa la conexión o pasa un CSV con --csv` | No llegó nada de las fuentes ni de un CSV | Revisa tu internet, o trabaja con `--offline --csv ideas.csv` |
+| `Todas las ideas quedaron fuera por niche.exclude o no tenían título` | Tus exclusiones descartan todo | Revisa `niche.exclude` en el config |
+| `No existe el CSV …` | La ruta del CSV está mal | Revísala |
+| `… no está en UTF-8; guárdalo como CSV UTF-8` | Excel lo guardó en otra codificación | En Excel: Guardar como > CSV UTF-8 |
+| `… necesita una columna 'title'` | Al CSV le falta el encabezado `title` | Agrega `title` en la primera fila |
+| `aviso: [youtube] …; sigo sin este canal` | Una fuente falló, el resto siguió | Revisa el canal en el config o prueba más tarde |
+| `--offline necesita --series con tus datos` | `topics --offline` sin archivo | Pasa `--series temas.json` |
+| `--series debe ser un JSON {tema: [vistas diarias]}` | El archivo no tiene esa forma | Mira `practica/temas.json` como modelo |
+| `No hay temas: agrega [topics] al config …` | No hay temas configurados | Agrega `[topics]` o usa `--series` |
+
+Si una columna de `topics` dice `sin dato (hacen falta 12 semanas)` o `sin dato (hacen falta 35 días)`, no es un error: la serie es corta para calcular ese valor, y el sistema no pone un cero inventado.
+
+## Proyecto y guion
+
+| Mensaje | Qué pasa | Cómo arreglarlo |
+|---|---|---|
+| `No existe el proyecto …` | El nombre no coincide con una carpeta de `projects/` | Créalo con `raxcs new <nombre>` |
+| `Usa un nombre simple para el proyecto, sin barras` | El nombre tiene `/` o `\` | Usa algo como `busqueda-binaria` |
+| `…: Falta una demo o resultado tuyo en pantalla (campo video.demo)` | El proyecto no tiene tu demo | Llena `video.demo` |
+| `…: Falta tu opinión o conclusión … (campo video.own_take)` | El proyecto no tiene tu aporte | Llena `video.own_take` |
+| `…: El guion no tiene secciones` | No hay `[[sections]]` | Agrega al menos una sección con `start` y `title` |
+| `la sección N …` | Una sección tiene un tiempo o título mal | Los `start` van en segundos y en orden creciente |
+| `No pude hablar con Ollama …` | Ollama no está abierto | Ábrelo, o usa `brief` sin `--llm` |
+| `Ollama respondió 404. ¿Descargaste el modelo? …` | Falta el modelo | `ollama pull <modelo>` |
+
+## Grabación, cortes y Shorts
+
+| Mensaje | Qué pasa | Cómo arreglarlo |
+|---|---|---|
+| `Falta ffmpeg …` | ffmpeg no está instalado o no está en el PATH | Instálalo desde ffmpeg.org (en Windows, `winget install ffmpeg`) |
+| `Falta faster-whisper …` | El paquete de transcripción no está | `pip install faster-whisper` |
+| `No existe el archivo …` | La ruta de la grabación está mal | Revísala |
+| `ffmpeg no encontró la duración de …; ¿tiene audio?` | El archivo no tiene audio legible | Revisa la grabación |
+| `⚠ No se oyó voz …` | La transcripción salió vacía | Revisa el audio o el idioma con `--lang` |
+| `⚠ Todo el archivo quedó como silencio …` | `--noise` es muy alto para tu micrófono | Baja `--noise`, por ejemplo a -45 |
+| `No quedó nada que conservar …` | Los cortes se llevan todo | Baja `--noise` o sube `--min-silence` |
+| `… no es una transcripción de raxcs transcribe` | Pasaste otro JSON | Usa el `.segments.json` que genera `transcribe` |
+| `⚠ N capítulos usan el tiempo del plan …` | No se oyó la palabra clave de ese capítulo | Revisa esos capítulos o ajusta sus `cues` |
+| `No hay …shorts.json: corre raxcs chapters primero` | `shorts` va después de `chapters` | Corre `raxcs chapters` |
+| `--render necesita la grabación …` | Falta el video como segundo argumento | `raxcs shorts <proyecto> <grabación> --render` |
+| `… no tiene video: un Short necesita imagen` | Pasaste un archivo de solo audio | Usa la grabación con imagen |
+
+## Publicar
+
+| Mensaje | Qué pasa | Cómo arreglarlo |
+|---|---|---|
+| `N cosas por corregir antes de subir` | `publish --strict` encontró problemas | Los ⚠ de arriba dicen cuáles (capítulo 9) |
+
+## Métricas, horas y meta
+
+| Mensaje | Qué pasa | Cómo arreglarlo |
+|---|---|---|
+| `Descomprime el zip de YouTube Studio …` | Pasaste el zip | Descomprímelo y usa `Table data.csv` |
+| `La exportación no trae …` | El CSV no tiene título o vistas | Exporta desde la pestaña Contenido (capítulo 10) |
+| `… no tiene filas de videos` | La exportación está vacía | Revisa el rango de fechas en Studio |
+| `… necesita las columnas video, variant, watch_time_share` | Al CSV de pruebas A/B le falta una columna | Mira `practica/experimentos.csv` |
+| `--period debe ser AAAA-MM-DD..AAAA-MM-DD …` | La fecha está mal escrita o al revés | Primero el inicio, luego el final |
+| `⚠ N videos sin fecha legible quedaron fuera …` | Studio dejó fechas vacías | Normal en filas raras. Si son muchos, vuelve a exportar |
+| `Falta la meta …` | No hay `goal.monthly_views_target` | Ponla en el config o usa `--target` |
+| `--v y --per-month deben ser mayores que 0` | Pasaste 0 o un negativo | Usa valores positivos |
+| `Uso: raxcs horas <video> <etapa> <horas> …` | Faltan argumentos | Ejemplo: `raxcs horas mi-video guion 1.5` |
+| `Etapa desconocida …` | La etapa no existe | El mensaje lista las válidas |
+| `Las horas deben estar entre 0 y 24 por registro` | Un registro fuera de rango | Registra cada etapa por separado |
+
+## Otros
+
+- **`usage: raxcs …` y `error: the following arguments are required`:** faltan argumentos del comando. Corre `raxcs <comando> --help` para ver cuáles.
+- **Un error que no empieza con `Error:`** es un fallo del programa, no tuyo. Repórtalo en el repositorio con el comando que corriste y el mensaje completo, sin datos privados.

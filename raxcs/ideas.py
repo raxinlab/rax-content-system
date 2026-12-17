@@ -256,7 +256,9 @@ def fit_score(title: str, keywords: dict[str, float]) -> float:
         return 0.0
     t = norm(title)
     total = sum(keywords.values())
-    hit = sum(w for k, w in keywords.items() if re.search(r"(?<!\w)" + re.escape(norm(k)) + r"(?!\w)", t))
+    # whole words; a plural (algoritmo -> algoritmos, api -> apis) also counts
+    hit = sum(w for k, w in keywords.items()
+              if re.search(r"(?<!\w)" + re.escape(norm(k)) + r"(?:s|es)?(?!\w)", t))
     return min(1.0, hit / max(total * 0.25, 1e-9))  # a quarter of your keyword weight = full fit
 
 

@@ -21,6 +21,8 @@ voces/
 voice/
 *.segments.json
 *.cuts.json
+# Excepción: la transcripción inventada del tutorial sí va al repositorio
+!docs/tutorial/practica/*.segments.json
 
 # Python
 __pycache__/

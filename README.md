@@ -11,9 +11,11 @@ Empieza por YouTube y está pensado para sumar otras plataformas (TikTok, Reels,
 - Quien quiera decidir con métricas reales, con su fuente y su fecha, en lugar de corazonadas.
 - Canales que combinan contenido **evergreen** (útil por años) con contenido de **tendencia** (alcance rápido).
 
-> **Estado:** versión 0.2. Todos los comandos funcionan de punta a punta y tienen 81 pruebas automáticas; las fuentes de internet y la importación en DaVinci Resolve todavía se están probando en uso real. Lee los [límites conocidos](#16-límites-conocidos).
+> **Estado:** versión 0.3. Todos los comandos funcionan de punta a punta y tienen 94 pruebas automáticas; las fuentes de internet y la importación en DaVinci Resolve todavía se están probando en uso real. Lee los [límites conocidos](#16-límites-conocidos).
 
 Creado por Raymond Paradell ([@raxinlab](https://github.com/raxinlab), [RaxLab.Tech](https://raxlab.tech)).
+
+**¿Primera vez?** Empieza por el [tutorial](docs/tutorial/README.md): te lleva de la instalación a la rutina semanal con archivos de práctica. Este README es la referencia completa. Los cambios de cada versión están en el [registro de cambios](CHANGELOG.md).
 
 ---
 
@@ -461,7 +463,7 @@ Con la serie agrupada por semanas:
 - Si no, y el CV es ≤ 0.35 → evergreen.
 - Lo demás → mixto.
 
-Una serie con menos de 28 días sale como "sin dato". Wikipedia mide el interés público, no las búsquedas en YouTube, así que es una señal entre varias.
+Una serie con menos de 28 días sale como "sin dato". La aceleración necesita 12 semanas y el pico 35 días (28 de base más la última semana): con menos, esa columna dice "sin dato" y no un cero. Con `--series` y `--offline`, solo se analizan los temas de tu archivo, sin internet. Wikipedia mide el interés público, no las búsquedas en YouTube, así que es una señal entre varias.
 
 ### 5.3 Guion (`brief.py`)
 
@@ -738,7 +740,7 @@ Defines una meta en `goal.monthly_views_target`: las vistas mensuales que quiere
 
 | Entrada | Cómo se mide | Comando |
 |---|---|---|
-| `v` | Mediana de (vistas totales ÷ edad en meses) de tus videos evergreen con más de 90 días | `raxcs goal --csv evergreen.csv` |
+| `v` | Con `--period`: mediana de (vistas del periodo ÷ meses del periodo) de tus videos evergreen con 90 días o más al empezar el periodo. Sin `--period` (exportación de toda la vida): mediana de (vistas totales ÷ edad en meses) | `raxcs goal --csv evergreen.csv --period A..B` |
 | Ritmo | (horas por semana × 52/12) ÷ mediana de horas por video terminado, × `evergreen_share` | `raxcs horas … --terminado` |
 
 **Procedimiento:**
@@ -746,7 +748,7 @@ Defines una meta en `goal.monthly_views_target`: las vistas mensuales que quiere
 1. Publica tus primeros 10 videos evergreen.
 2. Registra tus horas por video con `raxcs horas`.
 3. Cuando los primeros cumplan 90 días, exporta de Studio solo los evergreen.
-4. Corre `raxcs goal --csv`. La salida dice "PROYECCIÓN, no dato" y lista cada entrada: medida o supuesta.
+4. Corre `raxcs goal --csv` con `--period` y el rango que exportaste. La salida dice "PROYECCIÓN, no dato" y lista cada entrada: medida o supuesta.
 5. Repite cada mes. Tu `v` real cambia con cada video, y el sistema guarda cada proyección con sus supuestos.
 
 Sin estos datos, `raxcs goal` no proyecta: explica qué falta. Con `--escenarios` muestra los escenarios hipotéticos de `config.toml`, marcados como supuestos.
@@ -758,10 +760,14 @@ Sin estos datos, `raxcs goal` no proyecta: explica qué falta. Con `--escenarios
 ```
 rax-content-system/
 ├── README.md                    # este archivo
+├── CHANGELOG.md                 # cambios de cada versión
 ├── LICENSE                      # PolyForm Noncommercial 1.0.0
 ├── pyproject.toml               # paquete instalable con pip; comando `raxcs`
 ├── .gitignore                   # deja fuera tus datos, grabaciones y voces
 ├── .github/workflows/tests.yml  # pruebas en Python 3.11, 3.12 y 3.13
+├── docs/
+│   ├── README.md                # índice de la documentación
+│   └── tutorial/                # 13 capítulos y archivos de práctica INVENTADOS
 ├── raxcs/
 │   ├── __main__.py              # CLI: raxcs <comando> (o python -m raxcs)
 │   ├── config.py                # busca y valida config.toml, resuelve rutas
@@ -781,7 +787,7 @@ rax-content-system/
 │       ├── config.example.toml  # lo copia `raxcs init`
 │       └── proyecto/project.toml  # lo copian `raxcs init` y `raxcs new`
 └── tests/
-    ├── test_raxcs.py            # 81 pruebas
+    ├── test_raxcs.py            # 94 pruebas
     └── fixtures/                # CSV INVENTADOS, solo para pruebas
 ```
 
@@ -869,7 +875,7 @@ Donde dice `<proyecto>` puedes poner el nombre de una carpeta en `projects/`, la
 | `new` | `<nombre> [--title "..."]` | Crea `projects/<nombre>/project.toml` desde la plantilla |
 | `doctor` | | Revisa Python, config, base de datos y herramientas opcionales |
 | `ideas` | `[--offline] [--csv a.csv b.csv] [--top 25] [--out archivo]` | Junta, puntúa y selecciona ideas según la mezcla evergreen/tendencia → `output/ideas.md` |
-| `topics` | `[--series serie.json]` | Estable o pico por tema → `output/topics.md` |
+| `topics` | `[--series serie.json] [--offline]` | Estable o pico por tema → `output/topics.md`. Con `--offline`, solo los temas de `--series`, sin internet |
 | `brief` | `<proyecto> [--llm ollama] [--model nombre]` | Brief, prompt y borrador |
 | `transcribe` | `<video> [--model small] [--lang es] [--out base]` | Transcripción y subtítulos |
 | `cut` | `<video> [--noise -35] [--min-silence 0.6] [--render]` | Lista de cortes y video cortado |
@@ -879,7 +885,7 @@ Donde dice `<proyecto>` puedes poner el nombre de una carpeta en `projects/`, la
 | `publish` | `<proyecto> [--strict]` | Paquete de subida revisado; con `--strict`, termina con error si hay algo por corregir |
 | `dashboard` | `<csv> [--period A..B] [--experiments csv] [--out html]` | Importa métricas y genera el panel |
 | `horas` | `[<proyecto> <etapa> <horas>] [--terminado]` | Registra horas reales; sin argumentos muestra el resumen. Etapas: `ideas, guion, grabacion, edicion, miniatura, publicacion, shorts, analisis` |
-| `goal` | `[--csv] [--v ...] [--per-month ...] [--growth %] [--hours-week] [--escenarios]` | Proyección declarada hacia la meta |
+| `goal` | `[--csv studio.csv [--period A..B]] [--target n] [--v ...] [--per-month ...] [--growth %] [--hours-week n] [--escenarios]` | Proyección declarada hacia la meta. `--period` dice qué rango exportaste, para medir `v` bien |
 | `platforms` | | Estado de cada plataforma |
 
 **Códigos de salida:** `0` si todo salió bien, `2` si hay un error que puedes corregir (archivo que falta, TOML inválido, columna desconocida). El error sale en una sola línea, sin traza de Python.
@@ -964,7 +970,7 @@ Esto es lo que dicen las páginas de YouTube, leídas el 17 de diciembre de 2026
 |---|---|---|
 | `real` | Tu voz grabada | Nada que marcar |
 | `clone_fixes` | Una versión sintética de tu propia voz arregla frases sueltas | No hace falta marcar; es opcional |
-| `clone_main` | Una versión sintética de tu propia voz narra buena parte del video | Recomienda marcar "Uso de IA: Sí" y agrega a la descripción: *"Parte de la narración usa una versión de mi voz generada con IA, con mi consentimiento."* |
+| `clone_main` | Una versión sintética de tu propia voz narra buena parte del video | Agrega a la descripción: *"Parte de la narración usa una versión de mi voz generada con IA, con mi consentimiento."* Marcar "Uso de IA" es opcional; con `finance_topic = true` recomienda marcarlo |
 
 Usa solo tu propia voz, o una voz con permiso escrito de su dueño.
 
@@ -978,7 +984,7 @@ Usa solo tu propia voz, o una voz con permiso escrito de su dueño.
 python -m unittest discover -s tests -t .
 ```
 
-Hay 81 pruebas. No usan internet: trabajan con los datos inventados de `tests/fixtures/`. Las que usan ffmpeg se saltan si no está instalado. GitHub Actions las corre en Python 3.11, 3.12 y 3.13 en cada push.
+Hay 94 pruebas. No usan internet: trabajan con los datos inventados de `tests/fixtures/`. Las que usan ffmpeg se saltan si no está instalado. GitHub Actions las corre en Python 3.11, 3.12 y 3.13 en cada push.
 
 **Qué cubren:**
 - Puntaje y selección, con y sin fecha.
@@ -994,6 +1000,7 @@ Hay 81 pruebas. No usan internet: trabajan con los datos inventados de `tests/fi
 - Modelo de la meta.
 - La CLI completa en una carpeta temporal: `init`, `doctor`, `new`, `ideas`, `brief`, `publish`, `horas`, `goal`, `platforms`.
 - Los errores: archivo que falta, TOML inválido o columna desconocida terminan con código 2 y un mensaje claro.
+- La documentación: cada comando y cada opción aparecen en el tutorial y en la tabla de comandos, ningún enlace está roto, y los comandos del tutorial corren con los archivos de práctica y dan las salidas que muestra.
 
 **Pruebas de la regla de datos:**
 - Lo que falta queda "sin dato".
@@ -1032,6 +1039,7 @@ Hay 81 pruebas. No usan internet: trabajan con los datos inventados de `tests/fi
 - [x] Archivos para DaVinci Resolve (EDL, marcadores, SRT)
 - [x] Instalación con pip, `raxcs init` y `raxcs doctor`
 - [x] Errores claros y pruebas automáticas en GitHub Actions
+- [x] Tutorial paso a paso con archivos de práctica
 - [ ] Probar las fuentes de internet y la importación en Resolve con un video real
 - [ ] Confirmar los alias de columnas con exportaciones reales de Studio
 
@@ -1069,5 +1077,6 @@ Puedes usarlo, estudiarlo, modificarlo y compartirlo para fines **no comerciales
 Los issues y pull requests son bienvenidos, bajo la misma licencia no comercial.
 
 - Corre las pruebas antes de enviar un cambio: `python -m unittest discover -s tests -t .`
+- Si cambias un comando, actualiza en el mismo cambio su capítulo del tutorial, la tabla de la [sección 12](#12-referencia-de-comandos) y el [registro de cambios](CHANGELOG.md). Las pruebas de `TestDocs` y `TestTutorialFlow` te avisan si algo quedó atrás.
 - No subas datos reales de ningún canal. Los datos de prueba van en `tests/fixtures/` y se marcan como `[EJEMPLO]`.
 - Una plataforma nueva necesita una exportación real de esa plataforma para escribir su importador. Sin ella, queda como pendiente y no adivina columnas.

@@ -10,8 +10,9 @@
      level       mean daily views over the window
      cv_weekly   coefficient of variation of weekly totals (low = stable demand)
      slope       OLS slope of log(weekly views) over the last 12 weeks, as % per week
-     accel       slope of the last 4 weeks minus slope of the 8 weeks before (is growth speeding up?)
-     spike_z     robust z of the last 7 days' mean against the previous 90 days
+     accel       slope of the last 4 weeks minus slope of the 8 weeks before (is growth speeding up?);
+                 None with fewer than 12 weeks
+     spike_z     robust z of the last 7 days' mean against the previous 90 days; None with fewer than 28 days of base
    Rule: spike_z >= 3 or slope >= 10%/week -> trend; cv_weekly <= 0.35 with no spike -> evergreen.
 4. Velocity and acceleration of a video's views from successive snapshots taken by `raxcs ideas`.
 """
@@ -118,20 +119,22 @@ def ts_features(daily: list[float]) -> dict:
     mean_w = statistics.mean(weeks) if weeks else 0
     cv = (statistics.pstdev(weeks) / mean_w) if mean_w else 0.0
     slope = ols_slope(logw[-12:])
-    accel = ols_slope(logw[-4:]) - ols_slope(logw[-12:-4]) if len(logw) >= 12 else 0.0
+    # None = not enough history to measure it (shown as "sin dato", never as 0)
+    accel = ols_slope(logw[-4:]) - ols_slope(logw[-12:-4]) if len(logw) >= 12 else None
     base, last = daily[-97:-7], daily[-7:]
-    spike = 0.0
+    spike = None
     if len(base) >= 28:
         med = statistics.median(base)
         mad = statistics.median(abs(x - med) for x in base) * 1.4826 or (statistics.pstdev(base) or 1.0)
         spike = (statistics.mean(last) - med) / mad
     return {"level": round(statistics.mean(daily), 1) if daily else 0, "cv_weekly": round(cv, 3),
             "slope_pct_week": round((math.exp(slope) - 1) * 100, 1),
-            "accel": round(accel, 4), "spike_z": round(spike, 2)}
+            "accel": None if accel is None else round(accel, 4),
+            "spike_z": None if spike is None else round(spike, 2)}
 
 
 def classify_series(f: dict, spike_z: float = 3.0, slope_pct: float = 10.0, max_cv: float = 0.35) -> str:
-    if f["spike_z"] >= spike_z or f["slope_pct_week"] >= slope_pct:
+    if (f["spike_z"] is not None and f["spike_z"] >= spike_z) or f["slope_pct_week"] >= slope_pct:
         return "trend"
     if f["cv_weekly"] <= max_cv:
         return "evergreen"

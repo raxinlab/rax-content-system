@@ -45,7 +45,7 @@ def transcribe(media: str | Path, model_size: str = "small", language: str = "es
     try:
         from faster_whisper import WhisperModel
     except ImportError as exc:
-        raise UserError("Falta faster-whisper: pip install \"raxcs[transcribe]\" o pip install faster-whisper") from exc
+        raise UserError("Falta faster-whisper: pip install faster-whisper (o pip install \".[transcribe]\" en la carpeta del repositorio)") from exc
     model = WhisperModel(model_size, device="auto", compute_type="int8")
     segments, _ = model.transcribe(str(media), language=language, vad_filter=True)
     return [{"start": round(s.start, 2), "end": round(s.end, 2), "text": s.text.strip()} for s in segments]

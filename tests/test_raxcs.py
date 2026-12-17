@@ -91,6 +91,11 @@ class TestIdeas(unittest.TestCase):
         self.assertGreater(ideas.fit_score("Qué es .NET", {".net": 1}), 0)
         self.assertEqual(ideas.fit_score("pythonista", {"python": 1}), 0)
 
+    def test_fit_counts_plurals(self):
+        self.assertGreater(ideas.fit_score("Algoritmos de ordenamiento", {"algoritmo": 1}), 0)
+        self.assertGreater(ideas.fit_score("Diseño de APIs", {"api": 1}), 0)
+        self.assertEqual(ideas.fit_score("Algoritmia avanzada", {"algoritmo": 1}), 0)
+
     def test_ranks_and_mix(self):
         ranked = ideas.score_ideas(self.items(), CFG, now=NOW)
         self.assertTrue(all(0 <= r["demand"] <= 1 for r in ranked))
@@ -177,6 +182,13 @@ class TestSignals(unittest.TestCase):
         spike = [100 + (i % 7) for i in range(133)] + [900] * 7
         self.assertEqual(signals.classify_series(signals.ts_features(stable)), "evergreen")
         self.assertEqual(signals.classify_series(signals.ts_features(spike)), "trend")
+
+    def test_short_history_is_sin_dato_not_zero(self):
+        f = signals.ts_features([100 + (i % 7) for i in range(30)])
+        self.assertIsNone(f["accel"])      # needs 12 weeks
+        self.assertIsNone(f["spike_z"])    # needs 28 days before the last week
+        self.assertEqual(signals.classify_series(f), "evergreen")
+        self.assertIsNotNone(signals.ts_features([100 + (i % 7) for i in range(90)])["spike_z"])
 
     def test_robust_z_flags_outlier(self):
         z = signals.robust_z([1, 1.1, 0.9, 1.0, 1.05, 5.0])
@@ -414,6 +426,15 @@ class TestGoal(unittest.TestCase):
         self.assertEqual(unread, 0)
         self.assertEqual(goal.v_from_studio([{"published": "no sé", "views": 10}], now=NOW), (None, 0, 1))
 
+    def test_v_from_period_export(self):
+        period = goal.parse_period("2026-11-01..2026-11-30")
+        rows = [{"published": "2026-01-10", "views": 600}, {"published": "2026-10-20", "views": 9000}]
+        v, n, _ = goal.v_from_studio(rows, now=NOW, period=period)
+        self.assertEqual(n, 1)                               # the October video is too new for that month
+        self.assertAlmostEqual(v, 600 / (30 / 30.4), places=3)
+        self.assertIsNone(goal.parse_period("noviembre"))
+        self.assertIsNone(goal.parse_period("2026-11-30..2026-11-01"))
+
     def test_capacity(self):
         self.assertEqual(goal.capacity(10, []), (None, 0))
         cap, n = goal.capacity(10, [10, 12, 14])
@@ -610,6 +631,16 @@ class TestCLI(Workspace):
         self.assertIn("| estable | evergreen |", out)
         self.assertIn("solo 3 días", out)
 
+    def test_topics_offline_uses_only_series(self):
+        f = self.d / "series.json"
+        f.write_text(json.dumps({"mio": [100 + (i % 7) for i in range(70)]}), encoding="utf-8")
+        rc, out, err = self.cli("topics", "--series", f, "--offline")
+        self.assertEqual(rc, 0, err)
+        self.assertIn("| mio | evergreen |", out)
+        self.assertNotIn("no se pudo leer", out)          # the config's Wikipedia topics were not tried
+        self.assertIn("sin dato (hacen falta 12 semanas)", out)
+        self.assertEqual(self.cli("topics", "--offline")[0], 2)
+
     def test_chapters_shorts_publish(self):
         long_segs = SEGS + [{"start": 362 + i * 6, "end": 367 + i * 6, "text": f"¿Por qué falla el paso {i}?"} for i in range(10)]
         segp = self.write_segments(long_segs)
@@ -674,6 +705,11 @@ class TestCLI(Workspace):
         self.assertEqual(rc, 0)
         self.assertIn("medido: v =", out)
         self.assertEqual(self.cli("goal", "--v", 0, "--per-month", 4)[0], 2)
+        rc, out, _ = self.cli("goal", "--csv", FIX / "studio_table_sample.csv", "--period", "2026-11-01..2026-11-30",
+                              "--per-month", 4)
+        self.assertEqual(rc, 0)
+        self.assertIn("vistas del periodo 2026-11-01..2026-11-30", out)
+        self.assertEqual(self.cli("goal", "--csv", FIX / "studio_table_sample.csv", "--period", "noviembre")[0], 2)
 
     def test_goal_needs_target(self):
         self.cfg.write_text('[paths]\ndata_dir = "data"\n', encoding="utf-8")
@@ -740,6 +776,122 @@ class TestCLIMedia(Workspace):
         rc, _, err = self.cli("shorts", "ejemplo", wav, "--render")
         self.assertEqual(rc, 2)
         self.assertIn("no tiene video", err)
+
+
+# ---------------------------------------------------------------- docs
+
+DOCS = ROOT / "docs"
+TUTORIAL = DOCS / "tutorial"
+PRACTICA = TUTORIAL / "practica"
+
+
+def _md_files():
+    return [ROOT / "README.md", ROOT / "CHANGELOG.md", *sorted(DOCS.rglob("*.md"))]
+
+
+class TestDocs(unittest.TestCase):
+    """Keeps docs/ in step with the code: every command documented, no broken links, the tutorial runs."""
+
+    def test_every_command_is_documented(self):
+        from raxcs.__main__ import build_parser
+        sub = next(a for a in build_parser()._actions if a.dest == "cmd")
+        tutorial = "\n".join(f.read_text(encoding="utf-8") for f in sorted(TUTORIAL.glob("*.md")))
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        table = readme[readme.index("## 12. Referencia de comandos"):readme.index("## 13.")]
+        for name in sub.choices:
+            self.assertIn(f"raxcs {name}", tutorial, f"{name} no aparece en el tutorial")
+            self.assertIn(f"| `{name}` |", table, f"{name} no aparece en la tabla de comandos del README")
+
+    def test_every_option_is_in_the_readme_table(self):
+        from raxcs.__main__ import build_parser
+        sub = next(a for a in build_parser()._actions if a.dest == "cmd")
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        table = readme[readme.index("## 12. Referencia de comandos"):readme.index("## 13.")]
+        rows = {ln.split("|")[1].strip(" `"): ln for ln in table.splitlines() if ln.startswith("| `")}
+        for name, parser in sub.choices.items():
+            for act in parser._actions:
+                for opt in act.option_strings:
+                    if opt.startswith("--") and opt != "--help":
+                        self.assertIn(opt, rows[name], f"{name} {opt} no aparece en la tabla de comandos")
+
+    def test_links_resolve(self):
+        import re
+        for f in _md_files():
+            self.assertTrue(f.exists(), f"falta {f.relative_to(ROOT)}")
+            text = re.sub(r"```.*?```", "", f.read_text(encoding="utf-8"), flags=re.S)
+            for target in re.findall(r"\]\(([^)\s]+)\)", text):
+                if target.startswith(("http://", "https://", "#", "mailto:")):
+                    continue
+                path = (f.parent / target.split("#")[0]).resolve()
+                self.assertTrue(path.exists(), f"{f.relative_to(ROOT)}: enlace roto a {target}")
+
+    def test_tutorial_chapters_are_all_listed(self):
+        index = (TUTORIAL / "README.md").read_text(encoding="utf-8")
+        for ch in sorted(TUTORIAL.glob("[0-9][0-9]-*.md")):
+            self.assertIn(f"]({ch.name})", index, f"{ch.name} no está en el índice del tutorial")
+
+    def test_practice_files_exist(self):
+        for name in ("ideas.csv", "temas.json", "grabacion.segments.json", "studio.csv", "experimentos.csv"):
+            self.assertTrue((PRACTICA / name).is_file(), f"falta practica/{name} (¿lo ignora .gitignore?)")
+
+    def test_practice_files_are_marked_invented(self):
+        for name in ("ideas.csv", "studio.csv", "experimentos.csv"):
+            self.assertIn("[EJEMPLO]", (PRACTICA / name).read_text(encoding="utf-8"), name)
+
+    def test_version_matches_tutorial(self):
+        from raxcs import __version__
+        self.assertIn(f"raxcs {__version__}", (TUTORIAL / "01-instalar.md").read_text(encoding="utf-8"))
+        self.assertIn(f"## {__version__}", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
+
+
+class TestTutorialFlow(Workspace):
+    """Runs the tutorial's commands with the practice files and checks the outputs it shows."""
+
+    def chapter(self, name):
+        return (TUTORIAL / name).read_text(encoding="utf-8")
+
+    def ok(self, *argv):
+        rc, out, err = self.cli(*argv)
+        self.assertEqual(rc, 0, f"raxcs {' '.join(map(str, argv))}: {err}")
+        return out
+
+    def test_flow(self):
+        out = self.ok("ideas", "--offline", "--csv", PRACTICA / "ideas.csv")
+        self.assertIn(out.split(". Lista")[0], self.chapter("03-ideas.md"))
+        self.assertNotIn("giveaway", (self.d / "output" / "ideas.md").read_text(encoding="utf-8").lower())
+        out = self.ok("topics", "--series", PRACTICA / "temas.json", "--offline")
+        ch04 = self.chapter("04-temas.md")
+        for row in [ln for ln in out.splitlines() if ln.startswith("| [EJEMPLO]")]:
+            self.assertIn(row.rsplit("| archivo", 1)[0], ch04, "la tabla de topics no coincide con el capítulo 4")
+        self.ok("new", "busqueda-binaria", "--title", "Búsqueda binaria: 20 pasos para un millón")
+        self.ok("brief", "busqueda-binaria")
+        segs = PRACTICA / "grabacion.segments.json"
+        self.ok("chapters", "busqueda-binaria", segs)
+        self.ok("resolve", "busqueda-binaria", segs)
+        self.ok("shorts", "busqueda-binaria", "--segments", segs)
+        self.ok("publish", "busqueda-binaria")
+        out = self.ok("dashboard", PRACTICA / "studio.csv", "--period", "2026-11-01..2026-11-30",
+                      "--experiments", PRACTICA / "experimentos.csv")
+        self.assertIn("(5 videos)", out)
+        self.assertIn("(5 videos)", self.chapter("10-metricas.md"))
+
+        ch11 = self.chapter("11-meta-y-horas.md")
+        for etapa, h, extra in (("guion", "2", ()), ("grabacion", "1.5", ()), ("edicion", "3", ("--terminado",))):
+            out = self.ok("horas", "busqueda-binaria", etapa, h, *extra)
+            self.assertIn(out.strip(), ch11)
+        self.assertIn(self.ok("horas").strip(), ch11)
+        out = self.ok("goal", "--csv", PRACTICA / "studio.csv", "--period", "2026-11-01..2026-11-30")
+        for line in out.splitlines():
+            if "sha256" not in line and line.strip():
+                self.assertIn(line.strip(), ch11, "la salida de goal no coincide con el capítulo 11")
+        self.assertIn("v = 364", self.ok("goal", "--csv", PRACTICA / "studio.csv"))
+        self.assertIn("v = 364", ch11)
+
+    def test_goal_without_data_matches_chapter(self):
+        out = self.ok("goal")
+        ch11 = self.chapter("11-meta-y-horas.md")
+        for line in out.splitlines():
+            self.assertIn(line.strip(), ch11)
 
 
 if __name__ == "__main__":

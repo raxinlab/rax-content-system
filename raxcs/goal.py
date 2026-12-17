@@ -75,9 +75,24 @@ def parse_date(text: str) -> datetime | None:
         return None
 
 
-def v_from_studio(rows: list[dict], min_age_days: int = 90, now: datetime | None = None) -> tuple[float | None, int, int]:
-    """Median views per month of your videos older than `min_age_days` (lifetime views / age).
-    Run it on an export of evergreen videos only, for the real `v`.
+def parse_period(text: str) -> tuple[datetime, datetime] | None:
+    """'2026-11-01..2026-11-30' -> (start, end), both days included. Anything else -> None."""
+    parts = str(text or "").split("..")
+    if len(parts) != 2:
+        return None
+    a, b = parse_date(parts[0]), parse_date(parts[1])
+    if not a or not b or b < a:
+        return None
+    return a, b
+
+
+def v_from_studio(rows: list[dict], min_age_days: int = 90, now: datetime | None = None,
+                  period: tuple[datetime, datetime] | None = None) -> tuple[float | None, int, int]:
+    """Median views per month of your videos older than `min_age_days`.
+    Without `period` the export is read as lifetime totals: v = lifetime views / age.
+    With `period` (the date range you chose in Studio) v = views in that range / its length, and a
+    video counts only if it was already `min_age_days` old when the range started, so the launch
+    bump stays out. Run it on an export of evergreen videos only, for the real `v`.
     Returns (v, videos used, videos left out because their date could not be read)."""
     now = now or datetime.now(timezone.utc)
     rates, unread = [], 0
@@ -86,9 +101,16 @@ def v_from_studio(rows: list[dict], min_age_days: int = 90, now: datetime | None
         if pub is None:
             unread += 1
             continue
-        age = (now - pub).days
-        if age >= min_age_days and r.get("views"):
-            rates.append(r["views"] / (age / 30.4))
+        if not r.get("views"):
+            continue
+        if period:
+            start, end = period
+            if (start - pub).days >= min_age_days:
+                rates.append(r["views"] / (((end - start).days + 1) / 30.4))
+        else:
+            age = (now - pub).days
+            if age >= min_age_days:
+                rates.append(r["views"] / (age / 30.4))
     return (statistics.median(rates) if rates else None), len(rates), unread
 
 

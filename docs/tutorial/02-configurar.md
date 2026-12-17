@@ -1,0 +1,90 @@
+# 2. Configurar tu nicho
+
+[Tutorial](README.md) · Anterior: [Instalar](01-instalar.md) · Siguiente: [Encontrar ideas](03-ideas.md)
+
+`config.toml` le dice al sistema de qué trata tu canal, dónde buscar ideas y cuál es tu meta. Todo lo que trae al principio es un ejemplo de un canal de programación y matemáticas: cámbialo por lo tuyo.
+
+## Lo mínimo para empezar
+
+Abre `config.toml` en tu editor y cambia estas cuatro partes:
+
+```toml
+[channel]
+name = "Mi canal"                        # sale en el título del panel
+
+[niche]
+description = "De qué trata tu canal, en una o dos frases."
+own_titles = []                          # títulos de tus videos, cuando los tengas
+keywords = { python = 2, algoritmo = 2, datos = 1 }
+exclude = ["giveaway", "casino"]
+
+[mix]
+evergreen_share = 0.8                    # 80% evergreen, 20% tendencia
+slate_size = 10                          # ideas en la selección de cada semana
+
+[goal]
+monthly_views_target = 100000            # vistas al mes que quieres de tu biblioteca evergreen
+hours_per_week = 10                      # horas a la semana que le dedicas
+```
+
+## Qué hace cada parte
+
+**`[niche]`** decide qué ideas encajan con tu canal (el "encaje" del puntaje):
+
+- `keywords`: palabras de tu nicho con un peso. Un peso de 2 cuenta el doble que uno de 1. Las tildes no importan, y el plural cuenta (`algoritmo` encaja con "algoritmos").
+- `description` y `own_titles`: el sistema compara cada idea con este texto (TF-IDF). Mientras más títulos tuyos pongas, mejor reconoce tu estilo.
+- `exclude`: una idea con cualquiera de estas palabras queda fuera.
+
+**`[mix]`** decide la proporción de la selección semanal. Con `0.8` y 10 ideas, salen 8 evergreen y 2 de tendencia, si las hay.
+
+**`[sources]`** dice dónde buscar ideas (capítulo 3):
+
+```toml
+[sources]
+youtube_channels = ["@uncanalquesigues"]     # @handles o ids UC... de canales que existan
+hn_queries = ["python", "algorithms"]         # búsquedas en Hacker News
+github_queries = ["python tutorial"]          # búsquedas en GitHub
+csv_files = []                                # tus exportaciones de vidIQ u otras
+```
+
+**`[topics]`** lista temas para ver si su demanda es estable o un pico (capítulo 4). El valor es el título exacto del artículo en Wikipedia:
+
+```toml
+[topics]
+_lang = "es"
+"búsqueda binaria" = "Búsqueda binaria"
+```
+
+**`[shorts]`**: `hook_words` son palabras que hacen buen gancho en tu nicho; ayudan a elegir los candidatos a Shorts (capítulo 8).
+
+**`[scoring]`**: los pesos del puntaje y las vidas medias. Déjalos como están hasta tener resultados propios para recalibrarlos.
+
+**`[goal]`**: tu meta y tus horas. Los `scenario_...` son escenarios hipotéticos: solo salen con `raxcs goal --escenarios`, marcados como supuestos (capítulo 11).
+
+## Comprobar el archivo
+
+Después de editar, corre `raxcs doctor`. Si algo tiene un tipo equivocado, lo dice:
+
+```
+  ✗ config: mix.evergreen_share debe ser un número entre 0 y 1
+Error: Hay problemas que corregir arriba
+```
+
+Los demás comandos se niegan a correr con una configuración así, y dicen qué revisar:
+
+```
+Error: Revisa /ruta/mi-canal/config.toml: mix.evergreen_share debe ser un número entre 0 y 1
+```
+
+Un error de sintaxis TOML también sale en una línea, con el número de línea donde está.
+
+## Usar otra configuración
+
+`raxcs` busca la configuración en este orden:
+
+1. `--config ruta.toml`, en cualquier comando: `raxcs --config otro.toml ideas`.
+2. La variable de entorno `RAXCS_CONFIG`.
+3. `config.toml` en la carpeta donde estás.
+4. Si no encuentra ninguna, usa la plantilla de ejemplo y te avisa.
+
+Las rutas dentro del archivo (`data_dir`, `output_dir`, `csv_files`) se leen relativas a la carpeta del archivo. Así puedes tener un `config.toml` por canal.
