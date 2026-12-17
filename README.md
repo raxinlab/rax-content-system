@@ -1,0 +1,989 @@
+# RaxLab Content System (`raxcs`)
+
+Un sistema local, gratuito y de código abierto para creadores que programan: te ayuda a encontrar ideas con datos, preparar el guion, editar más rápido, publicar con todo revisado y medir resultados sin inventar ningún número.
+
+Empieza por YouTube y está pensado para sumar otras plataformas (TikTok, Reels, Twitch, Kick) como módulos.
+
+**Qué automatiza y qué no.** `raxcs` se encarga del trabajo **alrededor** del contenido: buscar y puntuar ideas, preparar el guion, transcribir, cortar silencios, armar capítulos, preparar la subida y analizar métricas. El contenido en sí lo pones tú, con tu voz y tu criterio. Es a propósito: YouTube no monetiza contenido hecho con plantillas, repetitivo o generado por IA sin aporte propio.
+
+**Para quién es:**
+- Creadores de YouTube que saben algo de Python y quieren un flujo de trabajo propio, sin suscripciones.
+- Quien quiera decidir con métricas reales, con su fuente y su fecha, en lugar de corazonadas.
+- Canales que combinan contenido **evergreen** (útil por años) con contenido de **tendencia** (alcance rápido).
+
+> **Estado:** prototipo en desarrollo. El núcleo funciona y tiene 30 pruebas automáticas; las fuentes de internet y la importación en DaVinci Resolve se están probando en uso real. Lee los [límites conocidos](#16-límites-conocidos).
+
+Creado por Raymond Paradell ([RaxLab.Tech](https://raxlab.tech)).
+
+---
+
+## Índice
+
+1. [Requisitos del sistema](#1-requisitos-del-sistema)
+2. [Principio de datos: ningún número inventado](#2-principio-de-datos-ningún-número-inventado)
+3. [Actores y casos de uso (UML)](#3-actores-y-casos-de-uso-uml)
+4. [Arquitectura](#4-arquitectura)
+5. [Módulos: entradas, salidas y fórmulas](#5-módulos-entradas-salidas-y-fórmulas)
+6. [Modelo de datos](#6-modelo-de-datos)
+7. [Ciclo de vida de un video](#7-ciclo-de-vida-de-un-video)
+8. [Flujo de trabajo semanal](#8-flujo-de-trabajo-semanal)
+9. [Meta de vistas mensuales](#9-meta-de-vistas-mensuales)
+10. [Estructura de carpetas](#10-estructura-de-carpetas)
+11. [Instalación y configuración](#11-instalación-y-configuración)
+12. [Referencia de comandos](#12-referencia-de-comandos)
+13. [Formato de un proyecto de video](#13-formato-de-un-proyecto-de-video)
+14. [Voz, IA y reglas de YouTube](#14-voz-ia-y-reglas-de-youtube)
+15. [Pruebas](#15-pruebas)
+16. [Límites conocidos](#16-límites-conocidos)
+17. [Hoja de ruta](#17-hoja-de-ruta)
+18. [Privacidad y costos](#18-privacidad-y-costos)
+19. [Licencia](#19-licencia)
+
+---
+
+## 1. Características
+
+| Característica | Cómo funciona |
+|---|---|
+| Un ecosistema modular | Un CLI (`raxcs`) con un módulo por etapa del trabajo y un módulo por plataforma (`raxcs/platforms/`) |
+| Costo cero | Python, SQLite, ffmpeg y faster-whisper, todo en tu computadora. Sin suscripciones obligatorias |
+| Solo tecnologías gratuitas | Fuentes públicas sin clave (RSS de YouTube, Hacker News, GitHub, Wikipedia) y exportaciones CSV |
+| Aporte humano obligatorio | `brief` y `publish` rechazan un video sin demostración propia ni opinión propia |
+| Divulgación de IA correcta | `video.voice` en cada proyecto; `publish` indica cuándo marcar "Uso de IA" en YouTube |
+| Mezcla evergreen / tendencia configurable | `mix.evergreen_share` (por defecto 0.8, es decir 80% evergreen); la selección semanal la respeta |
+| Meta de vistas configurable | `goal.monthly_views_target`; `raxcs goal` proyecta solo con tus datos medidos |
+| Ningún número inventado | Cada métrica guarda su fuente y su fecha; lo que falta se muestra como "sin dato" |
+| Matemática para tendencia y relevancia | Percentiles, z robusto, TF-IDF o embeddings, regresión sobre series de tiempo |
+| Tiempo medido, no supuesto | `goal.hours_per_week` es tu presupuesto; `raxcs horas` registra cuánto tardas de verdad |
+| Edición en DaVinci Resolve | `raxcs resolve` entrega cortes, marcadores y subtítulos que la versión gratis importa sin scripts |
+| Documentado con UML | Actores, casos de uso, componentes, clases, datos, estados y secuencia, en Mermaid |
+
+## 2. Principio de datos: ningún número inventado
+
+Es la regla más importante del sistema, y el código la hace cumplir:
+
+1. **Toda métrica tiene fuente y fecha.** La tabla `metrics` exige `source` y `fetched_at`. `db.record()` rechaza una fila sin ellas.
+2. **Cada número declara qué tipo es** (`kind`):
+   - `measured`: leído de la fuente tal cual, por ejemplo las vistas de una exportación de Studio.
+   - `derived`: calculado a partir de números medidos. La fórmula queda en `inputs`.
+   - `projection`: un escenario. Cada supuesto queda en `inputs`, y en pantalla sale con la etiqueta "PROYECCIÓN, no dato".
+3. **Lo que falta, falta.** Un valor ausente se guarda como `NULL` y se muestra como **"sin dato"**. No se estima, no se interpola y no se pone en cero.
+   - Una idea sin demanda o sin fecha queda marcada como incompleta y va al final de la lista.
+   - Un total que no tiene el valor de todos los videos dice en cuántos falta.
+4. **Trazabilidad de archivos.** Cada CSV importado se identifica por su nombre, una huella `sha256` (12 caracteres) y su fecha de modificación.
+5. **Proyecciones solo con datos tuyos.** `raxcs goal` se niega a proyectar sin un `v` medido o un ritmo medido. Los escenarios hipotéticos aparecen solo con `--escenarios`, y salen marcados como supuestos.
+6. **Los datos de prueba están aislados.** Los CSV de `tests/fixtures/` son inventados y llevan "[EJEMPLO]" en los títulos. Existen solo para las pruebas automáticas. Ningún comando los lee por defecto.
+7. **Los capítulos no se adivinan.** Si una sección del guion no se oye en la transcripción, el capítulo conserva el tiempo de tu plan y queda marcado como "plan, sin confirmar".
+
+---
+
+## 3. Actores y casos de uso (UML)
+
+### 3.1 Actores
+
+| Actor | Tipo | Rol |
+|---|---|---|
+| **Creador** | Principal, humano | Elige ideas, escribe y graba, revisa cortes, publica y decide con los datos |
+| **YouTube Studio** | Sistema externo | Exporta métricas en CSV; el creador sube los videos a mano |
+| **Fuentes públicas** | Sistemas externos | RSS de YouTube, API de Hacker News (Algolia), API de GitHub, Wikimedia Pageviews |
+| **vidIQ** | Sistema externo | El creador exporta listas de palabras clave en CSV |
+| **Herramientas locales** | Sistemas externos | ffmpeg, faster-whisper, Ollama (opcional) y sentence-transformers (opcional) |
+| **DaVinci Resolve** | Sistema externo | Editor de video; importa los archivos de `raxcs resolve`. Las animaciones (Fusion, Manim, etc.) son opcionales |
+| **Programador de tareas** | Secundario | cron o el Programador de tareas de Windows, para correr `ideas` y `topics` cada semana |
+
+### 3.2 Diagrama de casos de uso
+
+Mermaid no tiene un diagrama de casos de uso propio, así que se dibuja como un diagrama de flujo: los rectángulos son actores, los óvalos son casos de uso y el recuadro es el límite del sistema.
+
+```mermaid
+flowchart LR
+    R["Creador"]
+    YS["YouTube Studio"]
+    FP["Fuentes públicas<br/>RSS, HN, GitHub, Wikipedia"]
+    VQ["vidIQ (CSV)"]
+    HL["Herramientas locales<br/>ffmpeg, whisper, Ollama"]
+    DR["DaVinci Resolve"]
+    PT["Programador de tareas"]
+
+    subgraph S["Sistema raxcs"]
+        UC1(["UC1 Buscar y puntuar ideas"])
+        UC2(["UC2 Clasificar tema: estable o pico"])
+        UC3(["UC3 Armar la selección evergreen/tendencia"])
+        UC4(["UC4 Preparar brief y guion"])
+        UC5(["UC5 Transcribir y subtitular"])
+        UC6(["UC6 Cortar silencios"])
+        UC7(["UC7 Generar capítulos y candidatos a Shorts"])
+        UC8(["UC8 Preparar paquete de subida"])
+        UC9(["UC9 Importar métricas y ver el panel"])
+        UC10(["UC10 Registrar horas de trabajo"])
+        UC11(["UC11 Medir avance hacia la meta"])
+        UC12(["UC12 Consultar plataformas"])
+        UC13(["UC13 Preparar la edición en Resolve"])
+    end
+
+    R --- UC1 & UC3 & UC4 & UC5 & UC6 & UC7 & UC8 & UC9 & UC10 & UC11 & UC12 & UC13
+    DR --- UC13
+    PT --- UC1 & UC2
+    FP --- UC1 & UC2
+    VQ --- UC1
+    HL --- UC4 & UC5 & UC6
+    YS --- UC9 & UC11
+
+    UC1 -. "include" .-> UC3
+    UC2 -. "extend" .-> UC1
+    UC5 -. "include" .-> UC7
+    UC7 -. "include" .-> UC8
+    UC5 -. "include" .-> UC13
+    UC6 -. "extend" .-> UC13
+    UC9 -. "include" .-> UC11
+    UC10 -. "include" .-> UC11
+```
+
+Grabar y publicar en la plataforma quedan **fuera** del sistema a propósito. Los hace el creador: grabar es el aporte humano, y publicar es su decisión.
+
+### 3.3 Casos de uso descritos
+
+| ID | Caso de uso | Actor principal | Precondición | Flujo principal | Resultado |
+|---|---|---|---|---|---|
+| UC1 | Buscar y puntuar ideas | Creador / Programador | `config.toml` con nicho y fuentes | `raxcs ideas` lee fuentes públicas y CSV, guarda una lectura de vistas, calcula relevancia, demanda, frescura y tipo | `output/ideas.md` con fuente y fecha por idea |
+| UC2 | Clasificar tema | Programador | `[topics]` en config | `raxcs topics` baja un año de vistas diarias de Wikipedia por tema y calcula rasgos de la serie | `output/topics.md`: evergreen, tendencia o mixto |
+| UC3 | Armar la selección evergreen/tendencia | Creador | UC1 ejecutado | Toma las mejores ideas respetando `evergreen_share` | Lista de la semana, con el hueco reportado si falta un tipo |
+| UC4 | Preparar brief y guion | Creador | `projects/<video>/project.toml` | `raxcs brief` valida el aporte propio y arma estructura, gancho, fuentes y prompt | `brief.md`, `prompt.txt`, y `draft.md` con Ollama |
+| UC5 | Transcribir y subtitular | Creador | Video grabado | `raxcs transcribe` usa faster-whisper | `.segments.json`, `.srt`, `.txt` |
+| UC6 | Cortar silencios | Creador | Video grabado, ffmpeg | `raxcs cut` detecta silencios y arma la lista de cortes | `.cuts.json` y `_cut.mp4` con `--render` |
+| UC7 | Capítulos y Shorts | Creador | UC5 | `raxcs chapters` ubica cada sección del guion en la transcripción | `chapters.txt` validado, `shorts.json` |
+| UC8 | Paquete de subida | Creador | UC4, UC7 | `raxcs publish` arma título, descripción, etiquetas y la casilla de IA, y lo valida contra los límites de YouTube | `upload_pack.md` (no sube nada) |
+| UC9 | Importar métricas y ver el panel | Creador | CSV exportado de Studio | `raxcs dashboard` importa con procedencia y genera el panel | `output/dashboard.html` y filas en `metrics` |
+| UC10 | Registrar horas | Creador | Ninguna | `raxcs horas <video> <etapa> <h>` | Horas reales en `metrics` |
+| UC11 | Medir avance a la meta | Creador | UC9 con videos de más de 90 días, o UC10 | `raxcs goal --csv` calcula `v` y ritmo reales y proyecta | Tabla de proyección con cada entrada declarada |
+| UC12 | Consultar plataformas | Creador | Ninguna | `raxcs platforms` | Estado de cada plataforma |
+| UC13 | Preparar la edición en Resolve | Creador | UC5 (y UC6 si cortaste silencios) | `raxcs resolve` pasa cortes, capítulos, candidatos a Shorts y subtítulos a la línea de tiempo cortada | Carpeta `resolve/` con `timeline.edl`, `marcadores.edl`, `subtitulos.srt` y `LEEME.txt` |
+
+**Flujos alternativos importantes:**
+
+- UC1: si una fuente no responde, se avisa y se sigue con las demás. Si no hay ninguna idea, el comando termina con un mensaje.
+- UC4 y UC8: si falta `video.demo`, `video.own_take` o hay secciones vacías, el brief y el paquete muestran "Corrige antes de grabar" o "Corrige antes de subir".
+- UC11: sin `v` medido y sin ritmo medido, el comando explica qué falta y no proyecta.
+- UC13: sin lista de cortes, la línea de tiempo es la grabación entera. Un capítulo que no se oyó queda como marcador rojo para revisarlo.
+
+---
+
+## 4. Arquitectura
+
+### 4.1 Componentes
+
+```mermaid
+flowchart TB
+    subgraph CLI["raxcs (CLI: __main__.py)"]
+        direction LR
+        C1[ideas] --- C2[topics] --- C3[brief] --- C4[transcribe] --- C5[cut]
+        C6[chapters] --- C12[resolve] --- C7[publish] --- C8[dashboard] --- C9[horas] --- C10[goal] --- C11[platforms]
+    end
+
+    subgraph CORE["Módulos"]
+        I[ideas.py<br/>fuentes y puntaje]
+        SG[signals.py<br/>matemática]
+        B[brief.py<br/>guion]
+        M[media.py<br/>audio y video]
+        RV[resolve.py<br/>EDL y subtítulos]
+        P[publish.py<br/>paquete]
+        A[analytics.py<br/>panel]
+        G[goal.py<br/>meta]
+        PL[platforms/<br/>plug-ins]
+        CF[config.py]
+    end
+
+    DB[("data/raxcs.db<br/>ideas, snapshots, metrics")]
+    OUT[/"output/ y projects/<video>/<br/>Markdown, HTML, JSON, SRT"/]
+
+    CLI --> CORE
+    I --> SG
+    I --> DB
+    A --> DB
+    G --> DB
+    SG --> DB
+    CORE --> OUT
+
+    EXT1[["RSS YouTube · HN · GitHub · Wikimedia"]] --> I
+    EXT1 --> SG
+    EXT2[["CSV de YouTube Studio y vidIQ"]] --> I
+    EXT2 --> A
+    EXT3[["ffmpeg · faster-whisper · Ollama"]] --> M
+    EXT3 --> B
+    RV --> M
+    RV --> EXT4[["DaVinci Resolve (importa EDL y SRT)"]]
+```
+
+### 4.2 Clases y módulos
+
+```mermaid
+classDiagram
+    class ideas {
+        +fetch_youtube(channels) list
+        +fetch_hackernews(queries) list
+        +fetch_github(queries) list
+        +load_csv(path, label) list
+        +score_ideas(items, cfg) list
+        +classify(item, cfg) str
+        +build_slate(ranked, n, share) list
+    }
+    class signals {
+        +TfidfRelevance(profile, candidates)
+        +embedding_relevance(profile, texts)
+        +robust_z(values) list
+        +channel_outliers(items, age_fn)
+        +ts_features(daily) dict
+        +classify_series(f) str
+        +fetch_wikipedia_daily(article, lang) list
+        +velocity_accel(snaps) tuple
+    }
+    class brief {
+        +load_project(path) dict
+        +check_authenticity(p) list
+        +brief_markdown(p) str
+        +llm_prompt(p) str
+        +draft_with_ollama(p, model) str
+    }
+    class media {
+        +transcribe(media, model, lang) list
+        +to_srt(segments) str
+        +detect_silences(media) tuple
+        +keep_segments(silences, duration) list
+        +render_cut(media, keep, out)
+        +chapters_from_transcript(segments, sections) list
+        +validate_chapters(chapters) list
+        +shorts_candidates(segments) list
+    }
+    class publish {
+        +VOICE_RULES dict
+        +build_description(p, chapters) str
+        +validate(p, description) list
+        +build_pack(p, chapters) tuple
+    }
+    class analytics {
+        +ALIASES dict
+        +load_studio_csv(path) list
+        +enrich(rows) dict
+        +render_dashboard(data) str
+        +to_metrics(rows, ref, fetched_at) list
+    }
+    class goal {
+        +simulate(target, per_month, v) dict
+        +table(target, per_month, v_options) str
+        +v_from_studio(rows) tuple
+        +capacity(hours_week, hours_per_video) tuple
+    }
+    class db {
+        +connect(path) Connection
+        +record(con, rows) int
+        +file_ref(path) str
+        +snapshot(con, ideas)
+        +history(con, url) list
+        +upsert_ideas(con, ideas) int
+    }
+    class resolve {
+        +tc(seconds, fps) str
+        +remap(t, keep) float
+        +timeline_edl(keep, clip, fps) str
+        +markers_edl(markers, fps) str
+        +remap_segments(segments, keep) list
+        +build(project, segments, keep, clip, fps) dict
+    }
+    class Platform {
+        +name str
+        +status str
+        +notes str
+        +importer(path) list
+        +limits dict
+    }
+    ideas ..> signals : usa
+    ideas ..> db : guarda ideas y lecturas
+    analytics ..> db : guarda métricas
+    goal ..> analytics : lee CSV
+    goal ..> db : lee horas
+    publish ..> brief : valida aporte propio
+    Platform ..> analytics : YouTube usa load_studio_csv
+    resolve ..> media : capítulos, Shorts y SRT
+```
+
+### 4.3 Plataformas como plug-ins
+
+Cada plataforma es un `Platform` en `raxcs/platforms/__init__.py`:
+
+| Plataforma | Estado | Qué hace o qué falta |
+|---|---|---|
+| YouTube | lista | Importa la exportación CSV de Studio; arma el paquete de videos largos y Shorts |
+| TikTok | pendiente | Usará los mismos cortes verticales que los Shorts; falta un archivo real de métricas para mapear sus columnas |
+| Instagram (Reels) | pendiente | Igual que TikTok |
+| Twitch | pendiente | Directos, más adelante; falta un archivo real de métricas |
+| Kick | pendiente | Directos, más adelante; falta un archivo real de métricas |
+
+Una plataforma pendiente lanza `NotImplementedError` si se intenta importar. **No se adivinan nombres de columnas.** Para agregar una:
+
+1. Consigue una exportación real de métricas de esa plataforma.
+2. Escribe su importador, que devuelve filas con `None` en lo que falte.
+3. Registra la plataforma en `REGISTRY` con `status="lista"`.
+4. Agrega una prueba con un archivo de ejemplo en `tests/fixtures/`.
+
+### 4.4 Pila tecnológica
+
+Versiones: "probada" es la que corrió las pruebas de este repositorio; "PyPI" es la más reciente publicada en PyPI el 17 de diciembre de 2026. Donde no se pudo comprobar una versión, se dice.
+
+**Núcleo (obligatorio):**
+
+| Tecnología | Versión | Licencia | Costo | Para qué | Por qué se eligió |
+|---|---|---|---|---|---|
+| Python | 3.11 o más nuevo; probada 3.13.18 | PSF | Gratis | Todo el sistema | Trae `tomllib`, `sqlite3`, `csv`, `statistics` y `urllib`: el núcleo no necesita paquetes externos |
+| SQLite (módulo `sqlite3`) | La que trae Python; probada 3.45.1 | Dominio público | Gratis | Ideas, lecturas y métricas con procedencia | Un solo archivo, sin servidor, consultas SQL; fácil de respaldar |
+| ffmpeg | probada 6.1.1 | LGPL/GPL | Gratis | Detectar silencios (`silencedetect`) y renderizar cortes | El estándar para audio y video por línea de comandos |
+| Mermaid | La que use GitHub | MIT | Gratis | Diagramas de este README | GitHub lo dibuja dentro del Markdown, sin imágenes aparte |
+
+**Opcionales (gratis):**
+
+| Tecnología | Versión | Licencia | Para qué | En qué se basa |
+|---|---|---|---|---|
+| faster-whisper | PyPI 1.2.1 | MIT | Transcripción y subtítulos | Whisper de OpenAI (Radford et al., 2022) sobre CTranslate2 (PyPI 4.9.3), que lo corre más rápido y con menos memoria en CPU usando `int8` |
+| Modelo Whisper `small` | Se descarga solo la primera vez | MIT | Español | Modelo multilingüe; puedes subir a `medium` si tu PC lo aguanta |
+| sentence-transformers | PyPI 6.3.0 | Apache-2.0 | Relevancia por significado | Sentence-BERT (Reimers y Gurevych, 2019) |
+| Modelo `paraphrase-multilingual-MiniLM-L12-v2` | Se descarga solo | Apache-2.0 | Embeddings en español | Destilación multilingüe (Reimers y Gurevych, 2020) |
+| Ollama | La más reciente; no comprobada aquí | MIT | Borrador de guion local | Corre modelos abiertos en tu PC; el modelo por defecto en la config es `llama3.1:8b`, cámbialo por el que quepa en tu memoria |
+| Chatterbox (es-MX/LatAm) | No comprobada aquí | MIT | Voz sintética o clonada (de tu propia voz) | Síntesis de voz con clonación; mejor con GPU NVIDIA |
+| DaVinci Resolve (gratis) | 21.2, noviembre de 2026 ([Digital Production](https://digitalproduction.com/2026/11/05/davinci-resolve-21-2-new-touches-more-fixes-and-one-tired-news-writer/)) | Propietaria, gratis | Edición final | Ver [5.8](#58-edición-en-davinci-resolve-resolvepy) |
+| Canva (plan gratis) u otro editor | Web | Propietaria, gratis | Miniaturas | Cualquier editor de imágenes sirve |
+
+**Fuentes de datos (sin clave, gratis):**
+
+| Fuente | Qué da | Límite conocido |
+|---|---|---|
+| RSS de canales de YouTube (`youtube.com/feeds/videos.xml`) | Últimos ~15 videos por canal, con vistas | Solo unos 15 videos |
+| Hacker News, API de Algolia (`hn.algolia.com/api/v1`) | Historias y puntos | Público tecnológico en inglés |
+| GitHub Search API (`api.github.com/search/repositories`) | Repositorios nuevos y estrellas | Límite de peticiones por hora sin token |
+| Wikimedia Pageviews API (`wikimedia.org/api/rest_v1/metrics/pageviews`) | Vistas diarias por artículo | Mide Wikipedia, no YouTube |
+| Exportación CSV de YouTube Studio | Tus métricas reales | Se exporta a mano |
+| Exportación CSV de vidIQ | Palabras clave y volumen | Depende de tu plan de vidIQ |
+
+**De pago (nunca necesarios):** un servicio de voz como ElevenLabs, si quieres una voz sintética de mejor calidad; DaVinci Resolve Studio, solo si algún día necesitas scripts de Python dentro de Resolve u otra función de Studio. Los precios están en la web de cada empresa; no se copian aquí porque cambian.
+
+---
+
+## 5. Módulos: entradas, salidas y fórmulas
+
+### 5.1 Ideas (`ideas.py`, `signals.py`)
+
+**Entradas:**
+- RSS de canales de YouTube: últimos ~15 videos por canal, con vistas.
+- Hacker News: historias de los últimos 30 días, con puntos.
+- GitHub: repositorios creados en los últimos 60 días, con estrellas.
+- CSV propios, por ejemplo de vidIQ: `title,url,engagement[,competition,kind,metric]`.
+
+**Salidas:** `output/ideas.md`, las tablas `ideas` y `snapshots`.
+
+Cada idea guarda `metric` (qué mide su número), `source_ref` (canal, API o archivo con huella) y `fetched_at`.
+
+**Fórmulas:**
+
+| Señal | Cálculo | Por qué |
+|---|---|---|
+| Demanda | Percentil de `log(1 + interacción)` dentro de cada fuente | Puntos de HN, estrellas y vistas no se comparan entre sí; los percentiles sí |
+| Video atípico | z robusto = (x − mediana) / (MAD × 1.4826), con x = log(1 + vistas/día), contra los demás videos del mismo canal | Detecta lo que rinde mucho más de lo normal en ese canal, sin que un solo valor extremo distorsione la escala |
+| Velocidad | (vistas_t2 − vistas_t1) / (t2 − t1), entre las dos últimas lecturas guardadas | Cuántas vistas gana por día |
+| Aceleración | (velocidad_actual − velocidad_anterior) / intervalo medio | Si ese ritmo sube o baja; necesita tres lecturas |
+| Relevancia | 0.5 × encaje por palabras clave + 0.5 × similitud coseno TF-IDF normalizada | Mide cuánto se parece la idea a tu nicho (descripción, palabras clave y títulos propios) |
+| Encaje por palabras clave | Peso de las palabras clave halladas en el título ÷ (25% del peso total), con tope en 1 | Sin acentos ni mayúsculas |
+| TF-IDF | idf = ln((1+n)/(1+df)) + 1; tf = 1 + ln(conteo); vectores normalizados | El idf se aprende de tu perfil y de las ideas de la corrida |
+| Embeddings (opcional) | Coseno con `paraphrase-multilingual-MiniLM-L12-v2` | Captura sinónimos; se activa con `use_embeddings = true` |
+| Frescura | exp(−edad / vida media): 14 días para tendencia, 365 para evergreen | Sin fecha no hay frescura: sale "sin dato" |
+| Puntaje | (0.40·demanda + 0.35·relevancia + 0.25·frescura) − 0.20·competencia | Si falta un término, sus pesos se reparten entre los demás y la idea queda incompleta. La competencia solo resta si existe |
+
+**Tipo de idea (evergreen o tendencia), en este orden:**
+
+1. La columna `kind` del CSV, o lo que fuerces por fuente en `mix.source_kind`.
+2. Palabras del título:
+   - De noticia ("nuevo", "lanza", "2026"…) → tendencia.
+   - De tutorial ("cómo", "qué es", "paso a paso"…) → evergreen.
+3. Hacker News y GitHub → tendencia.
+4. YouTube → tendencia si z ≥ 2 o si está en el 10% más rápido en vistas por día, y además tiene 14 días o menos. Si no, evergreen.
+
+**Selección semanal:** las mejores `round(n × 0.8)` evergreen y el resto tendencia. Si falta un tipo, el otro llena el hueco y se reporta.
+
+### 5.2 Temas: estable o pico (`raxcs topics`)
+
+**Entrada:** un año de vistas diarias de Wikipedia por artículo (Wikimedia Pageviews API, sin clave), o un JSON propio con `--series`.
+
+Con la serie agrupada por semanas:
+
+| Rasgo | Cálculo |
+|---|---|
+| Nivel | Promedio diario del periodo |
+| CV semanal | desviación / media de las vistas semanales |
+| Crecimiento | Pendiente OLS de log(vistas semanales), últimas 12 semanas, en % por semana |
+| Aceleración | Pendiente de las últimas 4 semanas − pendiente de las 8 anteriores |
+| Pico | z robusto de la última semana contra los 90 días previos |
+
+**Regla:**
+- Si el pico es ≥ 3 o el crecimiento es ≥ 10% por semana → tendencia.
+- Si no, y el CV es ≤ 0.35 → evergreen.
+- Lo demás → mixto.
+
+Una serie con menos de 28 días sale como "sin dato". Wikipedia mide el interés público, no las búsquedas en YouTube, así que es una señal entre varias.
+
+### 5.3 Guion (`brief.py`)
+
+**Entrada:** `projects/<video>/project.toml`.
+
+**Salidas:** `brief.md` (gancho, estructura por secciones, fuentes), `prompt.txt` para un modelo, y `draft.md` con `--llm ollama`.
+
+Exige `video.demo`, `video.own_take` y al menos una sección. El borrador del modelo es un punto de partida: el guion final se dice con tus palabras.
+
+### 5.4 Producción (`media.py`)
+
+| Paso | Entrada | Salida | Detalle |
+|---|---|---|---|
+| Transcripción | video o audio | `.segments.json`, `.srt`, `.txt` | faster-whisper (modelo `small` por defecto, español) |
+| Cortes | video | `.cuts.json`, `_cut.mp4` | ffmpeg `silencedetect` (−35 dB, 0.6 s por defecto); deja 0.15 s de margen para no cortar palabras |
+| Capítulos | transcripción y secciones | `chapters.txt` | Busca las palabras `cues` de cada sección; valida las reglas de YouTube: empezar en 0:00, al menos 3 capítulos, cada uno de 10 s o más |
+| Shorts | transcripción | `shorts.json` | Ventanas de 20 a 55 s, puntuadas por densidad de palabras, palabras gancho y cifras; las 3 mejores que no se solapen |
+
+La edición final se hace en DaVinci Resolve, con los archivos de la [sección 5.8](#58-edición-en-davinci-resolve-resolvepy).
+
+### 5.5 Publicación (`publish.py`)
+
+**Entrada:** `project.toml` y `chapters.txt`.
+
+**Salida:** `upload_pack.md` con títulos (y su largo), descripción, etiquetas, atributos de Studio y una lista de pasos para después de publicar.
+
+**Validaciones:**
+- Títulos de 100 caracteres o menos.
+- Descripción de 5,000 caracteres o menos, sin `<` ni `>`.
+- Etiquetas de 500 caracteres o menos en total.
+- Voz válida.
+- Aporte propio presente.
+
+**Nunca sube nada.**
+
+### 5.6 Análisis (`analytics.py`)
+
+**Entrada:** la exportación CSV de YouTube Studio (en inglés o en español). Las columnas se reconocen por alias en `ALIASES`.
+
+**Salidas:**
+- `output/dashboard.html`: un panel sin internet con gráficos SVG propios.
+- Filas `measured` en `metrics`, con el archivo, su huella, el periodo y la fecha de lectura.
+
+**Diagnóstico por video, relativo a la mediana del canal:**
+
+| Aviso | Regla |
+|---|---|
+| CTR bajo | CTR de impresiones < 0.8 × la mediana: prueba otro título o miniatura |
+| Retención baja | Porcentaje promedio visto < 0.8 × la mediana: revisa los primeros 30 segundos |
+| Rinde el doble | Vistas > 2 × la mediana: considera una segunda parte |
+
+También calcula suscriptores por cada 1,000 vistas, solo cuando existen ambos datos. El panel termina con una sección **"De dónde salen estos números"**.
+
+### 5.7 Meta y tiempo (`goal.py`, `raxcs horas`)
+
+Se explica en la [sección 9](#9-meta-de-vistas-mensuales).
+
+### 5.8 Edición en DaVinci Resolve (`resolve.py`)
+
+`raxcs resolve` pasa a Resolve lo que el sistema ya sabe del video, para que no empieces la edición desde cero.
+
+**Por qué con archivos y no con scripts:** desde la versión 21.1, Blackmagic pasó los scripts de Python a la versión Studio, de pago ([Puget Systems](https://www.pugetsystems.com/?p=49790)). Por eso el sistema usa formatos que la versión gratis importa por menú.
+
+**Entrada:** `project.toml`, la transcripción (`.segments.json`) y, si cortaste silencios, la lista de cortes (`.cuts.json`).
+
+**Salida, en `projects/<video>/resolve/`:**
+
+| Archivo | Formato | Cómo se importa en Resolve | Qué trae |
+|---|---|---|---|
+| `timeline.edl` | CMX3600, sin drop frame | File > Import > Timeline… (con la grabación en el Media Pool) | La línea de tiempo con los silencios ya quitados |
+| `marcadores.edl` | El formato de marcadores que Resolve exporta: `\|C:ResolveColorX \|M:nombre \|D:fotogramas` ([foro de Blackmagic](https://forum.blackmagicdesign.com/viewtopic.php?p=752663)) | Clic derecho en la línea de tiempo del Media Pool > Timelines > Import > Timeline Markers from EDL… | Azul: capítulo. Rojo: capítulo sin confirmar. Verde: candidato a Short, con su duración. Amarillo: qué mostrar en pantalla, de `show` en el guion |
+| `subtitulos.srt` | SRT | File > Import > Subtitle… y arrastrar a la línea de tiempo | Subtítulos movidos a los tiempos de la línea cortada |
+| `LEEME.txt` | Texto | | Estos pasos, con el nombre del archivo y los fps |
+
+**Cómo se calculan los tiempos:** la lista de cortes guarda las partes que se quedan, `[(a₁,b₁), (a₂,b₂), …]`. Un tiempo `t` de la grabación pasa a la línea cortada como `Σ(bⱼ − aⱼ)` de las partes anteriores más `(t − aᵢ)` dentro de su parte. Si `t` cae en un silencio quitado, va al inicio de la parte siguiente. La línea empieza en 01:00:00:00, como Resolve por defecto.
+
+**Límites:**
+- Los fps tienen que ser enteros (24, 25, 30, 50 o 60). Graba con frecuencia constante, por ejemplo en OBS. Con 29.97 el código redondea a 30 y se desfasa unos 3.6 s por hora.
+- Si mueves partes en Resolve, los capítulos cambian. Antes de publicar, transcribe el video exportado y corre `chapters` sobre ese.
+- El formato está probado con pruebas automáticas, no dentro de Resolve. Pruébalo con tu primera grabación.
+
+**Animación y plugins (opcionales, gratis):**
+
+| Herramienta | Para qué | Cómo entra en Resolve |
+|---|---|---|
+| Fusion (dentro de Resolve gratis) | Títulos, textos animados, gráficos simples | Ya está en la página Fusion |
+| Manim Community (PyPI 0.22.1, MIT) | Animaciones matemáticas programadas en Python, como gráficas y fórmulas | Exportas MOV o MP4 y lo importas al Media Pool |
+| Motion Canvas (MIT; versión no comprobada aquí) | Animaciones programadas en TypeScript, para diagramas y código | Exportas video y lo importas |
+| Blender (GPL; versión no comprobada aquí) | 3D y gráficos más elaborados | Exportas video o secuencia de imágenes |
+
+No se eligió ningún plugin de pago ni de terceros. Si agregas uno a tu flujo, documenta su versión y su licencia.
+
+### 5.9 En qué se basa cada cálculo
+
+| Cálculo | Método | Referencia |
+|---|---|---|
+| Demanda por percentiles | Rango percentil dentro de cada fuente, sobre `log(1 + x)` | Estadística descriptiva estándar; el logaritmo comprime colas largas como las vistas |
+| z robusto | (x − mediana) / (1.4826 × MAD) | Rousseeuw y Croux (1993), *Alternatives to the Median Absolute Deviation*, JASA; Leys et al. (2013), *Detecting outliers: Do not use standard deviation around the mean, use absolute deviation around the median*, JESP. 1.4826 hace que la MAD estime la desviación típica si los datos fueran normales |
+| Umbrales z ≥ 2 y z ≥ 3 | Atípico moderado y fuerte | Leys et al. (2013) sugieren 2.5 como punto medio; aquí 2 para ideas (más sensible) y 3 para picos de temas (más estricto) |
+| TF-IDF | tf = 1 + ln(conteo); idf = ln((1+n)/(1+df)) + 1; coseno | Salton y Buckley (1988), *Term-weighting approaches in automatic text retrieval*; Manning, Raghavan y Schütze (2008), *Introduction to Information Retrieval*, cap. 6. El idf suavizado es el mismo que usa scikit-learn |
+| Embeddings | Coseno entre vectores de frases | Reimers y Gurevych (2019), *Sentence-BERT*, EMNLP |
+| Frescura | exp(−edad / vida media) | Decaimiento exponencial; las vidas medias (14 y 365 días) son ajustes iniciales, no datos medidos. Cámbialas en `[scoring]` cuando tengas resultados propios |
+| Velocidad y aceleración | Primera y segunda diferencia finita entre lecturas | Cálculo numérico básico |
+| Crecimiento de un tema | Pendiente OLS de log(vistas semanales); e^pendiente − 1 = % por semana | Mínimos cuadrados ordinarios sobre el logaritmo: crecimiento exponencial |
+| Estabilidad | Coeficiente de variación semanal (desviación / media) | Estadística descriptiva; el umbral 0.35 es un ajuste inicial |
+| Pesos del puntaje (0.40, 0.35, 0.25, 0.20) | Suma ponderada | Ajustes iniciales, no datos medidos. Se recalibran con tus resultados (ver hoja de ruta) |
+| Rampa de un video evergreen | v × (1 − e^(−edad/τ)), τ = 2 meses | Modelo de saturación exponencial; τ es un supuesto y sale declarado en cada proyección |
+| `v` medido | Mediana de vistas por mes de edad | La mediana resiste a un video que se dispare |
+| Silencios | `silencedetect` de ffmpeg: nivel por debajo de −35 dB durante 0.6 s o más | Documentación de filtros de ffmpeg |
+| Shorts | densidad de palabras / 3 + 0.3 × palabras gancho + 0.05 × dígitos | Heurística inicial para ordenar candidatos; tú eliges |
+
+Todo lo marcado como "ajuste inicial" es una decisión de diseño, no un dato. Cuando tengas 10 o más videos con resultados, se pueden recalibrar comparando el puntaje que tuvo cada idea con las vistas que logró.
+
+---
+
+## 6. Modelo de datos
+
+Todo vive en un solo archivo SQLite: `data/raxcs.db`.
+
+```mermaid
+erDiagram
+    IDEAS {
+        int id PK
+        text source "youtube:canal, hackernews, github, csv"
+        text title
+        text url UK
+        text published "NULL si la fuente no la dio"
+        real engagement "NULL = sin dato"
+        real competition "NULL = sin dato"
+        real score
+        text status "new, picked, done, skipped"
+        text first_seen
+    }
+    SNAPSHOTS {
+        text url FK
+        real taken "día juliano"
+        real views
+    }
+    METRICS {
+        int id PK
+        text platform "youtube, wikipedia, raxcs"
+        text entity "video, artículo o proyecto"
+        text entity_title
+        text metric "views, ctr, apv, pageviews_dia, horas_trabajo"
+        real value "NULL = sin dato"
+        text unit
+        text kind "measured, derived, projection"
+        text source "obligatorio"
+        text source_ref "archivo + sha256, o URL"
+        text period
+        text fetched_at "obligatorio, UTC ISO"
+        text inputs "JSON: fórmula o supuestos"
+    }
+    IDEAS ||--o{ SNAPSHOTS : "lecturas de vistas"
+```
+
+Consultas útiles:
+
+```sql
+-- ¿De dónde salió cada número del último panel?
+SELECT entity_title, metric, value, source_ref, fetched_at FROM metrics
+WHERE source = 'YouTube Studio, exportación CSV' ORDER BY fetched_at DESC;
+
+-- Todas las proyecciones hechas, con sus supuestos
+SELECT fetched_at, inputs FROM metrics WHERE kind = 'projection';
+
+-- Horas reales por video
+SELECT entity, SUM(value) FROM metrics WHERE metric = 'horas_trabajo' GROUP BY entity;
+```
+
+---
+
+## 7. Ciclo de vida de un video
+
+```mermaid
+stateDiagram-v2
+    [*] --> Idea : raxcs ideas / topics
+    Idea --> Elegida : el creador la elige (mezcla evergreen/tendencia)
+    Elegida --> Brief : raxcs brief
+    Brief --> Brief : falta demo u opinión propia
+    Brief --> Grabado : el creador graba
+    Grabado --> EnResolve : transcribe, cut, raxcs resolve
+    EnResolve --> Editado : el creador edita (y anima, opcional)
+    Editado --> Editado : transcribe y chapters sobre el video final
+    Editado --> PaqueteListo : raxcs publish
+    PaqueteListo --> PaqueteListo : errores de validación
+    PaqueteListo --> Publicado : el creador sube en Studio
+    Publicado --> Medido48h : exporta CSV y corre dashboard
+    Medido48h --> Maduro : 90 días
+    Maduro --> [*] : entra al cálculo de v (raxcs goal --csv)
+    Publicado --> Shorts : 2 o 3 cortes verticales
+    Shorts --> [*]
+```
+
+---
+
+## 8. Flujo de trabajo semanal
+
+Tú defines cuántas horas por semana le dedicas en `goal.hours_per_week`. El sistema no supone cuánto tarda cada etapa: lo mides con `raxcs horas`, y con eso `raxcs goal` calcula tu ritmo real.
+
+| Etapa | Herramienta |
+|---|---|
+| Elegir la idea de la semana | `raxcs ideas`, `raxcs topics` |
+| Guion | `raxcs brief` (+ Ollama opcional) |
+| Grabación | Tu voz y tu pantalla (por ejemplo, OBS Studio) |
+| Edición | `raxcs transcribe`, `raxcs cut`, `raxcs resolve` + DaVinci Resolve |
+| Título y miniatura | Tu editor de imágenes |
+| Publicación y 2 o 3 Shorts del mismo video | `raxcs publish`, `shorts.json` |
+| Revisar números | `raxcs dashboard`, `raxcs goal` |
+
+Un ritmo típico es un video largo por semana, más Shorts sacados del mismo material sin grabar aparte. Para crecer sin publicar más, la palanca más grande es el rendimiento de cada video evergreen (título, miniatura, retención). Por eso el panel pone el CTR y la retención al frente.
+
+```mermaid
+sequenceDiagram
+    actor R as Creador
+    participant S as raxcs
+    participant F as Fuentes públicas
+    participant DB as raxcs.db
+    participant DR as DaVinci Resolve
+    participant YS as YouTube Studio
+
+    Note over R,YS: Inicio de semana
+    S->>F: ideas y topics (puede correr solo, programado)
+    F-->>S: vistas, puntos, estrellas, series diarias
+    S->>DB: ideas, lecturas y métricas con fuente y fecha
+    S-->>R: ideas.md (selección evergreen/tendencia) y topics.md
+    R->>R: elige un tema
+
+    Note over R,YS: Producción
+    R->>S: brief project.toml
+    S-->>R: brief.md y prompt.txt (rechaza si falta aporte propio)
+    R->>R: escribe el guion y graba
+    R->>S: transcribe, cut, resolve
+    S-->>R: timeline.edl, marcadores.edl, subtitulos.srt
+    R->>DR: importa y edita (animaciones opcionales)
+    DR-->>R: video final exportado
+    R->>S: transcribe y chapters sobre el video final
+    S-->>R: chapters.txt validado, shorts.json
+    R->>R: título y miniatura
+
+    Note over R,YS: Publicación
+    R->>S: publish
+    S-->>R: upload_pack.md validado
+    R->>YS: sube el video y los Shorts a mano
+    R->>S: horas (registro real)
+
+    Note over R,YS: 48 h después y cada semana
+    R->>YS: exporta CSV
+    R->>S: dashboard CSV --period
+    S->>DB: métricas measured con huella del archivo
+    S-->>R: panel con avisos de CTR y retención
+    R->>S: goal --csv
+    S-->>R: proyección declarada, o lo que falta para hacerla
+```
+
+## 9. Meta de vistas mensuales
+
+Defines una meta en `goal.monthly_views_target`: las vistas mensuales que quieres que tu biblioteca evergreen dé de forma estable. Los videos de tendencia y los Shorts suman alcance, pero no cuentan para esa base.
+
+**Modelo:**
+
+- Cada video evergreen maduro da `v` vistas al mes.
+- Llega a ese nivel con una rampa: `vistas(edad) = v × (1 − e^(−edad / 2 meses))`.
+- Videos necesarios en estado estable: `N = meta / v`.
+- El tiempo depende del ritmo de publicación y de la rampa. `goal.simulate` lo calcula mes a mes, con un crecimiento opcional por mes.
+
+**De dónde salen las entradas (solo tus datos):**
+
+| Entrada | Cómo se mide | Comando |
+|---|---|---|
+| `v` | Mediana de (vistas totales ÷ edad en meses) de tus videos evergreen con más de 90 días | `raxcs goal --csv evergreen.csv` |
+| Ritmo | (horas por semana × 52/12) ÷ mediana de horas por video terminado, × `evergreen_share` | `raxcs horas … --terminado` |
+
+**Procedimiento:**
+
+1. Publica tus primeros 10 videos evergreen.
+2. Registra tus horas por video con `raxcs horas`.
+3. Cuando los primeros cumplan 90 días, exporta de Studio solo los evergreen.
+4. Corre `raxcs goal --csv`. La salida dice "PROYECCIÓN, no dato" y lista cada entrada: medida o supuesta.
+5. Repite cada mes. Tu `v` real cambia con cada video, y el sistema guarda cada proyección con sus supuestos.
+
+Sin estos datos, `raxcs goal` no proyecta: explica qué falta. Con `--escenarios` muestra los escenarios hipotéticos de `config.toml`, marcados como supuestos.
+
+## 10. Estructura de carpetas
+
+```
+content-system/
+├── README.md                 # este archivo
+├── config.example.toml       # cópialo a config.toml
+├── raxcs/
+│   ├── __main__.py           # CLI: python -m raxcs <comando>
+│   ├── config.py             # carga config.toml y rutas
+│   ├── db.py                 # SQLite: ideas, snapshots, metrics, record(), file_ref()
+│   ├── ideas.py              # fuentes, puntaje, tipo, selección evergreen/tendencia
+│   ├── signals.py            # TF-IDF, embeddings, z robusto, series de tiempo, velocidad
+│   ├── brief.py              # brief, prompt y borrador con Ollama
+│   ├── media.py              # transcripción, cortes, capítulos, Shorts
+│   ├── publish.py            # paquete de subida y reglas de IA
+│   ├── analytics.py          # importación de Studio y panel HTML
+│   ├── goal.py               # modelo de la meta y capacidad
+│   ├── resolve.py            # EDL de cortes, marcadores y SRT para DaVinci Resolve
+│   └── platforms/
+│       └── __init__.py       # Platform y REGISTRY (YouTube lista; otras pendientes)
+├── projects/
+│   └── <video>/
+│       └── project.toml      # un proyecto por video
+├── tests/
+│   ├── test_raxcs.py         # 30 pruebas
+│   └── fixtures/             # CSV INVENTADOS, solo para pruebas
+├── data/                     # se crea al correr: raxcs.db (no subir a GitHub)
+└── output/                   # se crea al correr: ideas.md, topics.md, dashboard.html
+```
+
+Un `.gitignore` recomendado para el repositorio:
+
+```
+config.toml
+data/
+output/
+projects/*/brief.md
+projects/*/draft.md
+projects/*/prompt.txt
+projects/*/upload_pack.md
+projects/*/chapters.txt
+projects/*/shorts.json
+projects/*/resolve/
+*.mp4
+*.wav
+__pycache__/
+```
+
+`config.toml`, `data/` y `output/` contienen tus métricas y tus listas de trabajo. Quedan fuera del repositorio aunque sea privado.
+
+---
+
+## 11. Instalación y configuración
+
+**Requisitos:**
+- Python 3.11 o más nuevo (usa `tomllib`).
+- ffmpeg en el PATH, para cortes y para las pruebas de audio.
+
+**Opcionales, todos gratis:**
+
+| Paquete | Para qué | Instalación |
+|---|---|---|
+| faster-whisper | Transcribir | `pip install faster-whisper` |
+| sentence-transformers | Relevancia con embeddings | `pip install sentence-transformers` y `use_embeddings = true` |
+| Ollama | Borrador de guion local | [ollama.com](https://ollama.com), luego `ollama pull llama3.1:8b` |
+
+**Pasos:**
+
+```bash
+git clone https://github.com/raxinlab/rax-content-system.git
+cd rax-content-system
+python -m unittest discover -s tests -t .     # comprueba que todo funciona
+cp config.example.toml config.toml            # en Windows: copy
+```
+
+**Qué editar en `config.toml`:**
+
+| Sección | Qué poner |
+|---|---|
+| `[niche]` | `description` y `own_titles` (tu perfil para TF-IDF), `keywords` con su peso, `exclude` |
+| `[sources]` | Canales de YouTube de referencia (verifica que los handles existan), búsquedas de HN y GitHub, tus CSV |
+| `[topics]` | Temas a vigilar: nombre = título exacto del artículo en Wikipedia en español |
+| `[mix]` | `evergreen_share = 0.8`, `slate_size` |
+| `[scoring]` | Pesos y vidas medias; `use_embeddings` |
+| `[goal]` | `monthly_views_target` (tu meta), `hours_per_week` (tu presupuesto de tiempo), escenarios hipotéticos |
+
+**Programar la búsqueda semanal (opcional):**
+
+```bash
+# cron (Linux/macOS): lunes 7:00
+0 7 * * 1 cd /ruta/content-system && python -m raxcs ideas && python -m raxcs topics
+```
+
+En Windows, usa el Programador de tareas con la misma línea.
+
+---
+
+## 12. Referencia de comandos
+
+Todos los comandos se escriben como `python -m raxcs <comando>`. La opción global `--config ruta.toml` usa otro archivo de configuración.
+
+| Comando | Argumentos | Qué hace |
+|---|---|---|
+| `ideas` | `[--offline] [--csv a.csv b.csv] [--top 25]` | Junta, puntúa y selecciona ideas según la mezcla evergreen/tendencia → `output/ideas.md` |
+| `topics` | `[--series serie.json]` | Estable o pico por tema → `output/topics.md` |
+| `brief` | `<project.toml> [--llm ollama] [--model nombre]` | Brief, prompt y borrador |
+| `transcribe` | `<video> [--model small] [--lang es] [--out base]` | Transcripción y subtítulos |
+| `cut` | `<video> [--noise -35] [--min-silence 0.6] [--render]` | Lista de cortes y video cortado |
+| `chapters` | `<project.toml> <segments.json>` | Capítulos y candidatos a Shorts |
+| `resolve` | `<project.toml> <segments.json> [--cuts cuts.json] [--clip nombre.mp4] [--fps 30]` | Archivos para importar en DaVinci Resolve |
+| `publish` | `<project.toml>` | Paquete de subida validado |
+| `dashboard` | `<csv> [--period A..B] [--experiments csv] [--out html]` | Importa métricas y genera el panel |
+| `horas` | `<video> <etapa> <horas> [--terminado]` | Registra horas reales; etapas: `ideas, guion, grabacion, edicion, miniatura, publicacion, shorts, analisis` |
+| `goal` | `[--csv] [--v ...] [--per-month ...] [--growth %] [--hours-week] [--escenarios]` | Proyección declarada hacia la meta |
+| `platforms` | | Estado de cada plataforma |
+
+**Exportar de YouTube Studio:**
+
+1. Ve a Analytics y abre el Modo avanzado.
+2. Elige la pestaña Contenido y el rango de fechas.
+3. Pulsa Exportar y elige CSV.
+4. El zip trae `Datos de la tabla.csv` (o `Table data.csv`). Pásalo a `dashboard` con `--period` y el rango que elegiste.
+
+Si una columna no se reconoce, sale como "sin dato". Agrega su nombre en `ALIASES` de `raxcs/analytics.py`.
+
+**CSV de ideas (por ejemplo, de vidIQ):**
+
+```
+title,url,engagement,competition,kind,metric
+"cómo funciona un score de crédito",,<número de tu export>,<0-100>,evergreen,búsquedas/mes vidIQ
+```
+
+Una celda vacía queda como "sin dato".
+
+---
+
+## 13. Formato de un proyecto de video
+
+`projects/<video>/project.toml`:
+
+```toml
+[video]
+working_title = "..."
+kind = "evergreen"            # evergreen | trend
+target_minutes = 10
+voice = "real"                # real | clone_fixes | clone_main (ver sección 14)
+finance_topic = true          # agrega "Contenido educativo. No es asesoría financiera."
+language = "Español"
+promise = "Qué se lleva el espectador"
+demo = "Qué se ve funcionando en pantalla"          # obligatorio
+own_take = "Tu opinión o conclusión propia"         # obligatorio
+hook = "Primeros 30 segundos"
+title_options = ["...", "...", "..."]               # cada uno de 100 caracteres o menos
+tags = ["...", "..."]
+description_lead = "..."
+disclaimer = "..."
+
+[links]
+demo = "https://..."
+repo = "https://github.com/..."
+
+[[sections]]                  # al menos una; la primera empieza en 0
+start = 0                     # segundos, según tu plan
+title = "..."
+cues = ["palabra", "frase"]   # palabras que dirás al empezar la sección
+notes = "..."
+show = "Qué se ve en pantalla"
+
+[[sources]]
+label = "..."
+url = "https://..."
+```
+
+---
+
+## 14. Voz, IA y reglas de YouTube
+
+Esto es lo que dicen las páginas de YouTube, leídas el 17 de diciembre de 2026. Revísalas, porque cambian:
+
+- **Divulgación de IA:** clonar tu propia voz para voz en off o doblaje **no** obliga a marcar "Uso de IA". Tampoco usar IA para guiones, títulos, miniaturas, subtítulos o ideas. Sí hay que marcarlo con personas, hechos o escenas realistas alterados o sintéticos ([ayuda de YouTube](https://support.google.com/youtube/answer/14328491?hl=en)).
+- **Contenido no auténtico:** no se monetizan los videos hechos con plantillas, los repetitivos ni los de IA sin perspectiva propia ([política del YPP](https://support.google.com/youtube/answer/1311392?hl=en)).
+- **Finanzas, salud y temas legales:** en julio de 2026, YouTube aclaró que no monetiza "personas de IA" de gente real hablando de esos temas ([TechCrunch](https://techcrunch.com/2026/07/20/youtube-clarifies-policies-around-ai-slop-and-upsetting-videos/)).
+
+**Cómo lo aplica el sistema (`video.voice`):**
+
+| Valor | Uso | Lo que hace `publish` |
+|---|---|---|
+| `real` | Tu voz grabada | Nada que marcar |
+| `clone_fixes` | Una versión sintética de tu propia voz arregla frases sueltas | No hace falta marcar; es opcional |
+| `clone_main` | Una versión sintética de tu propia voz narra buena parte del video | Recomienda marcar "Uso de IA: Sí" y agrega a la descripción: *"Parte de la narración usa una versión de mi voz generada con IA, con mi consentimiento."* |
+
+Usa solo tu propia voz, o una voz con permiso escrito de su dueño.
+
+**Opción gratis:** Chatterbox (licencia MIT, uso comercial permitido; conviene una GPU NVIDIA). Se evitaron XTTS-v2 y F5-TTS porque sus modelos tienen licencias no comerciales.
+
+## 15. Pruebas
+
+```bash
+python -m unittest discover -s tests -t .
+```
+
+Hay 30 pruebas. No usan internet: trabajan con los datos inventados de `tests/fixtures/`.
+
+**Qué cubren:**
+- Puntaje y selección.
+- Clasificación evergreen o tendencia.
+- Series estables frente a picos.
+- z robusto, TF-IDF, velocidad y aceleración.
+- Lectura de números de Studio en inglés y en español.
+- Panel y paquete de subida.
+- Capítulos.
+- Detección de silencios con ffmpeg de punta a punta.
+- Timecode, EDL de cortes, EDL de marcadores y subtítulos movidos para Resolve.
+- Modelo de la meta.
+
+**Pruebas de la regla de datos:**
+- Lo que falta queda "sin dato".
+- Una métrica sin fuente o sin fecha se rechaza.
+- Los totales dicen en cuántos videos falta el valor.
+- `goal` no proyecta sin datos.
+- Una plataforma pendiente no adivina columnas.
+
+---
+
+## 16. Límites conocidos
+
+- **Fuentes de internet sin probar en vivo.** La lectura del RSS de YouTube, Hacker News, GitHub y Wikimedia está probada con respuestas guardadas; la conexión real todavía se está probando en uso.
+- **Alias de columnas de Studio.** Están escritos para las exportaciones en inglés y en español, pero hay que confirmarlos con tu primera exportación real.
+- **Wikipedia no es YouTube.** Mide el interés público, no las búsquedas en YouTube. Combínalo con los datos de vidIQ y con tus propios resultados.
+- **El RSS de YouTube trae solo unos 15 videos por canal.** El z robusto por canal es más fiable con más lecturas semanales.
+- **Velocidad y aceleración** necesitan dos y tres corridas de `ideas`, respectivamente.
+- **Los canales de referencia en `config.example.toml` no están verificados.** Revisa que existan antes de usarlos.
+- **Voz sintética local:** sin una GPU NVIDIA, Chatterbox es lento en CPU.
+- **Sin API de YouTube todavía.** Los datos se importan desde los CSV que exportas a mano.
+- **Los archivos de Resolve no se han abierto en Resolve.** El formato sigue el foro de Blackmagic y está cubierto por pruebas, pero todavía se está confirmando en Resolve.
+- **Sin scripts en Resolve gratis** desde la versión 21.1. Todo pasa por archivos importados a mano.
+- **Pesos y umbrales iniciales.** Los pesos del puntaje, las vidas medias y los umbrales son decisiones de diseño hasta que se recalibren con tus resultados.
+
+---
+
+## 17. Hoja de ruta
+
+**Ahora (prototipo):**
+
+- [x] Ideas con puntaje, temas estables o en pico, selección evergreen/tendencia
+- [x] Brief, transcripción, cortes, capítulos, Shorts y paquete de subida
+- [x] Panel de métricas con procedencia y modelo de meta
+- [x] Archivos para DaVinci Resolve (EDL, marcadores, SRT)
+- [ ] Probar las fuentes de internet y la importación en Resolve con un video real
+- [ ] Confirmar los alias de columnas con exportaciones reales de Studio
+
+**Después:**
+
+- [ ] API de YouTube Data y Analytics (gratis con cuota; requiere un proyecto de Google Cloud)
+- [ ] Importadores de TikTok, Reels, Twitch y Kick, a partir de exportaciones reales
+- [ ] Corrida semanal automática (cron o GitHub Actions) con historial de lecturas
+- [ ] Recalibrar los pesos del puntaje con resultados reales
+- [ ] Panel con la evolución de la meta mes a mes, desde la tabla `metrics`
+- [ ] Plantillas de Fusion o Manim para títulos y gráficas
+- [ ] Doblaje a otros idiomas, si los datos de la audiencia lo justifican
+
+## 18. Privacidad y costos
+
+- **Todo corre en tu computadora.** `raxcs` no sube, no publica y no se conecta a ninguna cuenta: tú decides qué subes.
+- **Tus datos no van al repositorio.** `config.toml`, `data/` y `output/` están en el `.gitignore` recomendado.
+- **Costo: US$0** con tu voz, las fuentes públicas y DaVinci Resolve gratis. Los servicios de pago (voz sintética comercial, Resolve Studio) son opcionales.
+
+## 19. Licencia
+
+Este proyecto se publica bajo la [PolyForm Noncommercial License 1.0.0](https://polyformproject.org/licenses/noncommercial/1.0.0/).
+
+El texto completo está en [LICENSE](LICENSE).
+
+```
+Required Notice: Copyright (c) 2026 Raymond Paradell
+```
+
+Puedes usarlo, estudiarlo, modificarlo y compartirlo para fines **no comerciales**. Para cualquier uso comercial, escribe al autor para pedir permiso.
