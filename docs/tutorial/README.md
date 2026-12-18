@@ -16,8 +16,8 @@ Cada capítulo tiene dos partes:
 | 5 | [Investigación y evergreen](05-investigacion.md) | `outliers`, `investigar`, `studio-import`, `evergreen` | 25 min |
 | 6 | [Del tema al guion](06-guion.md) | `new`, `brief` | 10 min |
 | 7 | [Grabar, transcribir y cortar silencios](07-grabar.md) | `transcribe`, `cut` | 10 min |
-| 8 | [Capítulos y DaVinci Resolve](08-capitulos-y-resolve.md) | `chapters`, `resolve` | 10 min |
-| 9 | [Shorts del mismo material](09-shorts.md) | `shorts` | 5 min |
+| 8 | [Capítulos y DaVinci Resolve](08-capitulos-y-resolve.md) | `chapters`, `resolve`, `volumen` | 15 min |
+| 9 | [Shorts del mismo material](09-shorts.md) | `shorts`, `quemar` | 10 min |
 | 10 | [Preparar la publicación](10-publicar.md) | `publish` | 5 min |
 | 11 | [Medir con YouTube Studio](11-metricas.md) | `dashboard` | 10 min |
 | 12 | [Horas y meta de vistas](12-meta-y-horas.md) | `horas`, `goal` | 10 min |

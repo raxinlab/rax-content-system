@@ -43,7 +43,11 @@ raxcs cut grabacion.mp4
 raxcs resolve mi-tema grabacion.segments.json --cuts grabacion.cuts.json --clip grabacion.mp4
 ```
 
-Importa los archivos en DaVinci Resolve y edita (capítulos 7 y 8). Al terminar, exporta el video final.
+Importa los archivos en DaVinci Resolve y edita (capítulos 7 y 8). Al terminar, exporta el video final y deja su volumen parejo:
+
+```bash
+raxcs volumen final.mp4
+```
 
 ### 4. Capítulos y Shorts del video final
 
@@ -52,7 +56,7 @@ Si la edición cambió la duración, vuelve a transcribir el video final antes d
 ```bash
 raxcs transcribe final.mp4
 raxcs chapters mi-tema final.segments.json
-raxcs shorts mi-tema final.mp4 --segments final.segments.json --render
+raxcs shorts mi-tema final.mp4 --segments final.segments.json --render --quemar
 ```
 
 Elige 2 o 3 Shorts que se entiendan solos (capítulo 9).

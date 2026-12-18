@@ -5,7 +5,7 @@
 ## Lo que necesitas
 
 - **Python 3.11 o más nuevo.** Compruébalo con `python --version`.
-- **ffmpeg**, para cortar silencios y sacar Shorts. En Windows: `winget install ffmpeg`. En macOS: `brew install ffmpeg`. En Linux: el gestor de paquetes de tu distribución.
+- **ffmpeg**, para lo repetitivo de la edición: cortar silencios, dejar el volumen parejo, sacar Shorts y quemar subtítulos. Cómo instalarlo está abajo.
 - **Git**, para descargar el repositorio.
 
 ## Instalar
@@ -27,6 +27,37 @@ pip install ".[embeddings]"     # sentence-transformers, relevancia por signific
 ```
 
 Para un borrador de guion con un modelo local, instala [Ollama](https://ollama.com) y descarga un modelo: `ollama pull llama3.1:8b` (capítulo 6).
+
+## Instalar ffmpeg
+
+ffmpeg es gratis y de código abierto. raxcs lo llama por ti; no tienes que aprender sus comandos.
+
+**En Windows**, abre PowerShell y corre:
+
+```powershell
+winget install --id Gyan.FFmpeg -e
+```
+
+Luego cierra esa ventana y abre una nueva, porque el PATH solo cambia en ventanas nuevas. Comprueba que quedó:
+
+```powershell
+ffmpeg -version
+```
+
+La primera línea debe empezar con `ffmpeg version`. Si dice que no reconoce el comando, ffmpeg no está en el PATH.
+
+Si no tienes winget:
+
+1. Descarga `ffmpeg-release-essentials.zip` de [gyan.dev](https://www.gyan.dev/ffmpeg/builds/).
+2. Descomprímelo en `C:\ffmpeg`, de modo que exista `C:\ffmpeg\bin\ffmpeg.exe`.
+3. Agrega `C:\ffmpeg\bin` al PATH: busca "variables de entorno" en el menú Inicio, abre **Editar las variables de entorno del sistema**, pulsa **Variables de entorno**, elige `Path`, pulsa **Editar → Nuevo** y pega la ruta.
+4. Abre una terminal nueva y corre `ffmpeg -version`.
+
+Con Chocolatey también sirve: `choco install ffmpeg`.
+
+**En macOS:** `brew install ffmpeg`. **En Linux:** el gestor de paquetes de tu distribución, por ejemplo `sudo apt install ffmpeg`.
+
+`raxcs doctor` (abajo) te dice si lo encuentra y si trae los dos filtros que usa el sistema: `loudnorm` para el volumen y `subtitles` para quemar subtítulos. Las versiones de Gyan traen los dos.
 
 ## Crear tu carpeta de trabajo
 
@@ -53,12 +84,14 @@ raxcs doctor
 ```
 
 ```
-raxcs 0.5.0
+raxcs 0.6.0
   ✓ Python 3.13.18
   ✓ Configuración: /ruta/mi-canal/config.toml
   ✓ Base de datos: /ruta/mi-canal/data/raxcs.db
 Opcional (solo para los comandos que lo usan):
-  ✓ ffmpeg: cut, shorts --render, pruebas de audio
+  ✓ ffmpeg 6.1.1-3ubuntu5: cut, volumen, quemar, shorts --render
+  ✓   filtro loudnorm: volumen
+  ✓   filtro subtitles: quemar, shorts --quemar
   · faster-whisper: no instalado; lo usa transcribe
   · sentence-transformers: no instalado; lo usa use_embeddings = true
   · Ollama: no responde en localhost:11434; lo usa brief --llm ollama
@@ -66,6 +99,7 @@ Opcional (solo para los comandos que lo usan):
 
 - **✓** está listo.
 - **·** es opcional y no está: solo lo necesitan los comandos que se nombran.
+- La versión de ffmpeg que veas será la tuya, no esta.
 - **✗** es un problema. `doctor` termina con código 2 y dice qué corregir.
 
 ## Lo que se creó

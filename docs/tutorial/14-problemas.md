@@ -12,7 +12,7 @@ Los avisos que empiezan con `⚠` o `aviso:` no detienen el comando: te dicen qu
 raxcs doctor
 ```
 
-Revisa Python, tu `config.toml`, la base de datos y las herramientas opcionales (ffmpeg, faster-whisper, Ollama). Si algo falta, te dice qué instalar.
+Revisa Python, tu `config.toml`, la base de datos y las herramientas opcionales (ffmpeg y sus filtros, faster-whisper, Ollama). Si algo falta, te dice qué instalar.
 
 ## Configuración
 
@@ -83,7 +83,15 @@ Si una columna de `topics` dice `sin dato (hacen falta 12 semanas)` o `sin dato 
 
 | Mensaje | Qué pasa | Cómo arreglarlo |
 |---|---|---|
-| `Falta ffmpeg …` | ffmpeg no está instalado o no está en el PATH | Instálalo desde ffmpeg.org (en Windows, `winget install ffmpeg`) |
+| `Falta ffmpeg o no está en el PATH …` | ffmpeg no está instalado, o la terminal se abrió antes de instalarlo | En Windows: `winget install --id Gyan.FFmpeg -e`, cierra la terminal y abre una nueva. Pasos completos en el [capítulo 1](01-instalar.md#instalar-ffmpeg) |
+| `'ffmpeg' no se reconoce como un comando …` (Windows) | Lo mismo, dicho por Windows | Abre una terminal nueva; si sigue, agrega la carpeta `bin` de ffmpeg al PATH (capítulo 1) |
+| `Tu ffmpeg no trae el filtro subtitles (libass)` | Tu ffmpeg se compiló sin libass | Instala el de Gyan: `winget install --id Gyan.FFmpeg -e`. `raxcs doctor` dice qué filtros tienes |
+| `… está en silencio o no tiene audio: no hay volumen que medir` | `volumen` no encontró sonido | Revisa que el archivo tenga audio |
+| `La salida no puede ser el mismo archivo de entrada` | `--out` apunta al archivo original | Usa otro nombre; el sistema nunca escribe sobre tu original |
+| `--out sirve con un solo archivo …` | Pasaste varios archivos y `--out` | Quita `--out`: cada uno queda como `<nombre>.volumen.<ext>` |
+| `⚠ quedó a más de 1 LU de la meta …` | Audio muy corto o casi todo silencio | Normal en clips de pocos segundos; en un video completo, revisa el audio |
+| `--quemar necesita --render y --segments …` | Falta una de las dos opciones | `raxcs shorts <proyecto> <grabación> --segments <…>.segments.json --render --quemar` |
+| `… no tiene video: no hay dónde poner los subtítulos` | Pasaste audio a `quemar` | Usa un archivo con imagen |
 | `Falta faster-whisper …` | El paquete de transcripción no está | `pip install faster-whisper` |
 | `No existe el archivo …` | La ruta de la grabación está mal | Revísala |
 | `ffmpeg no encontró la duración de …; ¿tiene audio?` | El archivo no tiene audio legible | Revisa la grabación |

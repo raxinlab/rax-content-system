@@ -2,6 +2,23 @@
 
 Los cambios de cada versión de `raxcs`, la más nueva primero. Las versiones siguen el formato MAYOR.MENOR.PARCHE.
 
+## 0.6.0 (18 de diciembre de 2026)
+
+**Nuevo**
+
+- `raxcs volumen`: deja el audio de uno o varios archivos a un volumen parejo con el filtro `loudnorm` de ffmpeg, en dos pasadas (mide y luego corrige con esa medición). Meta de −14 LUFS y pico de −1.5 dBTP por defecto, cambiables con `--lufs` y `--tp`. Vuelve a medir el resultado y muestra el antes y el después tal como los mide ffmpeg. La imagen se copia sin recomprimir. `--solo-medir` solo mide. Nunca escribe sobre el original.
+- `raxcs quemar`: dibuja un `.srt` dentro de la imagen de cualquier video, con letra blanca y borde negro, tamaño según el video sea vertical u horizontal.
+- `raxcs shorts --quemar`: con `--render` y `--segments`, deja también `shortN.subs.mp4` con los subtítulos en la imagen.
+
+**Cambios**
+
+- `raxcs doctor` muestra la versión de ffmpeg y si trae los filtros `loudnorm` y `subtitles`.
+- Si falta ffmpeg, el mensaje dice cómo instalarlo en Windows (`winget install --id Gyan.FFmpeg -e`), macOS y Linux.
+
+**Documentación**
+
+- El capítulo 1 explica cómo instalar ffmpeg en Windows, con winget o a mano, y cómo comprobarlo. El capítulo 7 muestra qué hace el sistema y qué haces tú en la edición; el 8 explica el volumen y el 9 los subtítulos quemados. La rutina semanal y [Solución de problemas](docs/tutorial/14-problemas.md) se pusieron al día.
+
 ## 0.5.0 (18 de diciembre de 2026)
 
 **Nuevo**

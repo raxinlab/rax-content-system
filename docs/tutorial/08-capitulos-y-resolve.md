@@ -57,3 +57,44 @@ Los pasos en Resolve:
 Sin `--cuts`, la línea de tiempo usa la grabación completa. Si tu archivo en el Media Pool tiene otro nombre, pásalo con `--clip nombre.mp4`.
 
 **Nota:** el formato sigue la documentación del foro de Blackmagic y está cubierto por pruebas, pero todavía se está confirmando con videos reales en Resolve. Si un paso falla, anota la versión de Resolve y el mensaje de error.
+
+## Volumen parejo al exportar
+
+Cuando exportes el video final de Resolve, deja el audio a un volumen parejo:
+
+```bash
+raxcs volumen final.mp4
+```
+
+Con la grabación de práctica:
+
+```bash
+raxcs volumen grabacion.mp4
+```
+
+```
+Meta: -14 LUFS integrados, pico real máximo -1.5 dBTP (medido por ffmpeg, filtro loudnorm)
+  grabacion.mp4: -14.3 → -14.0 LUFS, pico -10.0 → -9.7 dBTP → grabacion.volumen.mp4
+```
+
+El tono de práctica ya estaba cerca de la meta. Una voz grabada con micrófono suele salir bastante más baja, y ahí se nota el cambio.
+
+Qué hace:
+
+1. **Mide** el volumen del archivo con el filtro `loudnorm` de ffmpeg (norma EBU R128).
+2. **Corrige** con esa medición, en una segunda pasada, para llegar a la meta sin cortar los picos.
+3. **Vuelve a medir** el archivo nuevo. Los dos números que ves (antes y después) son lo que midió ffmpeg; el sistema no los estima.
+
+La imagen se copia tal cual, sin volver a comprimirla, así que no pierde calidad. Solo se rehace el audio (AAC a 192 kb/s). Tu archivo original no se toca: el resultado queda como `<nombre>.volumen.mp4`.
+
+Las opciones:
+
+- `--lufs -14`: el volumen meta. −14 LUFS es una meta común para YouTube, pero YouTube no publica una cifra oficial: tómala como punto de partida.
+- `--tp -1.5`: el pico máximo, para que el audio no se sature al comprimirse.
+- `--solo-medir`: solo dice cuánto mide, sin escribir nada.
+- `--out archivo.mp4`: otro nombre de salida (con un solo archivo).
+
+Puedes pasar varios archivos a la vez: `raxcs volumen parte1.mp4 parte2.mp4`. También sirve con audio suelto (`.wav`, `.mp3`).
+
+**¿Antes o después de Resolve?** Después. Si normalizas la grabación cruda y luego agregas música en Resolve, la mezcla final ya no mide lo mismo. Lo que importa es el volumen del archivo que subes.
+

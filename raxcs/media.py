@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import json
+import math
 import re
 import shutil
 import subprocess
@@ -25,9 +26,24 @@ def _need_file(path: str | Path) -> Path:
     return p
 
 
+FFMPEG_INSTALL = ("En Windows: winget install --id Gyan.FFmpeg -e, y abre una terminal nueva. "
+                  "En macOS: brew install ffmpeg. En Linux: el gestor de paquetes")
+
+
 def _need_ffmpeg() -> None:
     if not shutil.which("ffmpeg"):
-        raise UserError("Falta ffmpeg. Instálalo (ffmpeg.org, o winget install ffmpeg en Windows) y agrégalo al PATH")
+        raise UserError(f"Falta ffmpeg o no está en el PATH. {FFMPEG_INSTALL}")
+
+
+def ffmpeg_info() -> dict:
+    """What doctor shows: the version line and whether the two filters the system needs exist."""
+    if not shutil.which("ffmpeg"):
+        return {"found": False}
+    ver = subprocess.run(["ffmpeg", "-hide_banner", "-version"], capture_output=True, text=True).stdout.splitlines()
+    filt = subprocess.run(["ffmpeg", "-hide_banner", "-filters"], capture_output=True, text=True).stdout
+    names = {ln.split()[1] for ln in filt.splitlines() if len(ln.split()) > 2}
+    return {"found": True, "version": (ver[0] if ver else "").replace("ffmpeg version ", "").split(" Copyright")[0],
+            "loudnorm": "loudnorm" in names, "subtitles": "subtitles" in names}
 
 
 def _run_ffmpeg(args: list[str], what: str) -> subprocess.CompletedProcess:
@@ -151,6 +167,98 @@ def render_cut(media: str | Path, keep: list[tuple[float, float]], out: str | Pa
         args += ["-vf", f"select='{sel}',setpts=N/FRAME_RATE/TB"]
     args += ["-af", f"aselect='{sel}',asetpts=N/SR/TB", str(out)]
     _run_ffmpeg(args, "renderizar el corte")
+
+
+# ---------- loudness ----------
+
+def _loudnorm_json(stderr: str) -> dict:
+    """loudnorm prints its measurement as the last JSON block of the log."""
+    end = stderr.rfind("}")
+    start = stderr.rfind("{", 0, end)
+    if start < 0 or end < 0:
+        raise UserError("ffmpeg no devolvió la medición de volumen (loudnorm)")
+    try:
+        data = json.loads(stderr[start:end + 1])
+    except json.JSONDecodeError as exc:
+        raise UserError(f"No pude leer la medición de volumen de ffmpeg: {exc}") from exc
+    out = {}
+    for k, v in data.items():
+        try:
+            f = float(v)
+        except (TypeError, ValueError):
+            f = None
+        out[k] = f if f is not None and math.isfinite(f) else None   # "-inf" on silence: no data, not a number
+    return out
+
+
+def measure_loudness(media: str | Path, lufs: float = -14.0, tp: float = -1.5, lra: float = 11.0) -> dict:
+    """EBU R128 measurement by ffmpeg: input_i (LUFS), input_tp (dBTP), input_lra (LU), input_thresh."""
+    _need_file(media)
+    _need_ffmpeg()
+    proc = _run_ffmpeg(["-i", str(media), "-af", f"loudnorm=I={lufs}:TP={tp}:LRA={lra}:print_format=json",
+                        "-vn", "-sn", "-f", "null", "-"], "medir el volumen")
+    m = _loudnorm_json(proc.stderr)
+    if m.get("input_i") is None:
+        raise UserError(f"{Path(media).name} está en silencio o no tiene audio: no hay volumen que medir")
+    return m
+
+
+def normalize_audio(media: str | Path, out: str | Path, lufs: float = -14.0, tp: float = -1.5,
+                    lra: float = 11.0) -> dict:
+    """Two passes of loudnorm: measure, then correct with those numbers. The video is copied, not re-encoded.
+    Returns the measurement before and after, both read from ffmpeg."""
+    before = measure_loudness(media, lufs, tp, lra)
+    f = (f"loudnorm=I={lufs}:TP={tp}:LRA={lra}:measured_I={before['input_i']}:measured_TP={before['input_tp']}"
+         f":measured_LRA={before['input_lra']}:measured_thresh={before['input_thresh']}"
+         f":offset={before['target_offset']}:linear=true:print_format=summary")
+    args = ["-y", "-i", str(media), "-map", "0:a:0", "-af", f, "-ar", "48000"]
+    if has_video(media):
+        args = ["-y", "-i", str(media), "-map", "0:v:0", "-map", "0:a:0", "-c:v", "copy", "-af", f, "-ar", "48000"]
+    ext = Path(out).suffix.lower()
+    args += (["-c:a", "pcm_s16le"] if ext == ".wav" else ["-c:a", "aac", "-b:a", "192k"]) + [str(out)]
+    _run_ffmpeg(args, "normalizar el volumen")
+    after = measure_loudness(out, lufs, tp, lra)
+    return {"before": before, "after": after}
+
+
+# ---------- burned subtitles ----------
+
+def burn_subtitles(media: str | Path, srt: str | Path, out: str | Path, size: int | None = None) -> None:
+    """Draws the .srt into the picture (libass). The .srt is copied to a temporary folder with a plain name,
+    because the subtitles filter breaks on Windows paths (C:\\ and spaces)."""
+    import tempfile
+    _need_file(media)
+    _need_file(srt)
+    _need_ffmpeg()
+    if not has_video(media):
+        raise UserError(f"{Path(media).name} no tiene video: no hay dónde poner los subtítulos")
+    info = ffmpeg_info()
+    if not info.get("subtitles"):
+        raise UserError("Tu ffmpeg no trae el filtro subtitles (libass). En Windows, instala el de Gyan: "
+                        "winget install --id Gyan.FFmpeg -e")
+    w, h = video_size(media)
+    vertical = h > w
+    fs = size or (11 if vertical else 16)
+    style = (f"FontName=Arial,FontSize={fs},PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,"
+             f"BorderStyle=1,Outline=2,Shadow=0,Alignment=2,MarginV={60 if vertical else 20}")
+    with tempfile.TemporaryDirectory() as tmp:
+        shutil.copyfile(srt, Path(tmp) / "subs.srt")
+        proc = subprocess.run(["ffmpeg", "-hide_banner", "-y", "-i", str(Path(media).resolve()),
+                               "-vf", f"subtitles=subs.srt:force_style='{style}'",
+                               "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-c:a", "copy",
+                               "-movflags", "+faststart", str(Path(out).resolve())],
+                              capture_output=True, text=True, cwd=tmp)
+    if proc.returncode != 0:
+        tail = " ".join(proc.stderr.strip().splitlines()[-2:])
+        raise UserError(f"ffmpeg no pudo quemar los subtítulos: {tail}")
+
+
+def video_size(media: str | Path) -> tuple[int, int]:
+    proc = subprocess.run(["ffmpeg", "-hide_banner", "-i", str(media)], capture_output=True, text=True)
+    m = re.search(r"Video:.*?(\d{2,5})x(\d{2,5})", proc.stderr)
+    if not m:
+        raise UserError(f"No pude leer el tamaño del video de {Path(media).name}")
+    return int(m.group(1)), int(m.group(2))
 
 
 # ---------- chapters ----------

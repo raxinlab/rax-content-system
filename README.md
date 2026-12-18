@@ -11,7 +11,7 @@ Empieza por YouTube y está pensado para sumar otras plataformas (TikTok, Reels,
 - Quien quiera decidir con métricas reales, con su fuente y su fecha, en lugar de corazonadas.
 - Canales que combinan contenido **evergreen** (útil por años) con contenido de **tendencia** (alcance rápido).
 
-> **Estado:** versión 0.5. Todos los comandos funcionan de punta a punta y tienen 137 pruebas automáticas; las fuentes de internet y la importación en DaVinci Resolve todavía se están probando en uso real. Lee los [límites conocidos](#16-límites-conocidos).
+> **Estado:** versión 0.6. Todos los comandos funcionan de punta a punta y tienen 147 pruebas automáticas; las fuentes de internet y la importación en DaVinci Resolve todavía se están probando en uso real. Lee los [límites conocidos](#16-límites-conocidos).
 
 Creado por Raymond Paradell ([@raxinlab](https://github.com/raxinlab), [RaxLab.Tech](https://raxlab.tech)).
 
@@ -63,7 +63,8 @@ Creado por Raymond Paradell ([@raxinlab](https://github.com/raxinlab), [RaxLab.T
 | Matemática para tendencia y relevancia | Percentiles, z robusto, TF-IDF o embeddings, regresión sobre series de tiempo |
 | Tiempo medido, no supuesto | `goal.hours_per_week` es tu presupuesto; `raxcs horas` registra cuánto tardas de verdad |
 | Edición en DaVinci Resolve | `raxcs resolve` entrega cortes, marcadores y subtítulos que la versión gratis importa sin scripts |
-| Shorts del mismo material | `raxcs chapters` propone los cortes; `raxcs shorts` hace el `.srt` de cada uno y el video vertical 9:16 a 1080×1920 |
+| Shorts del mismo material | `raxcs chapters` propone los cortes; `raxcs shorts` hace el `.srt` de cada uno, el video vertical 9:16 a 1080×1920 y, con `--quemar`, la versión con los subtítulos en la imagen |
+| Lo repetitivo de la edición, con ffmpeg | Cortes de silencios (`cut`), volumen parejo medido antes y después (`volumen`), subtítulos quemados (`quemar`) y Shorts verticales; tú pules en DaVinci Resolve |
 | Errores claros | Un archivo que falta, un CSV o TOML mal escrito o un valor fuera de rango dan un mensaje de una línea, sin traza de Python |
 | Documentado con UML | Actores, casos de uso, componentes, clases, datos, estados y secuencia, en Mermaid |
 
@@ -133,15 +134,17 @@ flowchart LR
         UC15(["UC15 Instalar y revisar el entorno"])
         UC16(["UC16 Investigar el nicho"])
         UC18(["UC18 Guardar la Investigación de Studio"])
+        UC19(["UC19 Dejar el volumen parejo"])
+        UC20(["UC20 Quemar subtítulos"])
         UC17(["UC17 Medir la mezcla evergreen"])
     end
 
-    R --- UC1 & UC3 & UC4 & UC5 & UC6 & UC7 & UC8 & UC9 & UC10 & UC11 & UC12 & UC13 & UC14 & UC15 & UC16 & UC17 & UC18
+    R --- UC1 & UC3 & UC4 & UC5 & UC6 & UC7 & UC8 & UC9 & UC10 & UC11 & UC12 & UC13 & UC14 & UC15 & UC16 & UC17 & UC18 & UC19 & UC20
     DR --- UC13
     PT --- UC1 & UC2
     FP --- UC1 & UC2
     VQ --- UC1
-    HL --- UC4 & UC5 & UC6 & UC14
+    HL --- UC4 & UC5 & UC6 & UC14 & UC19 & UC20
     YS --- UC9 & UC11 & UC16 & UC18
     FP --- UC16
     UC16 -. "extend" .-> UC1
@@ -156,6 +159,7 @@ flowchart LR
     UC9 -. "include" .-> UC11
     UC10 -. "include" .-> UC11
     UC14 -. "extend" .-> UC7
+    UC20 -. "extend" .-> UC14
 ```
 
 Grabar y publicar en la plataforma quedan **fuera** del sistema a propósito. Los hace el creador: grabar es el aporte humano, y publicar es su decisión.
@@ -181,6 +185,8 @@ Grabar y publicar en la plataforma quedan **fuera** del sistema a propósito. Lo
 | UC16 | Investigar el nicho | Creador | Canales en `sources.youtube_channels` o feeds guardados; clave de la API opcional | `raxcs investigar` lee los videos de cada canal, calcula cuántas veces la mediana y los suscriptores saca cada uno, consulta el autocompletar, el interés y la oferta por término, y cruza las búsquedas copiadas de Studio | `output/investigacion.html`, `outliers.md` y `outliers.csv` listo para `ideas --csv` |
 | UC17 | Medir la mezcla evergreen | Creador | Videos de 90 días o más (con la clave de la API) o ideas en un CSV | `raxcs evergreen` revisa cada video contra los criterios de tipo, datos del video y datos del tema, y compara la parte evergreen medida y declarada con `mix.evergreen_share` | `output/evergreen.md` |
 | UC18 | Guardar la Investigación de Studio | Creador | La página de Investigación copiada de YouTube Studio (en español) | `raxcs studio-import` lee las cuatro secciones, guarda cada tarjeta con el texto de Studio y su número aproximado, y revisa el tipo de cada título | `output/studio/investigacion-AAAA-MM-DD.csv` y su resumen `.md`, listos para `ideas --csv` y `evergreen --titulos` |
+| UC19 | Dejar el volumen parejo | Creador | Video exportado, ffmpeg con `loudnorm` | `raxcs volumen` mide el volumen (EBU R128), lo corrige en una segunda pasada con esa medición y vuelve a medir el resultado; la imagen se copia sin recomprimir | `<nombre>.volumen.mp4` y el volumen antes y después, medido por ffmpeg |
+| UC20 | Quemar subtítulos | Creador | Video y `.srt`, ffmpeg con `subtitles` | `raxcs quemar`, o `raxcs shorts --render --quemar` para cada Short, dibuja el texto en la imagen | `<video>.subs.mp4` o `shorts/shortN.subs.mp4` |
 | UC13 | Preparar la edición en Resolve | Creador | UC5 (y UC6 si cortaste silencios) | `raxcs resolve` pasa cortes, capítulos, candidatos a Shorts y subtítulos a la línea de tiempo cortada | Carpeta `resolve/` con `timeline.edl`, `marcadores.edl`, `subtitulos.srt` y `LEEME.txt` |
 
 **Flujos alternativos importantes:**
@@ -193,6 +199,8 @@ Grabar y publicar en la plataforma quedan **fuera** del sistema a propósito. Lo
 - UC17: un video de menos de 90 días no se juzga por sus datos; si ningún video tiene la edad, el porcentaje sale "sin dato". "Sigue vivo" sale "sin dato" hasta la segunda lectura.
 - UC18: una tarjeta sin línea de visualizaciones se salta con un aviso; la antigüedad o el "19x" que Studio no muestra quedan vacíos. Una segunda copia del mismo día no pisa la primera.
 - UC14: un Short de más de 180 s se marca para corregir. Con un archivo de solo audio, el render se niega: un Short necesita imagen.
+- UC19: un archivo en silencio da "no hay volumen que medir" en vez de un número; si el resultado queda a más de 1 LU de la meta, se avisa. Nunca escribe sobre el original.
+- UC20: si ffmpeg no trae el filtro `subtitles`, el comando lo dice y explica cómo instalar uno que lo traiga.
 - Todos: un archivo que falta, un JSON o TOML inválido, o un `config.toml` con valores fuera de rango terminan con `Error: …` en una línea y código de salida 2.
 
 ---
@@ -400,7 +408,7 @@ Versiones: "probada" es la que corrió las pruebas de este repositorio; "PyPI" e
 |---|---|---|---|---|---|
 | Python | 3.11 o más nuevo; probada 3.13.18 | PSF | Gratis | Todo el sistema | Trae `tomllib`, `sqlite3`, `csv`, `statistics` y `urllib`: el núcleo no necesita paquetes externos |
 | SQLite (módulo `sqlite3`) | La que trae Python; probada 3.45.1 | Dominio público | Gratis | Ideas, lecturas y métricas con procedencia | Un solo archivo, sin servidor, consultas SQL; fácil de respaldar |
-| ffmpeg | probada 6.1.1 | LGPL/GPL | Gratis | Detectar silencios (`silencedetect`) y renderizar cortes | El estándar para audio y video por línea de comandos |
+| ffmpeg | probada 6.1.1 | LGPL/GPL | Gratis | Detectar silencios (`silencedetect`), renderizar cortes y Shorts, normalizar el volumen (`loudnorm`, EBU R128) y quemar subtítulos (`subtitles`, con libass) | El estándar para audio y video por línea de comandos. En Windows: `winget install --id Gyan.FFmpeg -e` |
 | Mermaid | La que use GitHub | MIT | Gratis | Diagramas de este README | GitHub lo dibuja dentro del Markdown, sin imágenes aparte |
 
 **Opcionales (gratis):**
@@ -518,7 +526,9 @@ Exige `video.demo`, `video.own_take` y al menos una sección. Antes de nada vali
 | Cortes | video | `.cuts.json`, `_cut.mp4` | ffmpeg `silencedetect` (−35 dB, 0.6 s por defecto); deja 0.15 s de margen para no cortar palabras |
 | Capítulos | transcripción y secciones | `chapters.txt` | Busca las palabras `cues` de cada sección; valida las reglas de YouTube: empezar en 0:00, al menos 3 capítulos, cada uno de 10 s o más |
 | Candidatos a Shorts | transcripción | `shorts.json` | Ventanas de 20 a 55 s, puntuadas por densidad de palabras, palabras gancho (más las de `[shorts] hook_words`) y cifras; las 3 mejores que no se solapen |
-| Shorts verticales | `shorts.json`, transcripción, grabación | `shorts/shortN.srt`, `shorts/shortN.mp4` | `raxcs shorts`: subtítulos con tiempos desde 0 y, con `--render`, recorte central 9:16 a 1080×1920 (H.264 + AAC). Si la persona no está al centro, reencuadra en tu editor |
+| Shorts verticales | `shorts.json`, transcripción, grabación | `shorts/shortN.srt`, `shorts/shortN.mp4`, `shorts/shortN.subs.mp4` | `raxcs shorts`: subtítulos con tiempos desde 0 y, con `--render`, recorte central 9:16 a 1080×1920 (H.264 + AAC). Con `--quemar`, además la versión con los subtítulos en la imagen. Si la persona no está al centro, reencuadra en tu editor |
+| Volumen parejo | video o audio | `<nombre>.volumen.<ext>` | `raxcs volumen`: filtro `loudnorm` de ffmpeg en dos pasadas (medir, corregir con la medición, `linear=true`), meta −14 LUFS y pico −1.5 dBTP por defecto. La imagen se copia sin recomprimir; el audio sale en AAC 192 kb/s (PCM si la salida es `.wav`). Imprime el volumen antes y después tal como lo mide ffmpeg. −14 LUFS es una meta común para YouTube, no una cifra oficial publicada por YouTube |
+| Subtítulos quemados | video y `.srt` | `<video>.subs.mp4` | `raxcs quemar`: filtro `subtitles` (libass), letra Arial blanca con borde negro, tamaño 11 en vertical y 16 en horizontal (`--tamano`). Copia el `.srt` a una carpeta temporal con un nombre simple para que las rutas de Windows (`C:\`, espacios) no rompan el filtro. H.264 CRF 20; el audio se copia |
 
 La edición final se hace en DaVinci Resolve, con los archivos de la [sección 5.8](#58-edición-en-davinci-resolve-resolvepy).
 
@@ -852,7 +862,7 @@ rax-content-system/
 │   ├── ideas.py                 # fuentes, puntaje, tipo, selección evergreen/tendencia
 │   ├── signals.py               # TF-IDF, embeddings, z robusto, series de tiempo, velocidad
 │   ├── brief.py                 # validación del proyecto, brief, prompt y borrador con Ollama
-│   ├── media.py                 # transcripción, cortes, capítulos, Shorts y render 9:16
+│   ├── media.py                 # transcripción, cortes, volumen, subtítulos quemados, capítulos y Shorts 9:16
 │   ├── publish.py               # paquete de subida, límites y reglas de IA
 │   ├── analytics.py             # importación de Studio y panel HTML
 │   ├── goal.py                  # modelo de la meta y capacidad
@@ -867,7 +877,7 @@ rax-content-system/
 │       ├── config.example.toml  # lo copia `raxcs init`
 │       └── proyecto/project.toml  # lo copian `raxcs init` y `raxcs new`
 └── tests/
-    ├── test_raxcs.py            # 137 pruebas
+    ├── test_raxcs.py            # 147 pruebas
     └── fixtures/                # CSV INVENTADOS, solo para pruebas
 ```
 
@@ -890,7 +900,7 @@ El repositorio trae su `.gitignore`. Deja fuera `config.toml`, `data/`, `output/
 
 **Requisitos:**
 - Python 3.11 o más nuevo (usa `tomllib`).
-- ffmpeg en el PATH, para cortes, Shorts verticales y algunas pruebas.
+- ffmpeg en el PATH, para cortes, volumen, subtítulos quemados, Shorts verticales y algunas pruebas. En Windows: `winget install --id Gyan.FFmpeg -e` y abre una terminal nueva; sin winget, el zip "essentials" de [gyan.dev](https://www.gyan.dev/ffmpeg/builds/) con su carpeta `bin` en el PATH. Pasos completos en el [capítulo 1 del tutorial](docs/tutorial/01-instalar.md#instalar-ffmpeg). `raxcs doctor` dice si lo encuentra y si trae los filtros `loudnorm` y `subtitles`.
 
 **Opcionales, todos gratis:**
 
@@ -964,7 +974,9 @@ Donde dice `<proyecto>` puedes poner el nombre de una carpeta en `projects/`, la
 | `transcribe` | `<video> [--model small] [--lang es] [--out base]` | Transcripción y subtítulos |
 | `cut` | `<video> [--noise -35] [--min-silence 0.6] [--render]` | Lista de cortes y video cortado |
 | `chapters` | `<proyecto> <segments.json>` | Capítulos y candidatos a Shorts |
-| `shorts` | `<proyecto> [grabación] [--n 1 2] [--segments s.json] [--render]` | Subtítulos de cada Short y, con `--render`, video vertical 1080×1920 |
+| `shorts` | `<proyecto> [grabación] [--n 1 2] [--segments s.json] [--render] [--quemar] [--tamano 11]` | Subtítulos de cada Short y, con `--render`, video vertical 1080×1920; con `--quemar`, también `shortN.subs.mp4` con el texto en la imagen |
+| `volumen` | `<archivo> [archivo…] [--lufs -14] [--tp -1.5] [--out salida] [--solo-medir]` | Volumen parejo con `loudnorm` de ffmpeg en dos pasadas; muestra el volumen antes y después medido por ffmpeg; nunca escribe sobre el original |
+| `quemar` | `<video> <subs.srt> [--out salida.mp4] [--tamano 16]` | Dibuja los subtítulos dentro de la imagen; deja `<video>.subs.mp4` |
 | `resolve` | `<proyecto> <segments.json> [--cuts cuts.json] [--clip nombre.mp4] [--fps 30]` | Archivos para importar en DaVinci Resolve |
 | `publish` | `<proyecto> [--strict]` | Paquete de subida revisado; con `--strict`, termina con error si hay algo por corregir |
 | `dashboard` | `<csv> [--period A..B] [--experiments csv] [--out html]` | Importa métricas y genera el panel |
@@ -1068,7 +1080,7 @@ Usa solo tu propia voz, o una voz con permiso escrito de su dueño.
 python -m unittest discover -s tests -t .
 ```
 
-Hay 137 pruebas. No usan internet: trabajan con los datos inventados de `tests/fixtures/`. Las que usan ffmpeg se saltan si no está instalado. GitHub Actions las corre en Python 3.11, 3.12 y 3.13 en cada push.
+Hay 147 pruebas. No usan internet: trabajan con los datos inventados de `tests/fixtures/`. Las que usan ffmpeg se saltan si no está instalado. GitHub Actions las corre en Python 3.11, 3.12 y 3.13 en cada push.
 
 **Qué cubren:**
 - Puntaje y selección, con y sin fecha.
@@ -1080,6 +1092,8 @@ Hay 137 pruebas. No usan internet: trabajan con los datos inventados de `tests/f
 - Panel y paquete de subida, con `--strict`.
 - Capítulos y Shorts.
 - Detección de silencios y render vertical 1080×1920 con ffmpeg de punta a punta.
+- Volumen: la meta se alcanza dentro de 1 LU y lo que se imprime es lo que mide ffmpeg; el silencio da "sin dato", no un número; nunca escribe sobre el original.
+- Subtítulos quemados con rutas que tienen espacios, en videos y en Shorts verticales.
 - Videos atípicos: mediana del canal, suscriptores, recientes y evergreen, "sin dato" con su motivo; oferta, señales y audiencia; la clave de la API nunca sale en pantalla.
 - Timecode, EDL de cortes, EDL de marcadores y subtítulos movidos para Resolve.
 - Modelo de la meta.
@@ -1132,7 +1146,8 @@ Hay 137 pruebas. No usan internet: trabajan con los datos inventados de `tests/f
 - [x] Errores claros y pruebas automáticas en GitHub Actions
 - [x] Tutorial paso a paso con archivos de práctica
 - [x] Investigación: videos atípicos recientes y evergreen, búsquedas, vacíos de contenido y audiencia
-- [ ] Importar lo que copias de la pestaña Investigación de Studio a un CSV local con fecha
+- [x] Importar lo que copias de la pestaña Investigación de Studio a un CSV local con fecha
+- [x] Volumen parejo y subtítulos quemados con ffmpeg
 - [ ] Probar las fuentes de internet y la importación en Resolve con un video real
 - [ ] Confirmar los alias de columnas con exportaciones reales de Studio
 

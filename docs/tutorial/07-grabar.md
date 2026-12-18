@@ -2,6 +2,15 @@
 
 [Tutorial](README.md) · Anterior: [Del tema al guion](06-guion.md) · Siguiente: [Capítulos y DaVinci Resolve](08-capitulos-y-resolve.md)
 
+## Qué hace el sistema y qué haces tú en la edición
+
+ffmpeg hace lo repetitivo: cortar silencios (este capítulo), dejar el volumen parejo (capítulo 8), sacar los Shorts verticales y quemar sus subtítulos (capítulo 9). Tú abres en DaVinci Resolve la línea de tiempo ya cortada y pules: animaciones, gráficas, música y el ritmo.
+
+```
+grabación → transcribe → cut → resolve → (tú en DaVinci) → exportar → volumen → publicar
+                                └→ shorts --render --quemar
+```
+
 ## Grabar
 
 Graba con la herramienta que ya uses (por ejemplo, OBS Studio), siguiendo tu `brief.md`. Dos consejos que ayudan al sistema:

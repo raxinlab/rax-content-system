@@ -103,8 +103,14 @@ def cmd_doctor(a, cfg):
         line(False, "Base de datos", str(exc))
         ok = False
     print("Opcional (solo para los comandos que lo usan):")
-    has_ff = bool(shutil.which("ffmpeg"))
-    opt(has_ff, "ffmpeg", "cut, shorts --render, pruebas de audio" if has_ff else "falta: lo necesitan cut y shorts --render")
+    ff = media.ffmpeg_info()
+    if ff["found"]:
+        opt(True, f"ffmpeg {ff['version']}", "cut, volumen, quemar, shorts --render")
+        opt(ff["loudnorm"], "  filtro loudnorm", "volumen" if ff["loudnorm"] else "falta: volumen no funcionará")
+        opt(ff["subtitles"], "  filtro subtitles", "quemar, shorts --quemar" if ff["subtitles"]
+            else "falta: tu ffmpeg no trae libass; instala el de Gyan (winget install --id Gyan.FFmpeg -e)")
+    else:
+        opt(False, "ffmpeg", f"falta: lo necesitan cut, volumen, quemar y shorts --render. {media.FFMPEG_INSTALL}")
     for mod, pkg, use in (("faster_whisper", "faster-whisper", "transcribe"),
                           ("sentence_transformers", "sentence-transformers", "use_embeddings = true")):
         try:
@@ -501,6 +507,39 @@ def cmd_cut(a, cfg):
         print(f"Video cortado en {out}")
 
 
+def _side(path: str | Path, tag: str, out: str | None, suffix: str | None = None) -> Path:
+    """<name>.<tag><ext> next to the input, unless --out names it. Never writes over the input."""
+    src = Path(path)
+    dest = Path(out) if out else src.with_name(f"{src.stem}.{tag}{suffix or src.suffix or '.mp4'}")
+    if dest.resolve() == src.resolve():
+        raise UserError("La salida no puede ser el mismo archivo de entrada")
+    return dest
+
+
+def cmd_volumen(a, cfg):
+    if a.out and len(a.media) > 1:
+        raise UserError("--out sirve con un solo archivo; con varios, cada uno queda como <nombre>.volumen.<ext>")
+    print(f"Meta: {a.lufs:g} LUFS integrados, pico real máximo {a.tp:g} dBTP (medido por ffmpeg, filtro loudnorm)")
+    for m in a.media:
+        if a.solo_medir:
+            r = media.measure_loudness(m, a.lufs, a.tp)
+            print(f"  {Path(m).name}: {r['input_i']:.1f} LUFS, pico {r['input_tp']:.1f} dBTP, rango {r['input_lra']:.1f} LU")
+            continue
+        out = _side(m, "volumen", a.out)
+        r = media.normalize_audio(m, out, a.lufs, a.tp)
+        b, f = r["before"], r["after"]
+        print(f"  {Path(m).name}: {b['input_i']:.1f} → {f['input_i']:.1f} LUFS, pico {b['input_tp']:.1f} → "
+              f"{f['input_tp']:.1f} dBTP → {out}")
+        if abs(f["input_i"] - a.lufs) > 1:
+            print(f"    ⚠ quedó a más de 1 LU de la meta: suele pasar con audio muy corto o casi todo silencio")
+
+
+def cmd_quemar(a, cfg):
+    out = _side(a.video, "subs", a.out, ".mp4")
+    media.burn_subtitles(a.video, a.srt, out, a.tamano)
+    print(f"Video con subtítulos quemados en {out}")
+
+
 def cmd_chapters(a, cfg):
     p = brief.load_project(_project_path(cfg, a.project))
     segs = media.load_segments(a.segments)
@@ -530,6 +569,8 @@ def cmd_shorts(a, cfg):
     bad = [i for i in pick if not 1 <= i <= len(cands)]
     if bad:
         raise UserError(f"Hay {len(cands)} candidatos; no existe el número {bad[0]}")
+    if a.quemar and not (a.render and a.segments):
+        raise UserError("--quemar necesita --render y --segments: quema el .srt de cada Short en su video")
     segs = media.load_segments(a.segments) if a.segments else None
     out = d / "shorts"
     out.mkdir(exist_ok=True)
@@ -542,7 +583,10 @@ def cmd_shorts(a, cfg):
             (out / f"short{i}.srt").write_text(media.to_srt(media.segments_between(segs, c["start"], c["end"])), encoding="utf-8")
         if a.render:
             media.render_short(a.media, c["start"], c["end"], out / f"short{i}.mp4")
-    made = (["subtítulos .srt"] if segs else []) + (["videos 9:16"] if a.render else [])
+            if a.quemar:
+                media.burn_subtitles(out / f"short{i}.mp4", out / f"short{i}.srt", out / f"short{i}.subs.mp4", a.tamano)
+    made = ((["subtítulos .srt"] if segs else []) + (["videos 9:16"] if a.render else [])
+            + (["videos 9:16 con subtítulos quemados (.subs.mp4)"] if a.quemar else []))
     print(f"En {out}: " + (", ".join(made) if made else "nada que generar; usa --segments y/o --render"))
 
 
@@ -816,7 +860,24 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--n", type=int, nargs="*", help="números de los candidatos (por defecto todos)")
     s.add_argument("--segments", help="<grabación>.segments.json para el .srt de cada Short")
     s.add_argument("--render", action="store_true", help="renderiza cada Short a 1080x1920 con ffmpeg")
+    s.add_argument("--quemar", action="store_true", help="con --render y --segments: también shortN.subs.mp4 con el texto en la imagen")
+    s.add_argument("--tamano", type=int, help="tamaño de letra de los subtítulos quemados (por defecto 11 en vertical)")
     s.set_defaults(fn=cmd_shorts)
+
+    s = sub.add_parser("volumen", help="deja el audio a un volumen parejo (loudnorm de ffmpeg, dos pasadas)")
+    s.add_argument("media", nargs="+", help="uno o varios archivos de audio o video")
+    s.add_argument("--lufs", type=float, default=-14.0, help="volumen integrado meta en LUFS (por defecto -14)")
+    s.add_argument("--tp", type=float, default=-1.5, help="pico real máximo en dBTP (por defecto -1.5)")
+    s.add_argument("--out", help="archivo de salida (solo con un archivo de entrada)")
+    s.add_argument("--solo-medir", action="store_true", help="mide y no escribe nada")
+    s.set_defaults(fn=cmd_volumen)
+
+    s = sub.add_parser("quemar", help="dibuja un .srt dentro de la imagen del video con ffmpeg")
+    s.add_argument("video")
+    s.add_argument("srt")
+    s.add_argument("--out", help="archivo de salida; por defecto <video>.subs.mp4")
+    s.add_argument("--tamano", type=int, help="tamaño de letra (por defecto 16 horizontal, 11 vertical)")
+    s.set_defaults(fn=cmd_quemar)
 
     s = sub.add_parser("resolve", help="EDL de cortes, marcadores y subtítulos para DaVinci Resolve")
     s.add_argument("project")

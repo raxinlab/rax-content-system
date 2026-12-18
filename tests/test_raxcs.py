@@ -277,6 +277,26 @@ class TestMedia(unittest.TestCase):
         with self.assertRaises(UserError):
             media.detect_silences("/no/existe.wav")
 
+    def test_loudnorm_json_is_last_block(self):
+        log = ("[Parsed_loudnorm_0 @ 0x1] \n{\n\t\"input_i\" : \"-23.40\",\n\t\"input_tp\" : \"-5.10\",\n"
+               "\t\"input_lra\" : \"3.20\",\n\t\"input_thresh\" : \"-33.80\",\n\t\"target_offset\" : \"0.30\"\n}\n")
+        m = media._loudnorm_json("Input #0, {algo} raro\n" + log)
+        self.assertEqual(m["input_i"], -23.4)
+        self.assertEqual(m["target_offset"], 0.3)
+
+    def test_loudnorm_silence_is_no_data(self):
+        m = media._loudnorm_json('{"input_i" : "-inf", "input_tp" : "-inf"}')
+        self.assertIsNone(m["input_i"])  # silence: no number is made up
+        with self.assertRaises(UserError):
+            media._loudnorm_json("sin medición")
+
+    def test_missing_ffmpeg_message_names_windows_install(self):
+        with mock.patch.object(media.shutil, "which", return_value=None):
+            with self.assertRaises(UserError) as cm:
+                media.measure_loudness(__file__)
+            self.assertIn("winget install --id Gyan.FFmpeg -e", str(cm.exception))
+            self.assertEqual(media.ffmpeg_info(), {"found": False})
+
     @unittest.skipUnless(HAS_FFMPEG, "ffmpeg not installed")
     def test_ffmpeg_silence_end_to_end(self):
         with tempfile.TemporaryDirectory() as d:
@@ -770,6 +790,65 @@ class TestCLIMedia(Workspace):
         rc, out, err = self.cli("shorts", "ejemplo", clip, "--render")
         self.assertEqual(rc, 0, err)
         self.assertEqual(self.probe(proj / "shorts" / "short1.mp4"), "1080,1920")
+
+    def test_volumen_reaches_target_and_keeps_video(self):
+        clip = self.make_clip()
+        rc, out, err = self.cli("volumen", clip, "--lufs", "-16")
+        self.assertEqual(rc, 0, err)
+        res = self.d / "rec.volumen.mp4"
+        self.assertEqual(self.probe(res), "640,360")
+        after = media.measure_loudness(res, -16)["input_i"]
+        self.assertLess(abs(after - -16), 1.0)
+        self.assertIn(f"{after:.1f} LUFS", out)   # what it prints is what ffmpeg measured
+
+    def test_volumen_solo_medir_writes_nothing(self):
+        clip = self.make_clip()
+        rc, out, _ = self.cli("volumen", clip, "--solo-medir")
+        self.assertEqual(rc, 0)
+        self.assertIn("LUFS", out)
+        self.assertFalse((self.d / "rec.volumen.mp4").exists())
+
+    def test_volumen_on_silence_says_so(self):
+        wav = self.d / "s.wav"
+        ffmpeg("-f", "lavfi", "-i", "anullsrc=r=48000:cl=mono:d=2", wav)
+        rc, _, err = self.cli("volumen", wav)
+        self.assertEqual(rc, 2)
+        self.assertIn("silencio", err)
+
+    def test_volumen_never_overwrites_input(self):
+        clip = self.make_clip()
+        rc, _, err = self.cli("volumen", clip, "--out", clip)
+        self.assertEqual(rc, 2)
+        self.assertIn("mismo archivo", err)
+
+    def test_quemar_path_with_spaces(self):
+        clip = self.make_clip()
+        folder = self.d / "carpeta con espacios"
+        folder.mkdir()
+        srt = folder / "mis subs.srt"
+        srt.write_text("1\n00:00:00,500 --> 00:00:03,000\nHola, año\n", encoding="utf-8")
+        rc, out, err = self.cli("quemar", clip, srt)
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(self.probe(self.d / "rec.subs.mp4"), "640,360")
+
+    def test_short_quemar(self):
+        clip = self.make_clip()
+        proj = self.d / "projects" / "ejemplo"
+        (proj / "shorts.json").write_text(json.dumps([{"start": 0.5, "end": 3.0, "text": "x", "score": 1}]), encoding="utf-8")
+        segs = self.d / "rec.segments.json"
+        segs.write_text(json.dumps([{"start": 0.6, "end": 2.5, "text": "Esto sale en la imagen"}]), encoding="utf-8")
+        rc, out, err = self.cli("shorts", "ejemplo", clip, "--render", "--segments", segs, "--quemar")
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(self.probe(proj / "shorts" / "short1.subs.mp4"), "1080,1920")
+        self.assertTrue((proj / "shorts" / "short1.mp4").exists())   # the clean one stays too
+
+    def test_short_quemar_needs_segments(self):
+        clip = self.make_clip()
+        proj = self.d / "projects" / "ejemplo"
+        (proj / "shorts.json").write_text(json.dumps([{"start": 0.5, "end": 3.0, "text": "x"}]), encoding="utf-8")
+        rc, _, err = self.cli("shorts", "ejemplo", clip, "--render", "--quemar")
+        self.assertEqual(rc, 2)
+        self.assertIn("--segments", err)
 
     def test_short_needs_video(self):
         wav = self.d / "a.wav"
