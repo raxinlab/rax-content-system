@@ -11,7 +11,7 @@ Empieza por YouTube y está pensado para sumar otras plataformas (TikTok, Reels,
 - Quien quiera decidir con métricas reales, con su fuente y su fecha, en lugar de corazonadas.
 - Canales que combinan contenido **evergreen** (útil por años) con contenido de **tendencia** (alcance rápido).
 
-> **Estado:** versión 0.4. Todos los comandos funcionan de punta a punta y tienen 130 pruebas automáticas; las fuentes de internet y la importación en DaVinci Resolve todavía se están probando en uso real. Lee los [límites conocidos](#16-límites-conocidos).
+> **Estado:** versión 0.5. Todos los comandos funcionan de punta a punta y tienen 137 pruebas automáticas; las fuentes de internet y la importación en DaVinci Resolve todavía se están probando en uso real. Lee los [límites conocidos](#16-límites-conocidos).
 
 Creado por Raymond Paradell ([@raxinlab](https://github.com/raxinlab), [RaxLab.Tech](https://raxlab.tech)).
 
@@ -55,6 +55,7 @@ Creado por Raymond Paradell ([@raxinlab](https://github.com/raxinlab), [RaxLab.T
 | Aporte humano obligatorio | `brief` y `publish` rechazan un video sin demostración propia ni opinión propia |
 | Divulgación de IA correcta | `video.voice` en cada proyecto; `publish` indica cuándo marcar "Uso de IA" en YouTube |
 | Investigación como la de YouTube Studio | `raxcs investigar` arma una página local con videos atípicos (recientes y evergreen), búsquedas del autocompletar, vacíos de contenido y las búsquedas de tu audiencia |
+| Tu Investigación de Studio guardada | `raxcs studio-import` lee lo que copias de YouTube Studio > Investigación y lo guarda en un CSV local con fecha, con los números tal como los muestra Studio |
 | Mezcla evergreen / tendencia configurable | `mix.evergreen_share` (por defecto 0.8, es decir 80% evergreen); la selección semanal la respeta |
 | Evergreen definido y medido | `raxcs evergreen` escribe los criterios (tipo de video, datos del video y datos del tema), revisa cada video contra ellos y mide qué parte de tu biblioteca es evergreen de verdad |
 | Meta de vistas configurable | `goal.monthly_views_target`; `raxcs goal` proyecta solo con tus datos medidos |
@@ -131,16 +132,17 @@ flowchart LR
         UC14(["UC14 Preparar Shorts verticales"])
         UC15(["UC15 Instalar y revisar el entorno"])
         UC16(["UC16 Investigar el nicho"])
+        UC18(["UC18 Guardar la Investigación de Studio"])
         UC17(["UC17 Medir la mezcla evergreen"])
     end
 
-    R --- UC1 & UC3 & UC4 & UC5 & UC6 & UC7 & UC8 & UC9 & UC10 & UC11 & UC12 & UC13 & UC14 & UC15 & UC16 & UC17
+    R --- UC1 & UC3 & UC4 & UC5 & UC6 & UC7 & UC8 & UC9 & UC10 & UC11 & UC12 & UC13 & UC14 & UC15 & UC16 & UC17 & UC18
     DR --- UC13
     PT --- UC1 & UC2
     FP --- UC1 & UC2
     VQ --- UC1
     HL --- UC4 & UC5 & UC6 & UC14
-    YS --- UC9 & UC11 & UC16
+    YS --- UC9 & UC11 & UC16 & UC18
     FP --- UC16
     UC16 -. "extend" .-> UC1
     UC17 -. "include" .-> UC16
@@ -178,6 +180,7 @@ Grabar y publicar en la plataforma quedan **fuera** del sistema a propósito. Lo
 | UC15 | Instalar y revisar el entorno | Creador | Python 3.11 o más nuevo | `pip install .`, `raxcs init` y `raxcs doctor` | `config.toml`, un proyecto de ejemplo y la lista de lo que está instalado |
 | UC16 | Investigar el nicho | Creador | Canales en `sources.youtube_channels` o feeds guardados; clave de la API opcional | `raxcs investigar` lee los videos de cada canal, calcula cuántas veces la mediana y los suscriptores saca cada uno, consulta el autocompletar, el interés y la oferta por término, y cruza las búsquedas copiadas de Studio | `output/investigacion.html`, `outliers.md` y `outliers.csv` listo para `ideas --csv` |
 | UC17 | Medir la mezcla evergreen | Creador | Videos de 90 días o más (con la clave de la API) o ideas en un CSV | `raxcs evergreen` revisa cada video contra los criterios de tipo, datos del video y datos del tema, y compara la parte evergreen medida y declarada con `mix.evergreen_share` | `output/evergreen.md` |
+| UC18 | Guardar la Investigación de Studio | Creador | La página de Investigación copiada de YouTube Studio (en español) | `raxcs studio-import` lee las cuatro secciones, guarda cada tarjeta con el texto de Studio y su número aproximado, y revisa el tipo de cada título | `output/studio/investigacion-AAAA-MM-DD.csv` y su resumen `.md`, listos para `ideas --csv` y `evergreen --titulos` |
 | UC13 | Preparar la edición en Resolve | Creador | UC5 (y UC6 si cortaste silencios) | `raxcs resolve` pasa cortes, capítulos, candidatos a Shorts y subtítulos a la línea de tiempo cortada | Carpeta `resolve/` con `timeline.edl`, `marcadores.edl`, `subtitulos.srt` y `LEEME.txt` |
 
 **Flujos alternativos importantes:**
@@ -188,6 +191,7 @@ Grabar y publicar en la plataforma quedan **fuera** del sistema a propósito. Lo
 - UC13: sin lista de cortes, la línea de tiempo es la grabación entera. Un capítulo que no se oyó queda como marcador rojo para revisarlo.
 - UC16: sin clave de la API, se usa el RSS (15 videos por canal) y los vacíos salen "sin dato". Si el autocompletar o la API no responden, esa parte sale "sin dato" y las demás siguen.
 - UC17: un video de menos de 90 días no se juzga por sus datos; si ningún video tiene la edad, el porcentaje sale "sin dato". "Sigue vivo" sale "sin dato" hasta la segunda lectura.
+- UC18: una tarjeta sin línea de visualizaciones se salta con un aviso; la antigüedad o el "19x" que Studio no muestra quedan vacíos. Una segunda copia del mismo día no pisa la primera.
 - UC14: un Short de más de 180 s se marca para corregir. Con un archivo de solo audio, el render se niega: un Short necesita imagen.
 - Todos: un archivo que falta, un JSON o TOML inválido, o un `config.toml` con valores fuera de rango terminan con `Error: …` en una línea y código de salida 2.
 
@@ -203,7 +207,7 @@ flowchart TB
         direction LR
         C0[init · new · doctor] --- C1[ideas] --- C2[topics] --- C3[brief] --- C4[transcribe] --- C5[cut]
         C6[chapters] --- C13[shorts] --- C12[resolve] --- C7[publish] --- C8[dashboard] --- C9[horas] --- C10[goal] --- C11[platforms]
-        C14[outliers · investigar · evergreen]
+        C14[outliers · investigar · evergreen · studio-import]
     end
 
     subgraph CORE["Módulos"]
@@ -218,6 +222,7 @@ flowchart TB
         OL[outliers.py<br/>videos atípicos]
         RS[research.py<br/>búsquedas, vacíos, audiencia]
         EV[evergreen.py<br/>criterios y mezcla]
+        ST[studio.py<br/>copia de Investigación]
         PL[platforms/<br/>plug-ins]
         CF[config.py<br/>carga y valida]
         ER[errors.py<br/>UserError]
@@ -238,12 +243,14 @@ flowchart TB
     RS --> SG
     EV --> OL
     EV --> SG
+    ST --> EV
     CORE --> OUT
 
     EXT1[["RSS YouTube · HN · GitHub · Wikimedia"]] --> I
     EXT1 --> SG
     EXT2[["CSV de YouTube Studio y vidIQ"]] --> I
     EXT2 --> A
+    EXT6[["Investigación de Studio (copiada a mano)"]] --> ST
     EXT5[["YouTube Data API · autocompletar (opcionales)"]] --> OL
     EXT5 --> RS
     EXT3[["ffmpeg · faster-whisper · Ollama"]] --> M
@@ -600,6 +607,7 @@ No se eligió ningún plugin de pago ni de terceros. Si agregas uno a tu flujo, 
 | Vistas por día ahora | Dos lecturas guardadas en `snapshots` | (vistas₂ − vistas₁) ÷ días entre lecturas, con al menos 1 día | Columna de la tabla evergreen |
 | Búsquedas | Autocompletar de YouTube o `--sugerencias`; vistas diarias de Wikipedia o `--series` | Las sugerencias en su orden (no es volumen). El interés usa la regla de `topics` (5.2) | Lista por término |
 | Vacíos de contenido | `search.list` de la API (50 videos más vistos) o `--busqueda` | Dos ventanas: últimos `--dias` (90) y más de 365 días. Mediana de vistas y videos que rompen (3x sus suscriptores y 5,000 vistas). Señales: "poca oferta reciente" (menos de 50 videos), "canales pequeños rompen" o "demanda que dura" (`--min-rompen`, 3, o más) | Tabla por término; la oferta leída queda en `output/busqueda.json` |
+| Copia de Investigación | Texto copiado de Studio > Investigación (`raxcs studio-import`) | Ancla en la línea de suscriptores: arriba el canal y el título, abajo el "19x" de Studio, las vistas y la antigüedad. Vistas y suscriptores como número aproximado (Studio redondea). **Vistas por suscriptor** = vistas ÷ suscriptores. Fecha aproximada = fecha de la copia − antigüedad (un mes = 30 días). El "19x" se guarda tal cual | `output/studio/investigacion-AAAA-MM-DD.csv` y su resumen |
 | Tu audiencia | CSV copiado de Studio: `busqueda[,volumen,vacio,fecha]` | Coincidencia de palabras con `own_titles` (60 %) y con las sugerencias | Tabla con lo que dice Studio y los dos cruces |
 
 **Por qué la mediana y no los suscriptores.** Studio muestra cifras como "19x" sin publicar la fórmula. Comparadas con capturas reales no son vistas ÷ suscriptores (402K vistas en un canal de 70.9K dan 5.7, no 19). Lo más probable es que compare con el rendimiento normal del canal, así que esa es la medida principal aquí. Los números no van a coincidir con los de Studio.
@@ -852,13 +860,14 @@ rax-content-system/
 │   ├── outliers.py              # videos atípicos: RSS o API, veces la mediana y los suscriptores
 │   ├── research.py              # autocompletar, interés, oferta por término, audiencia y página HTML
 │   ├── evergreen.py             # criterios de evergreen, veredicto por video y mezcla medida
+│   ├── studio.py                # lee la Investigación copiada de Studio y la guarda con fecha
 │   ├── platforms/
 │   │   └── __init__.py          # Platform y REGISTRY (YouTube lista; otras pendientes)
 │   └── templates/
 │       ├── config.example.toml  # lo copia `raxcs init`
 │       └── proyecto/project.toml  # lo copian `raxcs init` y `raxcs new`
 └── tests/
-    ├── test_raxcs.py            # 130 pruebas
+    ├── test_raxcs.py            # 137 pruebas
     └── fixtures/                # CSV INVENTADOS, solo para pruebas
 ```
 
@@ -950,6 +959,7 @@ Donde dice `<proyecto>` puedes poner el nombre de una carpeta en `projects/`, la
 | `outliers` | `[--channel @a @b] [--rss a.xml] [--subs s.csv] [--min-x 3] [--min-views 5000] [--min-age 7] [--evergreen-dias 90] [--biblioteca 200] [--orden mediana\|suscriptores] [--top 20] [--hoy AAAA-MM-DD] [--offline]` | Videos atípicos, recientes y evergreen → `output/outliers.md` y `outliers.csv` (para `ideas --csv`). Con `YOUTUBE_API_KEY`, lee la biblioteca y los suscriptores de cada canal |
 | `investigar` | `[--channel …] [--rss …] [--subs …] [--min-x …] [--min-views …] [--min-age …] [--evergreen-dias …] [--biblioteca …] [--orden …] [--top …] [--hoy …] [--offline]`, como `outliers`, más `[--tema t1 t2] [--sugerencias s.json] [--expandir] [--series s.json] [--busqueda b.json] [--dias 90] [--min-rompen 3] [--audiencia a.csv]` | Página de investigación: atípicos, búsquedas, vacíos y tu audiencia → `output/investigacion.html` |
 | `evergreen` | `[--channel …] [--rss …] [--subs …] [--min-x …] [--min-views …] [--min-age …] [--evergreen-dias …] [--biblioteca …] [--orden …] [--top …] [--hoy …] [--offline]`, como `outliers` (aquí `--evergreen-dias` sale de `evergreen.min_age_days` y `--top` es 200), más `[--titulos ideas.csv] [--tema t1 t2] [--series s.json] [--busqueda b.json]` | Criterios de evergreen, veredicto de cada video y de cada tema, y tu mezcla medida y declarada frente a `mix.evergreen_share` → `output/evergreen.md` |
+| `studio-import` | `<archivo.txt \| -> [--fecha AAAA-MM-DD] [--top 10]` | Guarda lo copiado de YouTube Studio > Investigación en `output/studio/investigacion-AAAA-MM-DD.csv` y un resumen `.md`; nunca pisa una copia anterior |
 | `brief` | `<proyecto> [--llm ollama] [--model nombre]` | Brief, prompt y borrador |
 | `transcribe` | `<video> [--model small] [--lang es] [--out base]` | Transcripción y subtítulos |
 | `cut` | `<video> [--noise -35] [--min-silence 0.6] [--render]` | Lista de cortes y video cortado |
@@ -1058,7 +1068,7 @@ Usa solo tu propia voz, o una voz con permiso escrito de su dueño.
 python -m unittest discover -s tests -t .
 ```
 
-Hay 130 pruebas. No usan internet: trabajan con los datos inventados de `tests/fixtures/`. Las que usan ffmpeg se saltan si no está instalado. GitHub Actions las corre en Python 3.11, 3.12 y 3.13 en cada push.
+Hay 137 pruebas. No usan internet: trabajan con los datos inventados de `tests/fixtures/`. Las que usan ffmpeg se saltan si no está instalado. GitHub Actions las corre en Python 3.11, 3.12 y 3.13 en cada push.
 
 **Qué cubren:**
 - Puntaje y selección, con y sin fecha.
@@ -1095,6 +1105,7 @@ Hay 130 pruebas. No usan internet: trabajan con los datos inventados de `tests/f
 - **El autocompletar no es una API oficial.** Google puede cambiarlo o cortarlo; si pasa, esa parte sale "sin dato".
 - **No hay volumen de búsqueda.** Ni Google ni YouTube lo publican. La columna de volumen de tu audiencia es la que copias de Studio.
 - **Los números de atípicos no coinciden con los de Studio**, porque Studio no publica su fórmula.
+- **`studio-import` solo entiende Studio en español** y la página como se ve hoy. Si Studio cambia cómo se copia, puede dejar tarjetas sin leer; el comando avisa cuáles. Los números son los redondeados que muestra Studio.
 - **Velocidad y aceleración** necesitan dos y tres corridas de `ideas`, respectivamente.
 - **Los artículos de ejemplo en `[topics]` no se comprobaron en Wikipedia.** Revisa que el título exista antes de usarlos.
 - **El recorte vertical de los Shorts es al centro.** Si lo importante está a un lado, ajústalo en Resolve.

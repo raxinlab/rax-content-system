@@ -2,6 +2,16 @@
 
 Los cambios de cada versión de `raxcs`, la más nueva primero. Las versiones siguen el formato MAYOR.MENOR.PARCHE.
 
+## 0.5.0 (18 de diciembre de 2026)
+
+**Nuevo**
+
+- `raxcs studio-import`: lee lo que copias de YouTube Studio > Investigación (vídeos y Shorts con más visualizaciones de lo habitual, y subidos recientemente en tu nicho) y lo guarda en `output/studio/investigacion-AAAA-MM-DD.csv`, una fila por tarjeta, con un resumen `.md`. Guarda el texto de Studio junto a su número aproximado, porque Studio redondea; el "19x" de Studio queda tal cual, y vistas ÷ suscriptores se calcula aparte. Lo que Studio no muestra queda vacío. Nunca pisa una copia anterior. El CSV sirve para `raxcs ideas --csv` y `raxcs evergreen --titulos`.
+
+**Documentación**
+
+- El capítulo 5 explica cómo copiar la página de Investigación y guardarla, con un archivo de práctica inventado. La rutina semanal lo incluye, y hay errores nuevos en [Solución de problemas](docs/tutorial/14-problemas.md).
+
 ## 0.4.0 (18 de diciembre de 2026)
 
 **Nuevo**

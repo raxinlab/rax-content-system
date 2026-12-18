@@ -9,7 +9,7 @@ YouTube Studio tiene una pestaña **Investigación** con videos que rinden más 
 3. **Vacíos de contenido:** cuántos videos hay de un tema y si los canales pequeños rompen con él.
 4. **Tu audiencia:** la lista de búsquedas que Studio te muestra, cruzada con lo anterior.
 
-Todo queda en una página local, `output/investigacion.html`, que no se sube a ningún lado.
+Todo queda en una página local, `output/investigacion.html`, que no se sube a ningún lado. Y lo que veas en la Investigación de Studio lo puedes guardar con fecha con `raxcs studio-import`.
 
 ## Práctica: videos atípicos
 
@@ -228,6 +228,69 @@ Guarda estos CSV en tu carpeta de trabajo, que es privada; no los subas a un rep
 
 `raxcs investigar` además acepta `--tema`, `--sugerencias`, `--expandir`, `--series`, `--busqueda`, `--dias`, `--min-rompen` y `--audiencia`.
 
+### Guardar lo que copias de Investigación
+
+Studio no tiene botón para exportar la página de **Investigación**, y lo que muestra cambia cada día. Para no perderlo, cópialo y guárdalo con fecha:
+
+1. En YouTube Studio, abre **Investigación** y deja a la vista las cuatro secciones: vídeos y Shorts con más visualizaciones de lo habitual, y vídeos y Shorts subidos recientemente en tu nicho. Usa **Ver todo** si quieres más tarjetas.
+2. Selecciona la página con el ratón (o Ctrl+A) y cópiala.
+3. Pégala en un archivo de texto, por ejemplo `privado/studio-2026-12-17.txt`, y guárdalo como UTF-8.
+4. Impórtala:
+
+```bash
+raxcs studio-import privado/studio-2026-12-17.txt --fecha 2026-12-17
+```
+
+`--fecha` es el día en que copiaste la página; si no la pones, se usa hoy. También puedes pegarlo directo con `raxcs studio-import -` y terminar con Ctrl+D (Ctrl+Z y Enter en Windows). `--top 10` cambia cuántas filas lleva cada tabla del resumen.
+
+Con el archivo de práctica:
+
+```bash
+raxcs studio-import docs/tutorial/practica/studio-investigacion.txt --fecha 2026-12-17
+```
+
+```text
+8 videos de 4 secciones de Investigación, copia del 2026-12-17:
+  Vídeos con más visualizaciones de lo habitual: 3
+  Shorts con más visualizaciones de lo habitual: 2
+  Vídeos subidos recientemente en tu nicho: 2
+  Shorts subidos recientemente en tu nicho: 1
+Guardado en output/studio/investigacion-2026-12-17.csv y resumen en investigacion-2026-12-17.md. Es local y privado: output/ no va al repositorio.
+```
+
+Cada copia queda en `output/studio/investigacion-AAAA-MM-DD.csv`, una fila por tarjeta, y nunca pisa una anterior: la segunda del mismo día se llama `-2`. Así puedes comparar semanas. Al lado queda un resumen `.md`; esta es una parte de su tabla "Más vistas por suscriptor":
+
+| # | Video | Canal | Sección | Vistas | Suscriptores | Veces lo habitual (Studio) | Vistas por suscriptor | Antigüedad | Tipo por el título |
+|---:|---|---|---|---:|---:|---:|---:|---|---|
+| 1 | [EJEMPLO] Qué es la notación big O en 30 segundos | Canal Demo Código | Shorts con más visualizaciones de lo habitual | 410 K | 6,1 K | 31x | 67.21 | sin dato | candidato evergreen (solo por el tipo) |
+| 2 | [EJEMPLO] Cómo funciona la búsqueda binaria, explicado con cartas | Canal Demo Ciencia | Vídeos con más visualizaciones de lo habitual y Vídeos subidos recientemente en tu nicho | 1,2 M | 18,4 K | >100x | 65.22 | hace 2 meses | candidato evergreen (solo por el tipo) |
+| 3 | [EJEMPLO] Matemáticas para programar: curso completo | Canal Demo Código y 2 más | Vídeos con más visualizaciones de lo habitual | 95 K | 6,1 K | 22x | 15.57 | hace 1 mes | sin dato |
+| 4 | [EJEMPLO] Por qué el cielo es azul: la física en 9 minutos | Canal Demo Física | Vídeos con más visualizaciones de lo habitual | 880 K | 240 K | 14x | 3.67 | hace 3 semanas | candidato evergreen (solo por el tipo) |
+
+Lo que guarda y de dónde sale cada columna:
+
+| Columna | Qué es |
+|---|---|
+| `fecha_copia`, `seccion`, `formato`, `posicion` | el día que copiaste, la sección (`atipicos` o `recientes`), `video` o `short`, y el puesto en la sección |
+| `title`, `channel`, `duracion` | tal como los muestra Studio; los Shorts no traen duración |
+| `suscriptores_texto`, `vistas_texto` | el texto de Studio, por ejemplo "18,4 K suscriptores" |
+| `suscriptores_aprox`, `vistas_aprox` | el mismo número en cifras. Studio los redondea, así que son aproximados |
+| `veces_habitual_studio` | el "19x" de Studio, tal cual. Compara con lo normal del canal y su fórmula no es pública, así que no se recalcula |
+| `vistas_por_suscriptor` | cuenta propia: vistas ÷ suscriptores |
+| `antiguedad_texto`, `publicado_aprox` | "hace 2 meses" y la fecha que resulta de restarlo a la copia (un mes cuenta 30 días). Muchos Shorts no traen antigüedad: queda vacía |
+| `tipo_por_titulo`, `kind` | el veredicto del título con los criterios de evergreen de más abajo; solo el título, no los datos |
+
+Lo que Studio no muestra queda vacío: nada se rellena. Si una tarjeta llega rota, el comando la salta y lo avisa.
+
+El CSV tiene columna `title`, así que sirve para los otros comandos:
+
+```bash
+raxcs ideas --offline --csv output/studio/investigacion-2026-12-17.csv
+raxcs evergreen --titulos output/studio/investigacion-2026-12-17.csv --offline
+```
+
+Tu copia trae títulos y canales de otras personas: guárdala en `privado/` o en `output/`, que no van al repositorio. Por ahora solo entiende Studio en español.
+
 ## Qué cuenta como evergreen
 
 La meta es que el 80 % de tu biblioteca sea evergreen. Para medirlo, el sistema escribe los criterios en un solo lugar y revisa cada video contra ellos con `raxcs evergreen`.
@@ -327,6 +390,7 @@ Para revisar ideas antes de grabarlas, pásalas en un CSV con columna `title`: `
 
 - No da volumen de búsqueda. Ni Google ni YouTube lo publican, y el sistema no lo inventa.
 - No copia la fórmula de Studio, porque no es pública.
+- No lee Studio por ti: la página de Investigación la copias tú y `raxcs studio-import` la guarda.
 - Las reglas del título son señales, no pruebas: un título sin palabras de la lista puede ser evergreen, y los datos deciden.
 - No te dice qué video hacer. Te muestra dónde hay demanda y poca oferta; la decisión y el aporte propio son tuyos.
 

@@ -10,7 +10,7 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import __version__, analytics, brief, evergreen, goal, ideas, media, outliers, publish, research, signals
+from . import __version__, analytics, brief, evergreen, goal, ideas, media, outliers, publish, research, signals, studio
 from .config import data_dir, load_config, out_dir, resolve_path, template_text, validate_config
 from .db import connect, file_ref, history, now_iso, record, snapshot, upsert_ideas
 from .errors import UserError
@@ -343,6 +343,46 @@ def cmd_evergreen(a, cfg):
         print(f"Declarado en tus proyectos: {declared['evergreen']} evergreen y {declared['trend']} de tendencia "
               f"({declared['pct']} %).")
     print(f"Criterios y revisión de cada video en {out / 'evergreen.md'}")
+
+
+def cmd_studio_import(a, cfg):
+    if a.archivo == "-":
+        text, source = sys.stdin.read(), "pegado por la entrada estándar"
+    else:
+        p = Path(a.archivo)
+        if not p.is_file():
+            raise UserError(f"No existe {p}: guarda lo que copiaste de Studio en un archivo .txt")
+        try:
+            text = p.read_text(encoding="utf-8-sig")
+        except UnicodeDecodeError as exc:
+            raise UserError(f"{p.name} no está en UTF-8; guárdalo como texto UTF-8") from exc
+        source = file_ref(p)
+    if a.fecha:
+        try:
+            copied = datetime.fromisoformat(a.fecha).date()
+        except ValueError:
+            raise UserError(f"--fecha debe ser una fecha AAAA-MM-DD, no '{a.fecha}'")
+    else:
+        copied = datetime.now().date()
+    rows, warns = studio.parse(text)
+    if not rows:
+        raise UserError("Encontré las secciones, pero ningún video. Revisa que copiaste las tarjetas completas")
+    s = evergreen.settings(cfg)
+    now = datetime(copied.year, copied.month, copied.day, tzinfo=timezone.utc)
+    studio.enrich(rows, copied, lambda t: evergreen.verdict(evergreen.check_type(t, s, now)))
+    folder = out_dir(cfg) / "studio"
+    folder.mkdir(parents=True, exist_ok=True)
+    csv_path = studio.free_path(folder, f"investigacion-{copied.isoformat()}", ".csv")
+    studio.write_csv(rows, csv_path, f"YouTube Studio > Investigación, {source}")
+    md_path = csv_path.with_suffix(".md")
+    md_path.write_text(studio.to_markdown(rows, warns, source, copied, a.top), encoding="utf-8")
+    secs = list(dict.fromkeys(r["seccion_texto"] for r in rows))
+    print(f"{len(rows)} videos de {len(secs)} secciones de Investigación, copia del {copied.isoformat()}:")
+    for sec in secs:
+        print(f"  {sec}: {sum(1 for r in rows if r['seccion_texto'] == sec)}")
+    for w in warns:
+        ideas.warn(w)
+    print(f"Guardado en {csv_path} y resumen en {md_path.name}. Es local y privado: output/ no va al repositorio.")
 
 
 def cmd_investigar(a, cfg):
@@ -726,6 +766,12 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--series", help="JSON {tema: [vistas diarias]} para el interés, sin Wikipedia")
     s.add_argument("--busqueda", help="JSON de oferta guardado por raxcs investigar")
     s.set_defaults(fn=cmd_evergreen, top=200, evergreen_dias=None)
+
+    s = sub.add_parser("studio-import", help="guarda lo copiado de Studio > Investigación en un CSV local con fecha")
+    s.add_argument("archivo", help="archivo .txt con lo que copiaste, o - para pegarlo por la entrada estándar")
+    s.add_argument("--fecha", help="día en que copiaste la página (AAAA-MM-DD); por defecto hoy")
+    s.add_argument("--top", type=int, default=10, help="filas por tabla en el resumen")
+    s.set_defaults(fn=cmd_studio_import)
 
     s = sub.add_parser("investigar", help="página local tipo Investigación: atípicos, búsquedas, vacíos y tu audiencia")
     outlier_args(s)

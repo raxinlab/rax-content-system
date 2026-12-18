@@ -13,7 +13,7 @@ Cada capítulo tiene dos partes:
 | 2 | [Configurar tu nicho](02-configurar.md) | `doctor` | 10 min |
 | 3 | [Encontrar ideas](03-ideas.md) | `ideas` | 10 min |
 | 4 | [¿Demanda estable o pico?](04-temas.md) | `topics` | 5 min |
-| 5 | [Investigación y evergreen](05-investigacion.md) | `outliers`, `investigar`, `evergreen` | 20 min |
+| 5 | [Investigación y evergreen](05-investigacion.md) | `outliers`, `investigar`, `studio-import`, `evergreen` | 25 min |
 | 6 | [Del tema al guion](06-guion.md) | `new`, `brief` | 10 min |
 | 7 | [Grabar, transcribir y cortar silencios](07-grabar.md) | `transcribe`, `cut` | 10 min |
 | 8 | [Capítulos y DaVinci Resolve](08-capitulos-y-resolve.md) | `chapters`, `resolve` | 10 min |

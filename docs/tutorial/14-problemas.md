@@ -61,6 +61,10 @@ Si una columna de `topics` dice `sin dato (hacen falta 12 semanas)` o `sin dato 
 | `Evergreen medido: sin dato …` | Ningún video tiene 90 días o más | Con RSS solo llegan los últimos 15 videos; usa la clave de la API o espera a que tus videos cumplan 90 días |
 | `--series debe ser un JSON {tema: [vistas diarias]}` | El archivo de series no tiene esa forma | Mira `practica/interes.json` |
 | `evergreen.… debe ser un número …` | Un valor de `[evergreen]` en el config no es un número | Escribe solo el número, sin comillas |
+| `No encontré ninguna sección de Investigación …` | El archivo no trae la línea «Analizar vídeos» de cada sección | Copia la página completa de Studio > Investigación, con los títulos de sección, y Studio en español |
+| `Encontré las secciones, pero ningún video …` | Se copiaron los títulos pero no las tarjetas | Selecciona también las tarjetas de videos antes de copiar |
+| `aviso: …: «…» sin línea de visualizaciones; la salto` | Una tarjeta llegó incompleta | Las demás se guardan; si son muchas, vuelve a copiar |
+| `--fecha debe ser una fecha AAAA-MM-DD …` | La fecha está mal escrita | Ejemplo: `--fecha 2026-12-17` |
 
 ## Proyecto y guion
 

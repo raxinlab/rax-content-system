@@ -13,6 +13,7 @@ Todo lo que hay aquí es inventado y lleva "[EJEMPLO]" en los títulos: no son m
 | `interes.json` | Investigación: vistas diarias de dos términos |
 | `busqueda.json` | Investigación: la oferta de un término, como la guarda la API |
 | `audiencia.csv` | Investigación: búsquedas de tu audiencia copiadas de Studio |
+| `studio-investigacion.txt` | Investigación: la página de Investigación de Studio copiada y pegada, para `studio-import` |
 | `grabacion.segments.json` | Capítulos, Resolve y Shorts: una transcripción como la que da `raxcs transcribe` |
 | `studio.csv` | Métricas y meta: una exportación de YouTube Studio |
 | `experimentos.csv` | Métricas: resultados de una prueba A/B de miniaturas |

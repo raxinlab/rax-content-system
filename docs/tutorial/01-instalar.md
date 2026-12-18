@@ -53,7 +53,7 @@ raxcs doctor
 ```
 
 ```
-raxcs 0.4.0
+raxcs 0.5.0
   ✓ Python 3.13.18
   ✓ Configuración: /ruta/mi-canal/config.toml
   ✓ Base de datos: /ruta/mi-canal/data/raxcs.db

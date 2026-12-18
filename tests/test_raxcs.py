@@ -19,7 +19,7 @@ from pathlib import Path
 
 from unittest import mock
 
-from raxcs import analytics, brief, config, db, evergreen, goal, ideas, media, outliers, publish, research, resolve, signals
+from raxcs import analytics, brief, config, db, evergreen, goal, ideas, media, outliers, publish, research, resolve, signals, studio
 from raxcs.__main__ import main
 from raxcs.errors import UserError
 
@@ -1071,6 +1071,106 @@ class TestCLIEvergreen(Workspace):
         self.assertIn("--series", err)
 
 
+class TestStudio(unittest.TestCase):
+    """What you copy from YouTube Studio > Investigación. Invented text, Studio's Spanish layout."""
+    SAMPLE = """Vídeos con más visualizaciones de lo habitual
+vidIQ badgeOutliers
+
+Analizar vídeos
+
+Ver todo
+1:02:13
+[EJEMPLO] Curso de prueba
+Canal Demo y 2 más
+•
+48,3 K suscriptores
+&gt;100x
+1,2 M de visualizaciones
+•
+hace 2 meses
+7:58
+[EJEMPLO] Otro video
+Canal Demo B
+•
+1.234 suscriptores
+19x
+402 K visualizaciones
+•
+hace 1 semana
+Shorts subidos recientemente en tu nicho
+
+Analizar vídeos
+
+Ver todo
+[EJEMPLO] Un short &#34;corto&#34;
+Canal Demo C
+•
+1,18 M de suscriptores
+27 K visualizaciones
+•
+"""
+
+    def test_parse_sections_and_numbers(self):
+        rows, warns = studio.parse(self.SAMPLE)
+        self.assertEqual(warns, [])
+        self.assertEqual([(r["seccion"], r["formato"], r["posicion"]) for r in rows],
+                         [("atipicos", "video", 1), ("atipicos", "video", 2), ("recientes", "short", 1)])
+        a, b, c = rows
+        self.assertEqual((a["title"], a["channel"], a["duracion_s"]), ("[EJEMPLO] Curso de prueba", "Canal Demo y 2 más", 3733))
+        self.assertEqual((a["suscriptores_aprox"], a["vistas_aprox"], a["veces_habitual_studio"]), (48300, 1_200_000, ">100x"))
+        self.assertEqual((a["antiguedad_dias"], a["vistas_por_suscriptor"]), (60, 24.84))
+        self.assertEqual((b["suscriptores_aprox"], b["antiguedad_dias"]), (1234, 7))
+        self.assertEqual((c["title"], c["duracion"], c["veces_habitual_studio"]), ('[EJEMPLO] Un short "corto"', "", ""))
+        self.assertEqual((c["suscriptores_aprox"], c["antiguedad_texto"], c["antiguedad_dias"]), (1_180_000, "", None))
+
+    def test_missing_age_and_multiplier_stay_missing(self):
+        rows, _ = studio.parse(self.SAMPLE)
+        studio.enrich(rows, datetime(2026, 12, 17).date())
+        self.assertEqual(rows[0]["publicado_aprox"], "2026-10-18")
+        self.assertEqual(rows[2]["publicado_aprox"], "")
+        md = studio.to_markdown(rows, [], "prueba", datetime(2026, 12, 17).date())
+        self.assertIn("| >100x |", md)
+        self.assertIn("| sin dato | 0.02 | sin dato |", md)
+
+    def test_not_a_studio_copy(self):
+        with self.assertRaises(UserError):
+            studio.parse("título\nsin secciones")
+
+    def test_broken_card_is_reported(self):
+        text = self.SAMPLE.replace("402 K visualizaciones\n", "")
+        rows, warns = studio.parse(text)
+        self.assertEqual(len(rows), 2)
+        self.assertTrue(any("sin línea de visualizaciones" in w for w in warns))
+
+
+class TestCLIStudio(Workspace):
+    def test_import_writes_dated_csv_and_never_overwrites(self):
+        src = PRACTICA / "studio-investigacion.txt"
+        rc, out, err = self.cli("studio-import", src, "--fecha", "2026-12-17")
+        self.assertEqual(rc, 0, err)
+        folder = self.d / "output" / "studio"
+        self.assertTrue((folder / "investigacion-2026-12-17.csv").exists())
+        self.assertTrue((folder / "investigacion-2026-12-17.md").exists())
+        rc, out, err = self.cli("studio-import", src, "--fecha", "2026-12-17")
+        self.assertEqual(rc, 0, err)
+        self.assertIn("investigacion-2026-12-17-2.csv", out)
+        rows = ideas.load_csv(folder / "investigacion-2026-12-17.csv")
+        self.assertTrue(all(r["title"].startswith("[EJEMPLO]") for r in rows))
+
+    def test_errors(self):
+        rc, _, err = self.cli("studio-import", self.d / "no-existe.txt")
+        self.assertEqual(rc, 2)
+        self.assertIn("No existe", err)
+        rc, _, err = self.cli("studio-import", PRACTICA / "studio-investigacion.txt", "--fecha", "ayer")
+        self.assertEqual(rc, 2)
+        self.assertIn("--fecha", err)
+        bad = self.d / "otra.txt"
+        bad.write_text("una lista cualquiera", encoding="utf-8")
+        rc, _, err = self.cli("studio-import", bad)
+        self.assertEqual(rc, 2)
+        self.assertIn("Analizar vídeos", err)
+
+
 class TestCLIResearch(Workspace):
     def test_outliers_needs_channels(self):
         rc, _, err = self.cli("outliers", "--offline")
@@ -1236,6 +1336,7 @@ class TestTutorialFlow(Workspace):
         self.assertIn(out.splitlines()[0], ch)
         table = (self.d / "output" / "outliers.md").read_text(encoding="utf-8")
         research_part, evergreen_part = ch.split("## Qué cuenta como evergreen")
+        research_part = research_part.split("### Guardar lo que copias de Investigación")[0]
         shown = [ln for ln in research_part.splitlines() if ln.startswith("| ") and "[EJEMPLO]" in ln]
         self.assertGreaterEqual(len(shown), 6)
         for ln in shown:
@@ -1271,6 +1372,17 @@ class TestTutorialFlow(Workspace):
         cfg = tomllib.loads((ROOT / "raxcs" / "templates" / "config.example.toml").read_text(encoding="utf-8"))
         self.assertEqual(cfg["evergreen"], evergreen.DEFAULTS, "[evergreen] del ejemplo no coincide con DEFAULTS")
         self.assertIn("Fíjate en \"Qué es una API\"", ch)
+
+    def test_studio_import_matches_chapter(self):
+        ch = self.chapter("05-investigacion.md").split("### Guardar lo que copias de Investigación")[1].split("\n## ")[0]
+        out = self.ok("studio-import", PRACTICA / "studio-investigacion.txt", "--fecha", "2026-12-17")
+        for line in out.splitlines()[:5]:
+            self.assertIn(line.strip(), ch, "la salida de studio-import no coincide con el capítulo 5")
+        page = (self.d / "output" / "studio" / "investigacion-2026-12-17.md").read_text(encoding="utf-8")
+        shown = [ln for ln in ch.splitlines() if ln.startswith("| ") and "[EJEMPLO]" in ln]
+        self.assertGreaterEqual(len(shown), 3)
+        for ln in shown:
+            self.assertIn(ln, page, "la tabla de studio-import no coincide con el capítulo 5")
 
     def test_goal_without_data_matches_chapter(self):
         out = self.ok("goal")

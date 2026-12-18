@@ -14,6 +14,8 @@ raxcs ideas --csv output/outliers.csv
 raxcs topics
 ```
 
+Si abriste la Investigación de YouTube Studio, cópiala y guárdala con `raxcs studio-import` (capítulo 5): así queda con fecha y puedes comparar semanas.
+
 Abre `output/investigacion.html` y mira primero la tabla de atípicos evergreen y los vacíos con "demanda que dura". Luego abre `output/ideas.md`. La selección respeta tu mezcla: con `slate_size = 10` y `evergreen_share = 0.8`, trae 8 ideas evergreen y 2 de tendencia cuando hay suficientes de cada tipo; si faltan de uno, completa con el otro. Revisa en `output/topics.md` si el tema tiene demanda estable o es un pico (capítulos 3, 4 y 5).
 
 Elige una idea y crea su proyecto:
