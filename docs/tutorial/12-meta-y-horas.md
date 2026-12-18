@@ -1,6 +1,6 @@
-# 11. Horas y meta de vistas
+# 12. Horas y meta de vistas
 
-[Tutorial](README.md) · Anterior: [Medir con YouTube Studio](10-metricas.md) · Siguiente: [Tu rutina semanal](12-rutina-semanal.md)
+[Tutorial](README.md) · Anterior: [Medir con YouTube Studio](11-metricas.md) · Siguiente: [Tu rutina semanal](13-rutina-semanal.md)
 
 Dos comandos responden juntos a "¿cuánto me falta?":
 
@@ -103,7 +103,7 @@ Studio exporta el rango de fechas que elijas, y `v` se calcula distinto según e
 | Un periodo, como noviembre | `--period 2026-11-01..2026-11-30` | Vistas del periodo ÷ meses del periodo, de los videos que ya tenían 90 días al empezar |
 | Toda la vida del canal | sin `--period` | Vistas totales ÷ edad del video en meses |
 
-Si exportaste un periodo y no pasas `--period`, el sistema lo trata como toda la vida y `v` sale mucho más bajo. Con el mismo archivo de práctica, sin `--period`, sale `v = 364` en vez de 2,787. La salida te avisa del método que usó, para que lo notes.
+Si exportaste un periodo y no pasas `--period`, el sistema lo trata como toda la vida y `v` sale mucho más bajo. Con el mismo archivo de práctica, sin `--period`, `v` sale en unos cientos en vez de 2,787, y cambia de un día a otro porque se divide entre la edad de cada video. La salida te avisa del método que usó, para que lo notes.
 
 Una fecha mal escrita o al revés termina con error:
 
@@ -140,6 +140,6 @@ Otras opciones:
 1. Registra horas en cada video desde el primero. Con 3 a 5 videos terminados, tu capacidad ya es confiable.
 2. Cuando tus primeros videos evergreen cumplan 90 días, exporta de Studio solo esos, con su rango de fechas.
 3. Corre `raxcs goal --csv` con `--period` una vez al mes. Cada proyección queda guardada con sus entradas.
-4. Si los meses salen demasiados, las palancas son dos: subir `v` (mejor título, miniatura y retención, capítulo 10) o bajar tus horas por video.
+4. Si los meses salen demasiados, las palancas son dos: subir `v` (mejor título, miniatura y retención, capítulo 11) o bajar tus horas por video.
 
-Siguiente: [Tu rutina semanal](12-rutina-semanal.md).
+Siguiente: [Tu rutina semanal](13-rutina-semanal.md).

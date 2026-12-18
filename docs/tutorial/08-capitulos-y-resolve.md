@@ -1,6 +1,6 @@
-# 7. Capítulos y DaVinci Resolve
+# 8. Capítulos y DaVinci Resolve
 
-[Tutorial](README.md) · Anterior: [Grabar, transcribir y cortar silencios](06-grabar.md) · Siguiente: [Shorts del mismo material](08-shorts.md)
+[Tutorial](README.md) · Anterior: [Grabar, transcribir y cortar silencios](07-grabar.md) · Siguiente: [Shorts del mismo material](09-shorts.md)
 
 ## Capítulos
 
@@ -24,7 +24,7 @@ El primer capítulo siempre empieza en 0:00. Para cada sección siguiente, el si
 
 También revisa las reglas de YouTube para capítulos: el primero en 0:00, al menos tres y cada uno de 10 segundos o más. Si algo no cumple, sale con ⚠.
 
-El mismo comando elige los mejores momentos para Shorts y los guarda en `shorts.json` (capítulo 8).
+El mismo comando elige los mejores momentos para Shorts y los guarda en `shorts.json` (capítulo 9).
 
 **Importante:** los capítulos deben salir del video final. Si editas y cambias la duración, transcribe el video final y vuelve a correr `chapters` sobre él antes de publicar.
 

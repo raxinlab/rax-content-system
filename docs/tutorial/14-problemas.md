@@ -1,6 +1,6 @@
-# 13. Solución de problemas
+# 14. Solución de problemas
 
-[Tutorial](README.md) · Anterior: [Tu rutina semanal](12-rutina-semanal.md)
+[Tutorial](README.md) · Anterior: [Tu rutina semanal](13-rutina-semanal.md)
 
 Cuando algo falla por un dato tuyo, raxcs escribe una sola línea que empieza con `Error:` y termina con código 2. Busca aquí el inicio de ese mensaje.
 
@@ -40,6 +40,28 @@ Revisa Python, tu `config.toml`, la base de datos y las herramientas opcionales 
 
 Si una columna de `topics` dice `sin dato (hacen falta 12 semanas)` o `sin dato (hacen falta 35 días)`, no es un error: la serie es corta para calcular ese valor, y el sistema no pone un cero inventado.
 
+## Investigación
+
+| Mensaje | Qué pasa | Cómo arreglarlo |
+|---|---|---|
+| `No hay canales: agrega sources.youtube_channels al config …` | No hay canales que leer | Agrega canales en `[sources]`, o usa `--channel` o `--rss` |
+| `Ningún canal respondió …` | No llegó ningún video | Revisa tu internet, o trabaja con un feed guardado y `--rss` |
+| `aviso: [youtube] no pude resolver el canal …` | El `@handle` no existe o está mal escrito | Revísalo en la página del canal |
+| `aviso: [youtube api] …; uso su RSS` | La API falló para ese canal | Revisa la clave y la cuota; mientras tanto se usan los últimos 15 videos del RSS |
+| `aviso: [youtube api] …; sin oferta para este término` | La API falló en la búsqueda | Si dice 403, puede ser la cuota del día; prueba mañana o usa `--busqueda` con un archivo guardado |
+| `aviso: [autocompletar] …; sigo` | El autocompletar no respondió | No es una API oficial; prueba más tarde o usa `--sugerencias` |
+| `No existe el archivo RSS …` o `… no es un RSS de YouTube …` | La ruta está mal o el archivo no es un `videos.xml` | Guarda el feed de `youtube.com/feeds/videos.xml?channel_id=…` |
+| `… necesita las columnas canal,suscriptores …` | Al CSV de suscriptores le falta un encabezado | Mira `practica/suscriptores.csv` |
+| `…, línea N: '…' no es un número de suscriptores` | Escribiste "20K" o "20 mil" | Escribe el número completo: `20000` |
+| `--hoy debe ser una fecha AAAA-MM-DD …` | La fecha está mal escrita | Ejemplo: `--hoy 2026-12-15` |
+| `… debe ser un JSON {término: [sugerencias]}` | El archivo de sugerencias no tiene esa forma | Mira `practica/sugerencias.json` |
+| `…: '…' debe tener las listas reciente y evergreen` | El archivo de búsqueda no tiene esa forma | Mira `practica/busqueda.json` |
+| `… necesita la columna busqueda …` | Al CSV de audiencia le falta el encabezado | Mira `practica/audiencia.csv` |
+| `… no es un JSON válido …` | Hay un error de formato | El mensaje dice la línea |
+| `Evergreen medido: sin dato …` | Ningún video tiene 90 días o más | Con RSS solo llegan los últimos 15 videos; usa la clave de la API o espera a que tus videos cumplan 90 días |
+| `--series debe ser un JSON {tema: [vistas diarias]}` | El archivo de series no tiene esa forma | Mira `practica/interes.json` |
+| `evergreen.… debe ser un número …` | Un valor de `[evergreen]` en el config no es un número | Escribe solo el número, sin comillas |
+
 ## Proyecto y guion
 
 | Mensaje | Qué pasa | Cómo arreglarlo |
@@ -74,14 +96,14 @@ Si una columna de `topics` dice `sin dato (hacen falta 12 semanas)` o `sin dato 
 
 | Mensaje | Qué pasa | Cómo arreglarlo |
 |---|---|---|
-| `N cosas por corregir antes de subir` | `publish --strict` encontró problemas | Los ⚠ de arriba dicen cuáles (capítulo 9) |
+| `N cosas por corregir antes de subir` | `publish --strict` encontró problemas | Los ⚠ de arriba dicen cuáles (capítulo 10) |
 
 ## Métricas, horas y meta
 
 | Mensaje | Qué pasa | Cómo arreglarlo |
 |---|---|---|
 | `Descomprime el zip de YouTube Studio …` | Pasaste el zip | Descomprímelo y usa `Table data.csv` |
-| `La exportación no trae …` | El CSV no tiene título o vistas | Exporta desde la pestaña Contenido (capítulo 10) |
+| `La exportación no trae …` | El CSV no tiene título o vistas | Exporta desde la pestaña Contenido (capítulo 11) |
 | `… no tiene filas de videos` | La exportación está vacía | Revisa el rango de fechas en Studio |
 | `… necesita las columnas video, variant, watch_time_share` | Al CSV de pruebas A/B le falta una columna | Mira `practica/experimentos.csv` |
 | `--period debe ser AAAA-MM-DD..AAAA-MM-DD …` | La fecha está mal escrita o al revés | Primero el inicio, luego el final |

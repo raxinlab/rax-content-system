@@ -102,6 +102,13 @@ def validate_config(cfg: dict) -> list[str]:
     for k in ("half_life_days", "evergreen_half_life_days"):
         if _num(sc.get(k)) and sc[k] == 0:
             errs.append(f"scoring.{k} no puede ser 0")
+    ev = cfg.get("evergreen", {})
+    for k, v in ev.items():
+        if not _num(v) or v < 0:
+            errs.append(f"evergreen.{k} debe ser un número mayor o igual que 0")
+    for k in ("min_age_days", "min_lasting", "recent_years"):
+        if _num(ev.get(k)) and ev[k] != int(ev[k]):
+            errs.append(f"evergreen.{k} debe ser un número entero")
     kw = cfg.get("niche", {}).get("keywords", {})
     if not isinstance(kw, dict) or any(not _num(w) or w <= 0 for w in kw.values()):
         errs.append("niche.keywords debe ser una tabla palabra = peso, con pesos mayores que 0")
@@ -116,6 +123,12 @@ def validate_config(cfg: dict) -> list[str]:
     for k in ("youtube_channels", "hn_queries", "github_queries", "csv_files"):
         if k in src and not isinstance(src[k], list):
             errs.append(f"sources.{k} debe ser una lista")
+    rs = cfg.get("research", {})
+    if "terms" in rs and (not isinstance(rs["terms"], list) or any(not isinstance(t, str) for t in rs["terms"])):
+        errs.append("research.terms debe ser una lista de textos")
+    for k in ("lang", "region"):
+        if k in rs and not isinstance(rs[k], str):
+            errs.append(f"research.{k} debe ser un texto")
     topics = cfg.get("topics", {})
     if not isinstance(topics, dict) or any(not isinstance(v, str) for v in topics.values()):
         errs.append("topics debe ser una tabla nombre = \"Artículo de Wikipedia\"")

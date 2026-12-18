@@ -1,6 +1,6 @@
 # Tutorial de raxcs
 
-Este tutorial te lleva de cero a una rutina semanal: instalar, configurar tu nicho, elegir ideas con datos, preparar el guion, editar, sacar Shorts, publicar, medir y ajustar tu meta.
+Este tutorial te lleva de cero a una rutina semanal: instalar, configurar tu nicho, elegir ideas con datos, investigar qué rinde en tu nicho, preparar el guion, editar, sacar Shorts, publicar, medir y ajustar tu meta.
 
 Cada capítulo tiene dos partes:
 
@@ -13,15 +13,16 @@ Cada capítulo tiene dos partes:
 | 2 | [Configurar tu nicho](02-configurar.md) | `doctor` | 10 min |
 | 3 | [Encontrar ideas](03-ideas.md) | `ideas` | 10 min |
 | 4 | [¿Demanda estable o pico?](04-temas.md) | `topics` | 5 min |
-| 5 | [Del tema al guion](05-guion.md) | `new`, `brief` | 10 min |
-| 6 | [Grabar, transcribir y cortar silencios](06-grabar.md) | `transcribe`, `cut` | 10 min |
-| 7 | [Capítulos y DaVinci Resolve](07-capitulos-y-resolve.md) | `chapters`, `resolve` | 10 min |
-| 8 | [Shorts del mismo material](08-shorts.md) | `shorts` | 5 min |
-| 9 | [Preparar la publicación](09-publicar.md) | `publish` | 5 min |
-| 10 | [Medir con YouTube Studio](10-metricas.md) | `dashboard` | 10 min |
-| 11 | [Horas y meta de vistas](11-meta-y-horas.md) | `horas`, `goal` | 10 min |
-| 12 | [Tu rutina semanal](12-rutina-semanal.md) | todos | 5 min |
-| 13 | [Solución de problemas](13-problemas.md) | | consulta |
+| 5 | [Investigación y evergreen](05-investigacion.md) | `outliers`, `investigar`, `evergreen` | 20 min |
+| 6 | [Del tema al guion](06-guion.md) | `new`, `brief` | 10 min |
+| 7 | [Grabar, transcribir y cortar silencios](07-grabar.md) | `transcribe`, `cut` | 10 min |
+| 8 | [Capítulos y DaVinci Resolve](08-capitulos-y-resolve.md) | `chapters`, `resolve` | 10 min |
+| 9 | [Shorts del mismo material](09-shorts.md) | `shorts` | 5 min |
+| 10 | [Preparar la publicación](10-publicar.md) | `publish` | 5 min |
+| 11 | [Medir con YouTube Studio](11-metricas.md) | `dashboard` | 10 min |
+| 12 | [Horas y meta de vistas](12-meta-y-horas.md) | `horas`, `goal` | 10 min |
+| 13 | [Tu rutina semanal](13-rutina-semanal.md) | todos | 5 min |
+| 14 | [Solución de problemas](14-problemas.md) | | consulta |
 
 **Antes de empezar:** el sistema no publica nada ni se conecta a tus cuentas. Todo lo que hace queda en archivos de tu computadora, y tú decides qué subes a YouTube.
 

@@ -1,0 +1,97 @@
+{
+  "_nota": "[EJEMPLO] Resultados inventados con la forma que guarda raxcs investigar. No son datos de YouTube.",
+  "búsqueda binaria": {
+    "reciente": [
+      {
+        "title": "[EJEMPLO] Búsqueda binaria en 5 minutos",
+        "channel": "[EJEMPLO] Código Rápido",
+        "url": null,
+        "published": "2026-11-20T12:00:00Z",
+        "views": 41000,
+        "subs": 3500
+      },
+      {
+        "title": "[EJEMPLO] Binary search en Python paso a paso",
+        "channel": "[EJEMPLO] Aula Dev",
+        "url": null,
+        "published": "2026-11-02T12:00:00Z",
+        "views": 23000,
+        "subs": 1800
+      },
+      {
+        "title": "[EJEMPLO] Búsqueda binaria con cartas",
+        "channel": "[EJEMPLO] Profe Mate",
+        "url": null,
+        "published": "2026-10-25T12:00:00Z",
+        "views": 18000,
+        "subs": 1200
+      },
+      {
+        "title": "[EJEMPLO] Algoritmos de búsqueda comparados",
+        "channel": "[EJEMPLO] Canal Grande",
+        "url": null,
+        "published": "2026-10-01T12:00:00Z",
+        "views": 52000,
+        "subs": 850000
+      },
+      {
+        "title": "[EJEMPLO] Búsqueda binaria: ejercicio de entrevista",
+        "channel": "[EJEMPLO] Entrevistas Tech",
+        "url": null,
+        "published": "2026-09-28T12:00:00Z",
+        "views": 9000,
+        "subs": 40000
+      },
+      {
+        "title": "[EJEMPLO] Explicación búsqueda binaria",
+        "channel": "[EJEMPLO] Estudia Conmigo",
+        "url": null,
+        "published": "2026-09-25T12:00:00Z",
+        "views": 2100,
+        "subs": null
+      }
+    ],
+    "evergreen": [
+      {
+        "title": "[EJEMPLO] Búsqueda binaria explicada",
+        "channel": "[EJEMPLO] Programación Fácil",
+        "url": null,
+        "published": "2023-03-10T12:00:00Z",
+        "views": 410000,
+        "subs": 60000
+      },
+      {
+        "title": "[EJEMPLO] Algoritmo de búsqueda binaria",
+        "channel": "[EJEMPLO] Mate en Código",
+        "url": null,
+        "published": "2022-11-02T12:00:00Z",
+        "views": 220000,
+        "subs": 15000
+      },
+      {
+        "title": "[EJEMPLO] Binary search tutorial en español",
+        "channel": "[EJEMPLO] Dev Latino",
+        "url": null,
+        "published": "2021-06-20T12:00:00Z",
+        "views": 150000,
+        "subs": 9000
+      },
+      {
+        "title": "[EJEMPLO] Búsqueda binaria en C",
+        "channel": "[EJEMPLO] Curso C",
+        "url": null,
+        "published": "2020-02-14T12:00:00Z",
+        "views": 95000,
+        "subs": 300000
+      },
+      {
+        "title": "[EJEMPLO] Búsqueda lineal vs binaria",
+        "channel": "[EJEMPLO] Profe Bits",
+        "url": null,
+        "published": "2024-01-05T12:00:00Z",
+        "views": 60000,
+        "subs": 4000
+      }
+    ]
+  }
+}

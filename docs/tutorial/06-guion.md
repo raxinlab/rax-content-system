@@ -1,6 +1,6 @@
-# 5. Del tema al guion
+# 6. Del tema al guion
 
-[Tutorial](README.md) · Anterior: [¿Demanda estable o pico?](04-temas.md) · Siguiente: [Grabar, transcribir y cortar silencios](06-grabar.md)
+[Tutorial](README.md) · Anterior: [Investigación y evergreen](05-investigacion.md) · Siguiente: [Grabar, transcribir y cortar silencios](07-grabar.md)
 
 Cada video es un proyecto: una carpeta con un `project.toml` que describe qué vas a hacer. Con él, `raxcs brief` arma tu brief de grabación y un prompt para escribir el guion.
 
@@ -41,7 +41,7 @@ show = "Qué se ve en pantalla"
 ```
 
 - **`demo` y `own_take`** son tu aporte propio. Sin ellos, `brief` te avisa y `publish` no da el paquete por bueno: YouTube no monetiza contenido repetitivo o sin perspectiva propia.
-- **`cues`** son la clave de los capítulos: cuando el sistema oye esas palabras en tu grabación, sabe dónde empieza la sección (capítulo 7).
+- **`cues`** son la clave de los capítulos: cuando el sistema oye esas palabras en tu grabación, sabe dónde empieza la sección (capítulo 8).
 - **`[[sources]]`**: cada fuente que citas, con `label` y `url`. Salen en la descripción.
 
 La referencia completa de campos está en la sección 13 del [README](../../README.md#13-formato-de-un-proyecto-de-video).

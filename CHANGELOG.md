@@ -2,6 +2,27 @@
 
 Los cambios de cada versión de `raxcs`, la más nueva primero. Las versiones siguen el formato MAYOR.MENOR.PARCHE.
 
+## 0.4.0 (18 de diciembre de 2026)
+
+**Nuevo**
+
+- `raxcs outliers`: videos que sacan muchas más vistas que el resto de su canal, en dos tablas: recientes (menos de 90 días) y evergreen (90 días o más, comparados solo con videos igual de viejos). Mide veces la mediana del canal y veces los suscriptores, cada una con su fórmula. Lo que no se puede calcular sale "sin dato" con el motivo. Deja `output/outliers.csv` listo para `raxcs ideas --csv`.
+- `raxcs investigar`: una página local, `output/investigacion.html`, parecida a la pestaña Investigación de YouTube Studio: videos atípicos, búsquedas del autocompletar con su interés, vacíos de contenido por término y las búsquedas de tu audiencia copiadas de Studio.
+- Clave opcional de la YouTube Data API en la variable `YOUTUBE_API_KEY`: lee hasta 200 videos por canal con sus suscriptores y busca la oferta por tema. Nunca se imprime ni se guarda. La oferta leída queda en `output/busqueda.json` para no gastar cuota otra vez.
+- Sección `[research]` en `config.toml`: términos, idioma y país.
+- `raxcs evergreen`: los criterios de qué cuenta como evergreen escritos en un solo lugar, en tres grupos (tipo de video, datos del video y datos del tema). Revisa cada video y cada tema, da un veredicto en el que los datos pesan más que el título, y mide qué parte de tu biblioteca es evergreen por canal, junto a lo que declaraste en tus proyectos, frente a `mix.evergreen_share`. Escribe `output/evergreen.md`.
+- Sección `[evergreen]` en `config.toml` con los umbrales de los criterios, que son ajustes iniciales.
+
+**Documentación**
+
+- Capítulo nuevo del tutorial: [Investigación y evergreen](docs/tutorial/05-investigacion.md), con archivos de práctica. Los capítulos siguientes se corrieron un número.
+- El capítulo 5 explica los criterios de evergreen y cómo encontrar temas que duran. La rutina mensual mide tu mezcla con `raxcs evergreen`.
+- Errores nuevos en [Solución de problemas](docs/tutorial/14-problemas.md).
+
+**Corregido**
+
+- Una prueba del tutorial dependía de la fecha del día (`goal` sin `--period`) y iba a fallar en GitHub Actions. El capítulo 12 ya no da un número fijo para ese caso, porque cambia cada día.
+
 ## 0.3.0 (17 de diciembre de 2026)
 
 **Documentación**

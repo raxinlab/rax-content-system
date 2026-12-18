@@ -37,11 +37,11 @@ hours_per_week = 10                      # horas a la semana que le dedicas
 
 **`[mix]`** decide la proporción de la selección semanal. Con `0.8` y 10 ideas, salen 8 evergreen y 2 de tendencia, si las hay.
 
-**`[sources]`** dice dónde buscar ideas (capítulo 3):
+**`[sources]`** dice dónde buscar ideas (capítulos 3 y 5):
 
 ```toml
 [sources]
-youtube_channels = ["@uncanalquesigues"]     # @handles o ids UC... de canales que existan
+youtube_channels = ["@uncanalquesigues"]     # @handles o ids UC... de canales que existan; también para el capítulo 5
 hn_queries = ["python", "algorithms"]         # búsquedas en Hacker News
 github_queries = ["python tutorial"]          # búsquedas en GitHub
 csv_files = []                                # tus exportaciones de vidIQ u otras
@@ -55,11 +55,22 @@ _lang = "es"
 "búsqueda binaria" = "Búsqueda binaria"
 ```
 
-**`[shorts]`**: `hook_words` son palabras que hacen buen gancho en tu nicho; ayudan a elegir los candidatos a Shorts (capítulo 8).
+**`[research]`** lista los términos para la página de investigación (capítulo 5). Los canales a vigilar son los mismos `youtube_channels` de `[sources]`:
+
+```toml
+[research]
+terms = ["búsqueda binaria"]
+lang = "es"
+region = ""          # por ejemplo "DO"; vacío = sin país
+```
+
+**`[evergreen]`** dice cuándo un video cuenta como evergreen: edad mínima, cuánto debe rendir y qué tan estable debe ser su tema. Los valores son ajustes iniciales (capítulo 5).
+
+**`[shorts]`**: `hook_words` son palabras que hacen buen gancho en tu nicho; ayudan a elegir los candidatos a Shorts (capítulo 9).
 
 **`[scoring]`**: los pesos del puntaje y las vidas medias. Déjalos como están hasta tener resultados propios para recalibrarlos.
 
-**`[goal]`**: tu meta y tus horas. Los `scenario_...` son escenarios hipotéticos: solo salen con `raxcs goal --escenarios`, marcados como supuestos (capítulo 11).
+**`[goal]`**: tu meta y tus horas. Los `scenario_...` son escenarios hipotéticos: solo salen con `raxcs goal --escenarios`, marcados como supuestos (capítulo 12).
 
 ## Comprobar el archivo
 

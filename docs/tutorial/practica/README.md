@@ -7,6 +7,12 @@ Todo lo que hay aquí es inventado y lleva "[EJEMPLO]" en los títulos: no son m
 |---|---|
 | `ideas.csv` | Ideas: una lista de palabras clave como la que exportarías de vidIQ |
 | `temas.json` | Temas: 70 días de vistas diarias para tres temas, sin internet |
+| `canal-ciencia.xml`, `canal-chico.xml` | Investigación: el RSS de dos canales, uno con 15 videos y otro con 4 |
+| `suscriptores.csv` | Investigación: suscriptores escritos a mano |
+| `sugerencias.json` | Investigación: sugerencias del autocompletar, sin internet |
+| `interes.json` | Investigación: vistas diarias de dos términos |
+| `busqueda.json` | Investigación: la oferta de un término, como la guarda la API |
+| `audiencia.csv` | Investigación: búsquedas de tu audiencia copiadas de Studio |
 | `grabacion.segments.json` | Capítulos, Resolve y Shorts: una transcripción como la que da `raxcs transcribe` |
 | `studio.csv` | Métricas y meta: una exportación de YouTube Studio |
 | `experimentos.csv` | Métricas: resultados de una prueba A/B de miniaturas |

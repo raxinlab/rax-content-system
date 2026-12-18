@@ -1,6 +1,6 @@
 # 4. ¿Demanda estable o pico?
 
-[Tutorial](README.md) · Anterior: [Encontrar ideas](03-ideas.md) · Siguiente: [Del tema al guion](05-guion.md)
+[Tutorial](README.md) · Anterior: [Encontrar ideas](03-ideas.md) · Siguiente: [Investigación y evergreen](05-investigacion.md)
 
 Un video evergreen necesita un tema con demanda estable. `raxcs topics` mira las vistas diarias de cada tema y lo clasifica como **evergreen** (estable), **trend** (pico o crecimiento fuerte) o **mixed** (ni lo uno ni lo otro).
 

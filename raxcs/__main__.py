@@ -3,12 +3,14 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import shutil
 import sqlite3
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
-from . import __version__, analytics, brief, goal, ideas, media, publish, signals
+from . import __version__, analytics, brief, evergreen, goal, ideas, media, outliers, publish, research, signals
 from .config import data_dir, load_config, out_dir, resolve_path, template_text, validate_config
 from .db import connect, file_ref, history, now_iso, record, snapshot, upsert_ideas
 from .errors import UserError
@@ -218,6 +220,200 @@ def cmd_topics(a, cfg):
     out.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("\n".join(lines))
     print(f"\nGuardado en {out}")
+
+
+# ---------- research ----------
+
+def _outlier_items(a, cfg, required: bool = True):
+    """Videos and subscriber counts for `outliers` and `investigar`, with what was read from where."""
+    items, subs = [], {}
+    for f in a.rss or []:
+        items += outliers.load_rss(resolve_path(cfg, f) if not Path(f).exists() else f)
+    channels = [] if a.offline else (a.channel or cfg.get("sources", {}).get("youtube_channels", []))
+    key = os.environ.get(outliers.API_KEY_ENV, "").strip()
+    if channels:
+        print(f"Leyendo {len(channels)} canales {'con la API de YouTube' if key else 'por RSS'}…")
+    for ch in channels:
+        if key:
+            try:
+                got, sub = outliers.fetch_library(ch, key, a.biblioteca)
+                items += got
+                if sub:
+                    subs[ch] = sub
+                continue
+            except Exception as exc:
+                ideas.warn(f"[youtube api] {ch}: {str(exc).replace(key, '***')}; uso su RSS")
+        items += outliers.fetch_channels([ch])
+    if a.subs:
+        for k, v in outliers.load_subs(a.subs).items():
+            subs.setdefault(k, v)
+    if not items and required:
+        if not a.rss and not channels:
+            raise UserError("No hay canales: agrega sources.youtube_channels al config o usa --channel o --rss")
+        raise UserError("Ningún canal respondió: revisa la conexión o usa --rss con un feed guardado")
+    return items, subs
+
+
+def _hoy(a):
+    if not a.hoy:
+        return None
+    try:
+        return datetime.fromisoformat(a.hoy).replace(tzinfo=timezone.utc)
+    except ValueError:
+        raise UserError(f"--hoy debe ser una fecha AAAA-MM-DD, no '{a.hoy}'")
+
+
+def _outlier_rows(a, cfg, items, subs):
+    now = _hoy(a)
+    con = _db(cfg)
+    snapshot(con, items)
+    vel = {it["url"]: outliers.per_day_now(history(con, it["url"])) for it in items if it.get("url")}
+    rows = outliers.score(items, subs, now=now, min_age=a.min_age, evergreen_days=a.evergreen_dias,
+                          velocity={k: v for k, v in vel.items() if v is not None})
+    record(con, outliers.to_metrics(rows))
+    return rows
+
+
+def cmd_outliers(a, cfg):
+    items, subs = _outlier_items(a, cfg)
+    rows = _outlier_rows(a, cfg, items, subs)
+    out = out_dir(cfg)
+    (out / "outliers.md").write_text(
+        outliers.to_markdown(rows, a.min_x, a.min_views, a.top, a.orden, a.evergreen_dias), encoding="utf-8")
+    n = outliers.write_ideas_csv(rows, a.min_x, a.min_views, out / "outliers.csv")
+    rec = sum(1 for r in rows if r["kind"] == "reciente" and outliers.flagged(r, a.min_x, a.min_views))
+    print(f"{len(rows)} videos de {len({r['channel'] for r in rows})} canales. Atípicos ({a.min_x:g}x o más): "
+          f"{rec} recientes, {n - rec} evergreen.")
+    print(f"Tabla en {out / 'outliers.md'}; para ideas: raxcs ideas --csv {out / 'outliers.csv'}")
+
+
+def cmd_evergreen(a, cfg):
+    s = evergreen.settings(cfg)
+    if a.evergreen_dias is None:            # old videos are compared with peers of the same minimum age
+        a.evergreen_dias = s["min_age_days"]
+    now = _hoy(a)
+    target = cfg.get("mix", {}).get("evergreen_share", 0.8)
+    items, subs = _outlier_items(a, cfg, required=False)
+    rows = _outlier_rows(a, cfg, items, subs) if items else []
+    results = evergreen.evaluate(rows, s, now)
+    sources = sorted({f"Vistas: {r['source_ref']}, {(r.get('fetched_at') or '')[:10]}" for r in rows if r.get("source_ref")})
+    if a.titulos:
+        ideas_ = ideas.load_csv(a.titulos)
+        results += evergreen.evaluate_titles([i["title"] for i in ideas_], s, now)
+        sources.append(f"Títulos: {file_ref(a.titulos)}")
+    # the topic criteria
+    rcfg, topics_cfg = cfg.get("research", {}), {k: v for k, v in cfg.get("topics", {}).items() if not k.startswith("_")}
+    series = media.load_json(a.series, "series de temas") if a.series else {}
+    if not isinstance(series, dict):
+        raise UserError("--series debe ser un JSON {tema: [vistas diarias]}")
+    series = {k: v for k, v in series.items() if not k.startswith("_")}
+    supply = research.load_supply(a.busqueda) if a.busqueda else {}
+    terms = a.tema or list(dict.fromkeys([*(rcfg.get("terms") or topics_cfg), *series, *supply]))
+    topic_rows = []
+    for t in terms:
+        daily, feats = None, None
+        if t in series:
+            daily = [float(x) for x in series[t]]
+            sources.append(f"Interés de «{t}»: archivo {file_ref(a.series)}")
+        elif t in topics_cfg and not a.offline:
+            try:
+                daily = signals.fetch_wikipedia_daily(topics_cfg[t], cfg["topics"].get("_lang", "es"))
+                sources.append(f"Interés de «{t}»: Wikimedia Pageviews API, artículo {topics_cfg[t]}, {now_iso()[:10]}")
+            except Exception as exc:
+                ideas.warn(f"[wikipedia] {t}: {exc}")
+        if daily and len(daily) >= 28:
+            feats = signals.ts_features(daily)
+        lasting = None
+        if t in supply:
+            lasting = len(research.supply_summary(supply[t]["evergreen"], "evergreen", 3.0, 5000, s["min_lasting"],
+                                                  365)["breakers"])
+            sources.append(f"Oferta de «{t}»: {supply[t]['source']}, {supply[t]['fetched_at'][:10]}")
+        topic_rows.append({"term": t, "checks": evergreen.check_topic(feats, lasting, s)})
+    declared = evergreen.declared_share(_projects_dir(cfg))
+    out = out_dir(cfg)
+    (out / "evergreen.md").write_text(
+        evergreen.to_markdown(results, s, target, declared, sources, a.top, topic_rows), encoding="utf-8")
+    by = evergreen.share_by_channel(results)
+    for ch, sh in by.items():
+        print(f"Evergreen medido en {ch or 'sin canal'}: {sh['evergreen']} de {sh['judged']} videos de "
+              f"{s['min_age_days']:g} días o más ({sh['pct']} %; {sh['proven']} comprobados). Meta: {target * 100:g} %.")
+    if not by:
+        print(f"Evergreen medido: sin dato (ningún video de {s['min_age_days']:g} días o más).")
+    if declared["pct"] is not None:
+        print(f"Declarado en tus proyectos: {declared['evergreen']} evergreen y {declared['trend']} de tendencia "
+              f"({declared['pct']} %).")
+    print(f"Criterios y revisión de cada video en {out / 'evergreen.md'}")
+
+
+def cmd_investigar(a, cfg):
+    rcfg = cfg.get("research", {})
+    topics = {k: v for k, v in cfg.get("topics", {}).items() if not k.startswith("_")}
+    terms = a.tema or rcfg.get("terms") or list(topics)
+    lang = rcfg.get("lang", "es")
+    key = os.environ.get(outliers.API_KEY_ENV, "").strip()
+    # 1
+    items, subs = _outlier_items(a, cfg, required=False)
+    rows = _outlier_rows(a, cfg, items, subs) if items else []
+    note = "sin dato: no hay canales. Agrega sources.youtube_channels al config o usa --channel o --rss."
+    # 2
+    suggestions = research.load_suggestions(a.sugerencias) if a.sugerencias else {}
+    if not a.offline:
+        for t in terms:
+            if t not in suggestions:
+                suggestions[t] = research.fetch_suggestions(t, lang, expand=a.expandir)
+    series = media.load_json(a.series, "series de temas") if a.series else {}
+    if not isinstance(series, dict):
+        raise UserError("--series debe ser un JSON {tema: [vistas diarias]}")
+    interests = {}
+    for t in terms:
+        if t in series:
+            interests[t] = research.interest([float(x) for x in series[t]], f"archivo {file_ref(a.series)}")
+        elif t in topics and not a.offline:
+            try:
+                art = topics[t]
+                interests[t] = research.interest(signals.fetch_wikipedia_daily(art, cfg["topics"].get("_lang", "es")),
+                                                 f"Wikimedia Pageviews API, artículo {art}, {now_iso()[:10]}")
+            except Exception as exc:
+                ideas.warn(f"[wikipedia] {t}: {exc}")
+                interests[t] = {"text": "sin dato (Wikipedia no respondió)", "source": None}
+        else:
+            interests[t] = research.interest(None, None)
+    # 3
+    supply = research.load_supply(a.busqueda) if a.busqueda else {}
+    fetched = {}
+    if key and not a.offline:
+        for t in terms:
+            if t not in supply:
+                try:
+                    fetched[t] = supply[t] = research.fetch_supply(t, key, a.dias, lang, rcfg.get("region", ""))
+                except Exception as exc:
+                    ideas.warn(f"[youtube api] {t}: {str(exc).replace(key, '***')}; sin oferta para este término")
+    if fetched:  # saved so the next run can reuse it with --busqueda instead of spending quota again
+        saved = out_dir(cfg) / "busqueda.json"
+        saved.write_text(json.dumps(fetched, ensure_ascii=False, indent=1), encoding="utf-8")
+        print(f"Oferta guardada en {saved}; para no gastar cuota otra vez: --busqueda {saved}")
+    # 4
+    audience = []
+    if a.audiencia:
+        audience = research.cross_audience(research.load_audience(a.audiencia),
+                                           cfg.get("niche", {}).get("own_titles", []), suggestions)
+    title = f"{cfg.get('channel', {}).get('name', 'Mi canal')}: investigación"
+    page = research.render_page(outlier_rows=rows, outlier_note=note, terms=terms, interests=interests,
+                                suggestions=suggestions, supply=supply, audience=audience, min_x=a.min_x,
+                                min_views=a.min_views, min_rompen=a.min_rompen, days=a.dias,
+                                evergreen_days=a.evergreen_dias, by=a.orden, top=a.top, title=title)
+    out = out_dir(cfg)
+    (out / "investigacion.html").write_text(page, encoding="utf-8")
+    if rows:
+        (out / "outliers.md").write_text(
+            outliers.to_markdown(rows, a.min_x, a.min_views, a.top, a.orden, a.evergreen_dias), encoding="utf-8")
+        outliers.write_ideas_csv(rows, a.min_x, a.min_views, out / "outliers.csv")
+    parts = [f"{len(rows)} videos" if rows else "sin canales",
+             f"{sum(1 for t in terms if suggestions.get(t))} de {len(terms)} términos con sugerencias",
+             f"{len(supply)} con oferta" if supply else "oferta sin dato (falta la clave de la API)",
+             f"{len(audience)} búsquedas de tu audiencia" if audience else "audiencia sin dato"]
+    print("Investigación: " + "; ".join(parts) + ".")
+    print(f"Página en {out / 'investigacion.html'}. Ábrela en el navegador.")
 
 
 # ---------- one video ----------
@@ -504,6 +700,44 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--series", help="JSON {tema: [vistas diarias]} para trabajar sin internet")
     s.add_argument("--offline", action="store_true", help="solo los temas de --series, sin consultar Wikipedia")
     s.set_defaults(fn=cmd_topics)
+
+    def outlier_args(s):
+        s.add_argument("--channel", nargs="*", help="@handles o ids UC... (por defecto sources.youtube_channels)")
+        s.add_argument("--rss", nargs="*", help="feeds RSS guardados (videos.xml); el nombre del archivo es el canal")
+        s.add_argument("--subs", help="CSV canal,suscriptores[,fecha] para la medida por suscriptores")
+        s.add_argument("--min-x", type=float, default=3.0, help="veces desde las que un video cuenta como atípico")
+        s.add_argument("--min-views", type=float, default=5000, help="vistas mínimas para contar como atípico")
+        s.add_argument("--min-age", type=float, default=7, help="días mínimos para comparar con la mediana")
+        s.add_argument("--evergreen-dias", type=float, default=90, help="desde cuántos días un video va a la tabla evergreen")
+        s.add_argument("--biblioteca", type=int, default=200, help="videos por canal que lee la API (con la clave)")
+        s.add_argument("--orden", choices=["mediana", "suscriptores"], default="mediana")
+        s.add_argument("--top", type=int, default=20, help="filas por tabla")
+        s.add_argument("--hoy", help="calcula edades como si hoy fuera esta fecha (AAAA-MM-DD)")
+        s.add_argument("--offline", action="store_true", help="solo archivos, sin internet")
+
+    s = sub.add_parser("outliers", help="videos muy por encima de lo normal de su canal: recientes y evergreen")
+    outlier_args(s)
+    s.set_defaults(fn=cmd_outliers)
+
+    s = sub.add_parser("evergreen", help="criterios de evergreen, revisión de cada video y tu mezcla real")
+    outlier_args(s)
+    s.add_argument("--titulos", help="CSV con columna title: ideas sin datos, revisadas solo por el tipo")
+    s.add_argument("--tema", nargs="*", help="temas para los criterios del tema (por defecto research.terms o [topics])")
+    s.add_argument("--series", help="JSON {tema: [vistas diarias]} para el interés, sin Wikipedia")
+    s.add_argument("--busqueda", help="JSON de oferta guardado por raxcs investigar")
+    s.set_defaults(fn=cmd_evergreen, top=200, evergreen_dias=None)
+
+    s = sub.add_parser("investigar", help="página local tipo Investigación: atípicos, búsquedas, vacíos y tu audiencia")
+    outlier_args(s)
+    s.add_argument("--tema", nargs="*", help="términos a investigar (por defecto research.terms o [topics])")
+    s.add_argument("--sugerencias", help="JSON {término: [sugerencias]} en lugar de leer el autocompletar")
+    s.add_argument("--expandir", action="store_true", help="también «término a», «término b»… en el autocompletar")
+    s.add_argument("--series", help="JSON {tema: [vistas diarias]} para el interés, sin Wikipedia")
+    s.add_argument("--busqueda", help="JSON de oferta guardado, en lugar de la API")
+    s.add_argument("--dias", type=float, default=90, help="ventana de los videos recientes en Vacíos")
+    s.add_argument("--min-rompen", type=int, default=3, help="videos que rompen para marcar una señal")
+    s.add_argument("--audiencia", help="CSV busqueda[,volumen,vacio,fecha] copiado de Studio")
+    s.set_defaults(fn=cmd_investigar)
 
     s = sub.add_parser("brief", help="brief y prompt de guion desde project.toml")
     s.add_argument("project", help="ruta al project.toml, su carpeta o el nombre en projects/")

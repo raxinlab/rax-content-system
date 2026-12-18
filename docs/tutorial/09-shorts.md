@@ -1,6 +1,6 @@
-# 8. Shorts del mismo material
+# 9. Shorts del mismo material
 
-[Tutorial](README.md) · Anterior: [Capítulos y DaVinci Resolve](07-capitulos-y-resolve.md) · Siguiente: [Preparar la publicación](09-publicar.md)
+[Tutorial](README.md) · Anterior: [Capítulos y DaVinci Resolve](08-capitulos-y-resolve.md) · Siguiente: [Preparar la publicación](10-publicar.md)
 
 Los Shorts salen de la misma grabación del video largo, sin grabar aparte. `raxcs chapters` ya eligió los candidatos; `raxcs shorts` les hace los subtítulos y el video vertical.
 

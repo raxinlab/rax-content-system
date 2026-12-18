@@ -1,6 +1,6 @@
 # RaxLab Content System (`raxcs`)
 
-Un sistema local, gratuito y de código abierto para creadores que programan: te ayuda a encontrar ideas con datos, preparar el guion, editar más rápido, publicar con todo revisado y medir resultados sin inventar ningún número.
+Un sistema local, gratuito y de código abierto para creadores que programan: te ayuda a encontrar ideas con datos, ver qué videos rinden más de lo normal en tu nicho, preparar el guion, editar más rápido, publicar con todo revisado y medir resultados sin inventar ningún número.
 
 Empieza por YouTube y está pensado para sumar otras plataformas (TikTok, Reels, Twitch, Kick) como módulos.
 
@@ -11,7 +11,7 @@ Empieza por YouTube y está pensado para sumar otras plataformas (TikTok, Reels,
 - Quien quiera decidir con métricas reales, con su fuente y su fecha, en lugar de corazonadas.
 - Canales que combinan contenido **evergreen** (útil por años) con contenido de **tendencia** (alcance rápido).
 
-> **Estado:** versión 0.3. Todos los comandos funcionan de punta a punta y tienen 94 pruebas automáticas; las fuentes de internet y la importación en DaVinci Resolve todavía se están probando en uso real. Lee los [límites conocidos](#16-límites-conocidos).
+> **Estado:** versión 0.4. Todos los comandos funcionan de punta a punta y tienen 130 pruebas automáticas; las fuentes de internet y la importación en DaVinci Resolve todavía se están probando en uso real. Lee los [límites conocidos](#16-límites-conocidos).
 
 Creado por Raymond Paradell ([@raxinlab](https://github.com/raxinlab), [RaxLab.Tech](https://raxlab.tech)).
 
@@ -54,7 +54,9 @@ Creado por Raymond Paradell ([@raxinlab](https://github.com/raxinlab), [RaxLab.T
 | Solo tecnologías gratuitas | Fuentes públicas sin clave (RSS de YouTube, Hacker News, GitHub, Wikipedia) y exportaciones CSV |
 | Aporte humano obligatorio | `brief` y `publish` rechazan un video sin demostración propia ni opinión propia |
 | Divulgación de IA correcta | `video.voice` en cada proyecto; `publish` indica cuándo marcar "Uso de IA" en YouTube |
+| Investigación como la de YouTube Studio | `raxcs investigar` arma una página local con videos atípicos (recientes y evergreen), búsquedas del autocompletar, vacíos de contenido y las búsquedas de tu audiencia |
 | Mezcla evergreen / tendencia configurable | `mix.evergreen_share` (por defecto 0.8, es decir 80% evergreen); la selección semanal la respeta |
+| Evergreen definido y medido | `raxcs evergreen` escribe los criterios (tipo de video, datos del video y datos del tema), revisa cada video contra ellos y mide qué parte de tu biblioteca es evergreen de verdad |
 | Meta de vistas configurable | `goal.monthly_views_target`; `raxcs goal` proyecta solo con tus datos medidos |
 | Ningún número inventado | Cada métrica guarda su fuente y su fecha; lo que falta se muestra como "sin dato" |
 | Matemática para tendencia y relevancia | Percentiles, z robusto, TF-IDF o embeddings, regresión sobre series de tiempo |
@@ -92,6 +94,7 @@ Es la regla más importante del sistema, y el código la hace cumplir:
 | **Creador** | Principal, humano | Elige ideas, escribe y graba, revisa cortes, publica y decide con los datos |
 | **YouTube Studio** | Sistema externo | Exporta métricas en CSV; el creador sube los videos a mano |
 | **Fuentes públicas** | Sistemas externos | RSS de YouTube, API de Hacker News (Algolia), API de GitHub, Wikimedia Pageviews |
+| **YouTube Data API v3** | Sistema externo, opcional | Con una clave gratis del creador: biblioteca de cada canal, suscriptores y búsqueda de la oferta por tema |
 | **vidIQ** | Sistema externo | El creador exporta listas de palabras clave en CSV |
 | **Herramientas locales** | Sistemas externos | ffmpeg, faster-whisper, Ollama (opcional) y sentence-transformers (opcional) |
 | **DaVinci Resolve** | Sistema externo | Editor de video; importa los archivos de `raxcs resolve`. Las animaciones (Fusion, Manim, etc.) son opcionales |
@@ -127,15 +130,20 @@ flowchart LR
         UC13(["UC13 Preparar la edición en Resolve"])
         UC14(["UC14 Preparar Shorts verticales"])
         UC15(["UC15 Instalar y revisar el entorno"])
+        UC16(["UC16 Investigar el nicho"])
+        UC17(["UC17 Medir la mezcla evergreen"])
     end
 
-    R --- UC1 & UC3 & UC4 & UC5 & UC6 & UC7 & UC8 & UC9 & UC10 & UC11 & UC12 & UC13 & UC14 & UC15
+    R --- UC1 & UC3 & UC4 & UC5 & UC6 & UC7 & UC8 & UC9 & UC10 & UC11 & UC12 & UC13 & UC14 & UC15 & UC16 & UC17
     DR --- UC13
     PT --- UC1 & UC2
     FP --- UC1 & UC2
     VQ --- UC1
     HL --- UC4 & UC5 & UC6 & UC14
-    YS --- UC9 & UC11
+    YS --- UC9 & UC11 & UC16
+    FP --- UC16
+    UC16 -. "extend" .-> UC1
+    UC17 -. "include" .-> UC16
 
     UC1 -. "include" .-> UC3
     UC2 -. "extend" .-> UC1
@@ -168,6 +176,8 @@ Grabar y publicar en la plataforma quedan **fuera** del sistema a propósito. Lo
 | UC12 | Consultar plataformas | Creador | Ninguna | `raxcs platforms` | Estado de cada plataforma |
 | UC14 | Preparar Shorts verticales | Creador | UC7, ffmpeg para el render | `raxcs shorts` toma los candidatos elegidos, recorta la transcripción de cada uno y, con `--render`, corta la grabación a 9:16 | `shorts/shortN.srt` y `shorts/shortN.mp4` (1080×1920) |
 | UC15 | Instalar y revisar el entorno | Creador | Python 3.11 o más nuevo | `pip install .`, `raxcs init` y `raxcs doctor` | `config.toml`, un proyecto de ejemplo y la lista de lo que está instalado |
+| UC16 | Investigar el nicho | Creador | Canales en `sources.youtube_channels` o feeds guardados; clave de la API opcional | `raxcs investigar` lee los videos de cada canal, calcula cuántas veces la mediana y los suscriptores saca cada uno, consulta el autocompletar, el interés y la oferta por término, y cruza las búsquedas copiadas de Studio | `output/investigacion.html`, `outliers.md` y `outliers.csv` listo para `ideas --csv` |
+| UC17 | Medir la mezcla evergreen | Creador | Videos de 90 días o más (con la clave de la API) o ideas en un CSV | `raxcs evergreen` revisa cada video contra los criterios de tipo, datos del video y datos del tema, y compara la parte evergreen medida y declarada con `mix.evergreen_share` | `output/evergreen.md` |
 | UC13 | Preparar la edición en Resolve | Creador | UC5 (y UC6 si cortaste silencios) | `raxcs resolve` pasa cortes, capítulos, candidatos a Shorts y subtítulos a la línea de tiempo cortada | Carpeta `resolve/` con `timeline.edl`, `marcadores.edl`, `subtitulos.srt` y `LEEME.txt` |
 
 **Flujos alternativos importantes:**
@@ -176,6 +186,8 @@ Grabar y publicar en la plataforma quedan **fuera** del sistema a propósito. Lo
 - UC4 y UC8: si falta `video.demo`, `video.own_take` o hay secciones vacías, el brief y el paquete muestran "Corrige antes de grabar" o "Corrige antes de subir".
 - UC11: sin `v` medido y sin ritmo medido, el comando explica qué falta y no proyecta.
 - UC13: sin lista de cortes, la línea de tiempo es la grabación entera. Un capítulo que no se oyó queda como marcador rojo para revisarlo.
+- UC16: sin clave de la API, se usa el RSS (15 videos por canal) y los vacíos salen "sin dato". Si el autocompletar o la API no responden, esa parte sale "sin dato" y las demás siguen.
+- UC17: un video de menos de 90 días no se juzga por sus datos; si ningún video tiene la edad, el porcentaje sale "sin dato". "Sigue vivo" sale "sin dato" hasta la segunda lectura.
 - UC14: un Short de más de 180 s se marca para corregir. Con un archivo de solo audio, el render se niega: un Short necesita imagen.
 - Todos: un archivo que falta, un JSON o TOML inválido, o un `config.toml` con valores fuera de rango terminan con `Error: …` en una línea y código de salida 2.
 
@@ -191,6 +203,7 @@ flowchart TB
         direction LR
         C0[init · new · doctor] --- C1[ideas] --- C2[topics] --- C3[brief] --- C4[transcribe] --- C5[cut]
         C6[chapters] --- C13[shorts] --- C12[resolve] --- C7[publish] --- C8[dashboard] --- C9[horas] --- C10[goal] --- C11[platforms]
+        C14[outliers · investigar · evergreen]
     end
 
     subgraph CORE["Módulos"]
@@ -202,6 +215,9 @@ flowchart TB
         P[publish.py<br/>paquete]
         A[analytics.py<br/>panel]
         G[goal.py<br/>meta]
+        OL[outliers.py<br/>videos atípicos]
+        RS[research.py<br/>búsquedas, vacíos, audiencia]
+        EV[evergreen.py<br/>criterios y mezcla]
         PL[platforms/<br/>plug-ins]
         CF[config.py<br/>carga y valida]
         ER[errors.py<br/>UserError]
@@ -217,12 +233,19 @@ flowchart TB
     A --> DB
     G --> DB
     SG --> DB
+    OL --> DB
+    RS --> OL
+    RS --> SG
+    EV --> OL
+    EV --> SG
     CORE --> OUT
 
     EXT1[["RSS YouTube · HN · GitHub · Wikimedia"]] --> I
     EXT1 --> SG
     EXT2[["CSV de YouTube Studio y vidIQ"]] --> I
     EXT2 --> A
+    EXT5[["YouTube Data API · autocompletar (opcionales)"]] --> OL
+    EXT5 --> RS
     EXT3[["ffmpeg · faster-whisper · Ollama"]] --> M
     EXT3 --> B
     RV --> M
@@ -394,8 +417,15 @@ Versiones: "probada" es la que corrió las pruebas de este repositorio; "PyPI" e
 | Hacker News, API de Algolia (`hn.algolia.com/api/v1`) | Historias y puntos | Público tecnológico en inglés |
 | GitHub Search API (`api.github.com/search/repositories`) | Repositorios nuevos y estrellas | Límite de peticiones por hora sin token |
 | Wikimedia Pageviews API (`wikimedia.org/api/rest_v1/metrics/pageviews`) | Vistas diarias por artículo | Mide Wikipedia, no YouTube |
+| Autocompletar de YouTube (`suggestqueries.google.com`) | Lo que la gente escribe en el buscador | No es una API documentada; puede cambiar sin aviso. No da volumen |
 | Exportación CSV de YouTube Studio | Tus métricas reales | Se exporta a mano |
 | Exportación CSV de vidIQ | Palabras clave y volumen | Depende de tu plan de vidIQ |
+
+**Con clave gratis (opcional):**
+
+| Fuente | Qué da | Límite conocido |
+|---|---|---|
+| YouTube Data API v3 (`googleapis.com/youtube/v3`) | Biblioteca de cada canal (hasta 200 videos), suscriptores y búsqueda por tema | 10,000 unidades al día; una búsqueda cuesta 100. La clave va en la variable de entorno `YOUTUBE_API_KEY`, nunca en el config |
 
 **De pago (nunca necesarios):** un servicio de voz como ElevenLabs, si quieres una voz sintética de mejor calidad; DaVinci Resolve Studio, solo si algún día necesitas scripts de Python dentro de Resolve u otra función de Studio. Los precios están en la web de cada empresa; no se copian aquí porque cambian.
 
@@ -560,6 +590,42 @@ Se explica en la [sección 9](#9-meta-de-vistas-mensuales).
 
 No se eligió ningún plugin de pago ni de terceros. Si agregas uno a tu flujo, documenta su versión y su licencia.
 
+### 5.10 Investigación (`outliers.py`, `research.py`)
+
+`raxcs outliers` y `raxcs investigar` imitan la pestaña Investigación de YouTube Studio con datos públicos. Paso a paso en el [capítulo 5 del tutorial](docs/tutorial/05-investigacion.md).
+
+| Parte | Entrada | Cálculo | Salida |
+|---|---|---|---|
+| Videos atípicos | RSS de cada canal (15 videos) o la API (hasta `--biblioteca` videos) y los suscriptores (API o CSV `--subs`) | **Veces la mediana** = vistas ÷ mediana de los otros videos del canal con al menos `--min-age` días (7). **Veces los suscriptores** = vistas ÷ suscriptores. Atípico: 3x o más y 5,000 vistas o más | Dos tablas: recientes (menos de `--evergreen-dias`, 90) y evergreen (90 días o más, comparados solo con videos igual de viejos) |
+| Vistas por día ahora | Dos lecturas guardadas en `snapshots` | (vistas₂ − vistas₁) ÷ días entre lecturas, con al menos 1 día | Columna de la tabla evergreen |
+| Búsquedas | Autocompletar de YouTube o `--sugerencias`; vistas diarias de Wikipedia o `--series` | Las sugerencias en su orden (no es volumen). El interés usa la regla de `topics` (5.2) | Lista por término |
+| Vacíos de contenido | `search.list` de la API (50 videos más vistos) o `--busqueda` | Dos ventanas: últimos `--dias` (90) y más de 365 días. Mediana de vistas y videos que rompen (3x sus suscriptores y 5,000 vistas). Señales: "poca oferta reciente" (menos de 50 videos), "canales pequeños rompen" o "demanda que dura" (`--min-rompen`, 3, o más) | Tabla por término; la oferta leída queda en `output/busqueda.json` |
+| Tu audiencia | CSV copiado de Studio: `busqueda[,volumen,vacio,fecha]` | Coincidencia de palabras con `own_titles` (60 %) y con las sugerencias | Tabla con lo que dice Studio y los dos cruces |
+
+**Por qué la mediana y no los suscriptores.** Studio muestra cifras como "19x" sin publicar la fórmula. Comparadas con capturas reales no son vistas ÷ suscriptores (402K vistas en un canal de 70.9K dan 5.7, no 19). Lo más probable es que compare con el rendimiento normal del canal, así que esa es la medida principal aquí. Los números no van a coincidir con los de Studio.
+
+**Cuota de la API:** un canal con 200 videos gasta unas 9 unidades (`channels`, `playlistItems` y `videos`, de a 50); la oferta de un término, unas 204 (dos `search` de 100 más `videos` y `channels`).
+
+### 5.11 Qué cuenta como evergreen (`evergreen.py`)
+
+`raxcs evergreen` deja escritos los criterios, revisa cada video contra ellos y mide tu mezcla. Paso a paso en el [capítulo 5 del tutorial](docs/tutorial/05-investigacion.md#qué-cuenta-como-evergreen). Los umbrales viven en `[evergreen]` y son ajustes iniciales.
+
+| Grupo | Criterio | Regla (valor por defecto) |
+|---|---|---|
+| Tipo de video | Formato evergreen | El título tiene una palabra de `EVERGREEN_MARKERS` de `ideas.py` («cómo», «qué es», «tutorial», «explicado», «desde cero»…) |
+| Tipo de video | Sin palabras de noticia | Ninguna palabra de `TREND_MARKERS` («nuevo», «lanza», «esta semana»…) |
+| Tipo de video | Sin año reciente | Ningún año de los últimos `recent_years` (5) ni futuro |
+| Tipo de video | Sin número de versión | Nada como «v2», «versión 3» o «Python 3.13»; una cantidad («3.5 millones») no cuenta |
+| Datos del video | Edad | `min_age_days` (90) o más |
+| Datos del video | Rinde como un video viejo | Veces la mediana (5.10), comparado solo con videos de la misma edad mínima, ≥ `min_x_median` (1) |
+| Datos del video | Sigue vivo | Vistas por día ahora ÷ (vistas ÷ edad en días) ≥ `min_rate_ratio` (0.3). Necesita dos lecturas |
+| Datos del tema | Interés estable | Variación semanal ≤ `max_cv` (0.35), pico < `max_spike_z` (3), crecimiento < `max_growth_pct` (10 %/semana) |
+| Datos del tema | Demanda que dura | `min_lasting` (3) o más videos de más de un año con 3x sus suscriptores y 5,000 vistas |
+
+**Veredicto**, en este orden: tendencia (se apagó) si "Sigue vivo" no pasa; tendencia (el título caduca) si falla una regla de noticia, año o versión; evergreen comprobado con edad y "Sigue vivo"; evergreen probable con edad y "Rinde como un video viejo"; no evergreen con edad y por debajo de sus videos viejos; candidato con solo un formato evergreen; si no, sin dato.
+
+**Tu mezcla:** medida por canal como evergreen (comprobado o probable) ÷ videos con la edad mínima; declarada como `kind = "evergreen"` ÷ proyectos con `kind`, sin contar `projects/ejemplo`. Las dos se comparan con `mix.evergreen_share`. Salida: `output/evergreen.md`.
+
 ### 5.9 En qué se basa cada cálculo
 
 | Cálculo | Método | Referencia |
@@ -577,6 +643,8 @@ No se eligió ningún plugin de pago ni de terceros. Si agregas uno a tu flujo, 
 | Rampa de un video evergreen | v × (1 − e^(−edad/τ)), τ = 2 meses | Modelo de saturación exponencial; τ es un supuesto y sale declarado en cada proyección |
 | `v` medido | Mediana de vistas por mes de edad | La mediana resiste a un video que se dispare |
 | Silencios | `silencedetect` de ffmpeg: nivel por debajo de −35 dB durante 0.6 s o más | Documentación de filtros de ffmpeg |
+| Veces la mediana | vistas ÷ mediana de los otros videos del canal | La mediana resiste a un video que se dispare; mismo criterio que la pestaña Investigación de Studio, que no publica su fórmula. El corte de 3x y el mínimo de 5 videos para comparar son ajustes iniciales |
+| Sigue vivo (evergreen) | vistas por día ahora ÷ vistas por día de toda su vida | Un video evergreen mantiene su ritmo; uno de tendencia cae muy por debajo de su promedio. El corte de 0.3 y la edad de 90 días son ajustes iniciales |
 | Shorts | densidad de palabras / 3 + 0.3 × palabras gancho + 0.05 × dígitos | Heurística inicial para ordenar candidatos; tú eliges. Las palabras gancho de tu nicho van en `[shorts] hook_words` |
 
 Todo lo marcado como "ajuste inicial" es una decisión de diseño, no un dato. Cuando tengas 10 o más videos con resultados, se pueden recalibrar comparando el puntaje que tuvo cada idea con las vistas que logró.
@@ -767,7 +835,7 @@ rax-content-system/
 ├── .github/workflows/tests.yml  # pruebas en Python 3.11, 3.12 y 3.13
 ├── docs/
 │   ├── README.md                # índice de la documentación
-│   └── tutorial/                # 13 capítulos y archivos de práctica INVENTADOS
+│   └── tutorial/                # 14 capítulos y archivos de práctica INVENTADOS
 ├── raxcs/
 │   ├── __main__.py              # CLI: raxcs <comando> (o python -m raxcs)
 │   ├── config.py                # busca y valida config.toml, resuelve rutas
@@ -781,13 +849,16 @@ rax-content-system/
 │   ├── analytics.py             # importación de Studio y panel HTML
 │   ├── goal.py                  # modelo de la meta y capacidad
 │   ├── resolve.py               # EDL de cortes, marcadores y SRT para DaVinci Resolve
+│   ├── outliers.py              # videos atípicos: RSS o API, veces la mediana y los suscriptores
+│   ├── research.py              # autocompletar, interés, oferta por término, audiencia y página HTML
+│   ├── evergreen.py             # criterios de evergreen, veredicto por video y mezcla medida
 │   ├── platforms/
 │   │   └── __init__.py          # Platform y REGISTRY (YouTube lista; otras pendientes)
 │   └── templates/
 │       ├── config.example.toml  # lo copia `raxcs init`
 │       └── proyecto/project.toml  # lo copian `raxcs init` y `raxcs new`
 └── tests/
-    ├── test_raxcs.py            # 94 pruebas
+    ├── test_raxcs.py            # 130 pruebas
     └── fixtures/                # CSV INVENTADOS, solo para pruebas
 ```
 
@@ -799,7 +870,7 @@ mi-canal/
 ├── projects/
 │   └── <video>/project.toml     # un proyecto por video
 ├── data/raxcs.db                # se crea al correr
-└── output/                      # ideas.md, topics.md, dashboard.html
+└── output/                      # ideas.md, topics.md, investigacion.html, dashboard.html
 ```
 
 El repositorio trae su `.gitignore`. Deja fuera `config.toml`, `data/`, `output/`, `projects/`, las bases de datos, las grabaciones (mp4, mov, mkv, wav, mp3, m4a, flac, aac), las carpetas de voces y los `*.segments.json` y `*.cuts.json`. Así tus métricas, tus videos y tu voz no se suben por error.
@@ -876,6 +947,9 @@ Donde dice `<proyecto>` puedes poner el nombre de una carpeta en `projects/`, la
 | `doctor` | | Revisa Python, config, base de datos y herramientas opcionales |
 | `ideas` | `[--offline] [--csv a.csv b.csv] [--top 25] [--out archivo]` | Junta, puntúa y selecciona ideas según la mezcla evergreen/tendencia → `output/ideas.md` |
 | `topics` | `[--series serie.json] [--offline]` | Estable o pico por tema → `output/topics.md`. Con `--offline`, solo los temas de `--series`, sin internet |
+| `outliers` | `[--channel @a @b] [--rss a.xml] [--subs s.csv] [--min-x 3] [--min-views 5000] [--min-age 7] [--evergreen-dias 90] [--biblioteca 200] [--orden mediana\|suscriptores] [--top 20] [--hoy AAAA-MM-DD] [--offline]` | Videos atípicos, recientes y evergreen → `output/outliers.md` y `outliers.csv` (para `ideas --csv`). Con `YOUTUBE_API_KEY`, lee la biblioteca y los suscriptores de cada canal |
+| `investigar` | `[--channel …] [--rss …] [--subs …] [--min-x …] [--min-views …] [--min-age …] [--evergreen-dias …] [--biblioteca …] [--orden …] [--top …] [--hoy …] [--offline]`, como `outliers`, más `[--tema t1 t2] [--sugerencias s.json] [--expandir] [--series s.json] [--busqueda b.json] [--dias 90] [--min-rompen 3] [--audiencia a.csv]` | Página de investigación: atípicos, búsquedas, vacíos y tu audiencia → `output/investigacion.html` |
+| `evergreen` | `[--channel …] [--rss …] [--subs …] [--min-x …] [--min-views …] [--min-age …] [--evergreen-dias …] [--biblioteca …] [--orden …] [--top …] [--hoy …] [--offline]`, como `outliers` (aquí `--evergreen-dias` sale de `evergreen.min_age_days` y `--top` es 200), más `[--titulos ideas.csv] [--tema t1 t2] [--series s.json] [--busqueda b.json]` | Criterios de evergreen, veredicto de cada video y de cada tema, y tu mezcla medida y declarada frente a `mix.evergreen_share` → `output/evergreen.md` |
 | `brief` | `<proyecto> [--llm ollama] [--model nombre]` | Brief, prompt y borrador |
 | `transcribe` | `<video> [--model small] [--lang es] [--out base]` | Transcripción y subtítulos |
 | `cut` | `<video> [--noise -35] [--min-silence 0.6] [--render]` | Lista de cortes y video cortado |
@@ -984,7 +1058,7 @@ Usa solo tu propia voz, o una voz con permiso escrito de su dueño.
 python -m unittest discover -s tests -t .
 ```
 
-Hay 94 pruebas. No usan internet: trabajan con los datos inventados de `tests/fixtures/`. Las que usan ffmpeg se saltan si no está instalado. GitHub Actions las corre en Python 3.11, 3.12 y 3.13 en cada push.
+Hay 130 pruebas. No usan internet: trabajan con los datos inventados de `tests/fixtures/`. Las que usan ffmpeg se saltan si no está instalado. GitHub Actions las corre en Python 3.11, 3.12 y 3.13 en cada push.
 
 **Qué cubren:**
 - Puntaje y selección, con y sin fecha.
@@ -996,9 +1070,10 @@ Hay 94 pruebas. No usan internet: trabajan con los datos inventados de `tests/fi
 - Panel y paquete de subida, con `--strict`.
 - Capítulos y Shorts.
 - Detección de silencios y render vertical 1080×1920 con ffmpeg de punta a punta.
+- Videos atípicos: mediana del canal, suscriptores, recientes y evergreen, "sin dato" con su motivo; oferta, señales y audiencia; la clave de la API nunca sale en pantalla.
 - Timecode, EDL de cortes, EDL de marcadores y subtítulos movidos para Resolve.
 - Modelo de la meta.
-- La CLI completa en una carpeta temporal: `init`, `doctor`, `new`, `ideas`, `brief`, `publish`, `horas`, `goal`, `platforms`.
+- La CLI completa en una carpeta temporal: `init`, `doctor`, `new`, `ideas`, `outliers`, `investigar`, `brief`, `publish`, `horas`, `goal`, `platforms`.
 - Los errores: archivo que falta, TOML inválido o columna desconocida terminan con código 2 y un mensaje claro.
 - La documentación: cada comando y cada opción aparecen en el tutorial y en la tabla de comandos, ningún enlace está roto, y los comandos del tutorial corren con los archivos de práctica y dan las salidas que muestra.
 
@@ -1016,14 +1091,19 @@ Hay 94 pruebas. No usan internet: trabajan con los datos inventados de `tests/fi
 - **Fuentes de internet sin probar en vivo.** La lectura del RSS de YouTube, Hacker News, GitHub y Wikimedia está probada con respuestas guardadas; la conexión real todavía se está probando en uso.
 - **Alias de columnas de Studio.** Están escritos para las exportaciones en inglés y en español, pero hay que confirmarlos con tu primera exportación real.
 - **Wikipedia no es YouTube.** Mide el interés público, no las búsquedas en YouTube. Combínalo con los datos de vidIQ y con tus propios resultados.
-- **El RSS de YouTube trae solo unos 15 videos por canal.** El z robusto por canal es más fiable con más lecturas semanales.
+- **El RSS de YouTube trae solo unos 15 videos por canal.** El z robusto por canal es más fiable con más lecturas semanales. Para la tabla evergreen de `outliers` hace falta la clave de la API.
+- **El autocompletar no es una API oficial.** Google puede cambiarlo o cortarlo; si pasa, esa parte sale "sin dato".
+- **No hay volumen de búsqueda.** Ni Google ni YouTube lo publican. La columna de volumen de tu audiencia es la que copias de Studio.
+- **Los números de atípicos no coinciden con los de Studio**, porque Studio no publica su fórmula.
 - **Velocidad y aceleración** necesitan dos y tres corridas de `ideas`, respectivamente.
 - **Los artículos de ejemplo en `[topics]` no se comprobaron en Wikipedia.** Revisa que el título exista antes de usarlos.
 - **El recorte vertical de los Shorts es al centro.** Si lo importante está a un lado, ajústalo en Resolve.
 - **Voz sintética local:** sin una GPU NVIDIA, Chatterbox es lento en CPU.
-- **Sin API de YouTube todavía.** Los datos se importan desde los CSV que exportas a mano.
+- **La API de YouTube solo se usa para investigar.** Tus propias métricas se importan desde los CSV que exportas de Studio.
 - **Los archivos de Resolve no se han abierto en Resolve.** El formato sigue el foro de Blackmagic y está cubierto por pruebas, pero todavía se está confirmando en Resolve.
 - **Sin scripts en Resolve gratis** desde la versión 21.1. Todo pasa por archivos importados a mano.
+- **Las reglas del título son señales, no pruebas.** Un título sin palabras de la lista puede ser evergreen, y uno con "cómo" puede no serlo. Por eso los datos del video deciden cuando existen.
+- **El porcentaje evergreen necesita videos de 90 días.** Con RSS solo llegan los últimos 15 videos de cada canal; para medir tu biblioteca hace falta la clave de la API.
 - **Pesos y umbrales iniciales.** Los pesos del puntaje, las vidas medias y los umbrales son decisiones de diseño hasta que se recalibren con tus resultados.
 
 ---
@@ -1040,12 +1120,14 @@ Hay 94 pruebas. No usan internet: trabajan con los datos inventados de `tests/fi
 - [x] Instalación con pip, `raxcs init` y `raxcs doctor`
 - [x] Errores claros y pruebas automáticas en GitHub Actions
 - [x] Tutorial paso a paso con archivos de práctica
+- [x] Investigación: videos atípicos recientes y evergreen, búsquedas, vacíos de contenido y audiencia
+- [ ] Importar lo que copias de la pestaña Investigación de Studio a un CSV local con fecha
 - [ ] Probar las fuentes de internet y la importación en Resolve con un video real
 - [ ] Confirmar los alias de columnas con exportaciones reales de Studio
 
 **Después:**
 
-- [ ] API de YouTube Data y Analytics (gratis con cuota; requiere un proyecto de Google Cloud)
+- [ ] API de YouTube Analytics para tus propias métricas (gratis; requiere un proyecto de Google Cloud)
 - [ ] Importadores de TikTok, Reels, Twitch y Kick, a partir de exportaciones reales
 - [ ] Corrida semanal automática con historial de lecturas
 - [ ] Recalibrar los pesos del puntaje con resultados reales
@@ -1056,7 +1138,7 @@ Hay 94 pruebas. No usan internet: trabajan con los datos inventados de `tests/fi
 
 ## 18. Privacidad y costos
 
-- **Todo corre en tu computadora.** `raxcs` no sube, no publica y no se conecta a ninguna cuenta: tú decides qué subes.
+- **Todo corre en tu computadora.** `raxcs` no sube, no publica y no se conecta a ninguna cuenta: tú decides qué subes. La clave opcional de la YouTube Data API solo lee datos públicos y vive en tu variable de entorno.
 - **Tus datos no van al repositorio.** `config.toml`, `data/`, `output/`, `projects/`, tus grabaciones y tus voces están en el `.gitignore` que trae el repositorio.
 - **Costo: US$0** con tu voz, las fuentes públicas y DaVinci Resolve gratis. Los servicios de pago (voz sintética comercial, Resolve Studio) son opcionales.
 

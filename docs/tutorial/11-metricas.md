@@ -1,6 +1,6 @@
-# 10. Medir con YouTube Studio
+# 11. Medir con YouTube Studio
 
-[Tutorial](README.md) · Anterior: [Preparar la publicación](09-publicar.md) · Siguiente: [Horas y meta de vistas](11-meta-y-horas.md)
+[Tutorial](README.md) · Anterior: [Preparar la publicación](10-publicar.md) · Siguiente: [Horas y meta de vistas](12-meta-y-horas.md)
 
 `raxcs dashboard` lee la exportación CSV de YouTube Studio y arma un panel HTML que abres en el navegador. No se conecta a tu cuenta: tú exportas el archivo y el sistema lo lee.
 
@@ -69,4 +69,4 @@ video,variant,watch_time_share,note
 3. Revisa primero los avisos de CTR y retención: son las dos palancas que dependen de ti.
 4. Si un video rinde el doble de la mediana, anótalo como idea en tu CSV de ideas (capítulo 3).
 
-Siguiente: [Horas y meta de vistas](11-meta-y-horas.md).
+Siguiente: [Horas y meta de vistas](12-meta-y-horas.md).

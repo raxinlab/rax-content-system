@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- [EJEMPLO] Feed inventado para el tutorial de raxcs. No es un canal real; ningún número es un dato medido. -->
+<feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns:media="http://search.yahoo.com/mrss/" xmlns="http://www.w3.org/2005/Atom">
+  <yt:channelId>UCEJEMPLOchicoxxxxxxxxx2</yt:channelId>
+  <title>[EJEMPLO] Canal chico</title>
+  <entry>
+    <id>yt:video:EJEMPLOxxx2000</id>
+    <yt:videoId>EJEMPLOxxx2000</yt:videoId>
+    <yt:channelId>UCEJEMPLOchicoxxxxxxxxx2</yt:channelId>
+    <title>[EJEMPLO] Mi escritorio de programador</title>
+    <link rel="alternate" href="https://www.youtube.com/watch?v=EJEMPLOxxx2000"/>
+    <published>2026-12-08T15:00:00+00:00</published>
+    <media:group>
+      <media:title>[EJEMPLO] Mi escritorio de programador</media:title>
+      <media:community>
+        <media:statistics views="900"/>
+      </media:community>
+    </media:group>
+  </entry>
+  <entry>
+    <id>yt:video:EJEMPLOxxx2001</id>
+    <yt:videoId>EJEMPLOxxx2001</yt:videoId>
+    <yt:channelId>UCEJEMPLOchicoxxxxxxxxx2</yt:channelId>
+    <title>[EJEMPLO] Instalo Linux por primera vez</title>
+    <link rel="alternate" href="https://www.youtube.com/watch?v=EJEMPLOxxx2001"/>
+    <published>2026-11-20T15:00:00+00:00</published>
+    <media:group>
+      <media:title>[EJEMPLO] Instalo Linux por primera vez</media:title>
+      <media:community>
+        <media:statistics views="7400"/>
+      </media:community>
+    </media:group>
+  </entry>
+  <entry>
+    <id>yt:video:EJEMPLOxxx2002</id>
+    <yt:videoId>EJEMPLOxxx2002</yt:videoId>
+    <yt:channelId>UCEJEMPLOchicoxxxxxxxxx2</yt:channelId>
+    <title>[EJEMPLO] Teclados mecánicos baratos</title>
+    <link rel="alternate" href="https://www.youtube.com/watch?v=EJEMPLOxxx2002"/>
+    <published>2026-11-01T15:00:00+00:00</published>
+    <media:group>
+      <media:title>[EJEMPLO] Teclados mecánicos baratos</media:title>
+      <media:community>
+        <media:statistics views="1100"/>
+      </media:community>
+    </media:group>
+  </entry>
+  <entry>
+    <id>yt:video:EJEMPLOxxx2003</id>
+    <yt:videoId>EJEMPLOxxx2003</yt:videoId>
+    <yt:channelId>UCEJEMPLOchicoxxxxxxxxx2</yt:channelId>
+    <title>[EJEMPLO] Cómo aprendo matemáticas solo</title>
+    <link rel="alternate" href="https://www.youtube.com/watch?v=EJEMPLOxxx2003"/>
+    <published>2026-10-15T15:00:00+00:00</published>
+    <media:group>
+      <media:title>[EJEMPLO] Cómo aprendo matemáticas solo</media:title>
+      <media:community>
+        <media:statistics views="1300"/>
+      </media:community>
+    </media:group>
+  </entry>
+</feed>

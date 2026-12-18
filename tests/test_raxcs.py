@@ -6,6 +6,7 @@ rules (missing data stays missing, nothing is uploaded), not real results.
 import contextlib
 import io
 import json
+import re
 import os
 import shutil
 import sqlite3
@@ -16,7 +17,9 @@ import unittest
 from datetime import datetime, timezone
 from pathlib import Path
 
-from raxcs import analytics, brief, config, db, goal, ideas, media, publish, resolve, signals
+from unittest import mock
+
+from raxcs import analytics, brief, config, db, evergreen, goal, ideas, media, outliers, publish, research, resolve, signals
 from raxcs.__main__ import main
 from raxcs.errors import UserError
 
@@ -789,6 +792,340 @@ def _md_files():
     return [ROOT / "README.md", ROOT / "CHANGELOG.md", *sorted(DOCS.rglob("*.md"))]
 
 
+# ---------------------------------------------------------------- research
+
+def vid(ch, title, date, views, url=None):
+    return {"source": f"youtube:{ch}", "channel": ch, "title": f"[EJEMPLO] {title}", "url": url or title,
+            "published": f"{date}T00:00:00Z", "engagement": views, "source_ref": "RSS", "fetched_at": "2026-12-17T00:00:00+00:00"}
+
+
+class TestOutliers(unittest.TestCase):
+    def channel(self):
+        old = [vid("a", f"viejo {i}", "2026-06-01", v) for i, v in enumerate([100, 200, 300, 400, 500, 5000])]
+        new = [vid("a", f"nuevo {i}", "2026-12-01", v) for i, v in enumerate([100, 100, 100, 1000])]
+        return old + new + [vid("a", "hoy", "2026-12-15", 50)]
+
+    def rows(self, **kw):
+        return {r["title"].split("] ")[1]: r for r in outliers.score(self.channel(), now=NOW, **kw)}
+
+    def test_median_multiple_and_groups(self):
+        r = self.rows()
+        # evergreen peers: the other 5 old videos (100..500) -> median 300
+        self.assertEqual(r["viejo 5"]["kind"], "evergreen")
+        self.assertEqual(r["viejo 5"]["median"], 300)
+        self.assertEqual(r["viejo 5"]["x_median"], 16.7)
+        # recent peers: every other video at least 7 days old (9 videos)
+        self.assertEqual(r["nuevo 3"]["kind"], "reciente")
+        self.assertEqual(r["nuevo 3"]["median"], statistics_median([100, 200, 300, 400, 500, 5000, 100, 100, 100]))
+
+    def test_missing_data_says_why(self):
+        r = self.rows()
+        self.assertIsNone(r["hoy"]["x_median"])
+        self.assertIn("hacen falta 7", r["hoy"]["why_median"])
+        self.assertIn("faltan los suscriptores", r["hoy"]["why_subs"])
+        few = outliers.score([vid("b", "x", "2026-11-01", 10), vid("b", "y", "2026-11-02", 20)], now=NOW)
+        self.assertTrue(all(x["x_median"] is None and "hacen falta 5" in x["why_median"] for x in few))
+        none = outliers.score([{**vid("c", "z", "2026-11-01", 1), "engagement": None}], now=NOW)
+        self.assertIn("no trae sus vistas", none[0]["why_median"])
+
+    def test_evergreen_needs_old_peers(self):
+        vids = [vid("d", "viejo", "2026-06-01", 9000)] + [vid("d", f"n{i}", "2026-12-01", 100) for i in range(6)]
+        r = outliers.score(vids, now=NOW)[0]
+        self.assertEqual(r["kind"], "evergreen")
+        self.assertIsNone(r["x_median"], "no debe compararse con videos jóvenes")
+        self.assertIn("de 90 días o más", r["why_median"])
+
+    def test_subscribers_measure(self):
+        r = self.rows(subs={"a": {"subs": 250, "source": "manual", "fetched_at": "2026-12-15"}})
+        self.assertEqual(r["viejo 5"]["x_subs"], 20.0)
+        r = self.rows(subs={"a": {"subs": 0, "source": "manual", "fetched_at": "2026-12-15"}})
+        self.assertIsNone(r["viejo 5"]["x_subs"])
+
+    def test_flag_needs_min_views(self):
+        rows = self.rows()
+        self.assertTrue(outliers.flagged(rows["viejo 5"], 3, 1000))
+        self.assertFalse(outliers.flagged(rows["viejo 5"], 3, 10000))
+
+    def test_per_day_now(self):
+        self.assertIsNone(outliers.per_day_now([(1.0, 100)]))
+        self.assertIsNone(outliers.per_day_now([(1.0, 100), (1.2, 150)]), "dos lecturas el mismo día no cuentan")
+        self.assertAlmostEqual(outliers.per_day_now([(1.0, 100), (3.0, 300), (3.1, 310)]), (310 - 100) / 2.1)
+
+    def test_ideas_csv_kinds(self):
+        with tempfile.TemporaryDirectory() as t:
+            path = Path(t) / "o.csv"
+            n = outliers.write_ideas_csv(list(self.rows().values()), 3, 500, path)
+            got = ideas.load_csv(path)
+        self.assertEqual(n, 2)
+        kinds = {g["title"].split("] ")[1]: g["kind"] for g in got}
+        self.assertEqual(kinds, {"viejo 5": "evergreen", "nuevo 3": "trend"})
+
+    def test_api_library(self):
+        pages = {
+            "channels": {"items": [{"id": "UCx", "statistics": {"subscriberCount": "1500"},
+                                    "contentDetails": {"relatedPlaylists": {"uploads": "UUx"}}}]},
+            "playlistItems": {"items": [{"contentDetails": {"videoId": "v1"}}, {"contentDetails": {"videoId": "v2"}}]},
+            "videos": {"items": [{"id": "v1", "snippet": {"title": "[EJEMPLO] uno", "publishedAt": "2026-01-01T00:00:00Z"},
+                                  "statistics": {"viewCount": "900"}},
+                                 {"id": "v2", "snippet": {"title": "[EJEMPLO] dos", "publishedAt": "2026-02-01T00:00:00Z"},
+                                  "statistics": {}}]}}
+
+        def fake(url, timeout=20):
+            self.assertIn("key=K", url)
+            return json.dumps(pages[url.split("/v3/")[1].split("?")[0]]).encode()
+
+        with mock.patch.object(outliers, "_get", fake):
+            items, sub = outliers.fetch_library("UCx", "K")
+        self.assertEqual(sub["subs"], 1500)
+        self.assertEqual([i["engagement"] for i in items], [900.0, None])
+
+    def test_load_subs_errors(self):
+        with tempfile.TemporaryDirectory() as t:
+            p = Path(t) / "s.csv"
+            p.write_text("canal,suscriptores\na,mil\n", encoding="utf-8")
+            with self.assertRaises(UserError):
+                outliers.load_subs(p)
+            p.write_text("nombre,subs\na,1\n", encoding="utf-8")
+            with self.assertRaises(UserError):
+                outliers.load_subs(p)
+
+
+def statistics_median(xs):
+    import statistics
+    return statistics.median(xs)
+
+
+class TestResearch(unittest.TestCase):
+    def test_parse_suggestions(self):
+        raw = json.dumps(["python", ["python curso", "python desde cero"]]).encode("latin-1", "ignore")
+        self.assertEqual(research.parse_suggestions(raw), ["python curso", "python desde cero"])
+        self.assertEqual(research.parse_suggestions(b"[]"), [])
+
+    def test_fetch_suggestions_dedupes_and_survives_errors(self):
+        calls = []
+
+        def fake(url, timeout=20):
+            calls.append(url)
+            if "+b" in url:
+                raise OSError("sin red")
+            return json.dumps(["q", ["python curso", "Python Curso", "python a"]]).encode()
+
+        with mock.patch.object(research, "_get", fake), mock.patch.object(research.time, "sleep"):
+            out = research.fetch_suggestions("python", expand=True)
+        self.assertEqual(len(calls), 27)
+        self.assertEqual(out["suggestions"], ["python curso", "python a"])
+
+    def test_supply_summary_rules(self):
+        vids = [{"title": "a", "channel": "c", "views": 30000, "subs": 1000},
+                {"title": "b", "channel": "c", "views": 20000, "subs": 2000},
+                {"title": "c", "channel": "c", "views": 9000, "subs": 1000},
+                {"title": "d", "channel": "c", "views": 2000, "subs": 100},  # 20x but under min_views
+                {"title": "e", "channel": "c", "views": 50000, "subs": None}]
+        s = research.supply_summary(vids, "reciente", 3, 5000, 3, 90)
+        self.assertEqual([b["title"] for b in s["breakers"]], ["a", "b", "c"])
+        self.assertEqual(s["median_views"], 20000)
+        self.assertEqual(s["no_subs"], 1)
+        self.assertEqual(s["signals"], ["poca oferta reciente (5 videos en 90 días)", "canales pequeños rompen"])
+        s = research.supply_summary(vids * 10, "evergreen", 3, 5000, 3, 90)
+        self.assertEqual(s["signals"], ["demanda que dura"])
+
+    def test_fetch_supply_shapes_results(self):
+        def fake(url, timeout=20):
+            ep = url.split("/v3/")[1].split("?")[0]
+            if ep == "search":
+                return json.dumps({"items": [{"id": {"videoId": "v1"}, "snippet": {
+                    "title": "[EJEMPLO] t", "channelId": "UCa", "channelTitle": "A", "publishedAt": "2026-12-01T00:00:00Z"}}]}).encode()
+            if ep == "videos":
+                return json.dumps({"items": [{"id": "v1", "statistics": {"viewCount": "7000"}}]}).encode()
+            return json.dumps({"items": [{"id": "UCa", "statistics": {"hiddenSubscriberCount": True}}]}).encode()
+
+        with mock.patch.object(research, "_get", fake):
+            out = research.fetch_supply("python", "K", now=NOW)
+        self.assertEqual(out["reciente"][0]["views"], 7000)
+        self.assertIsNone(out["reciente"][0]["subs"], "suscriptores ocultos = sin dato")
+
+    def test_audience_cross(self):
+        rows = [{"term": "búsqueda binaria python"}, {"term": "qué es un compilador"}]
+        out = research.cross_audience(rows, ["Búsqueda binaria en Python, paso a paso"],
+                                      {"x": {"suggestions": ["que es un compilador facil"]}})
+        self.assertTrue(out[0]["covered_by"])
+        self.assertFalse(out[0]["in_autocomplete"])
+        self.assertIsNone(out[1]["covered_by"])
+        self.assertTrue(out[1]["in_autocomplete"])
+
+    def test_interest_needs_28_days(self):
+        self.assertIn("hacen falta 28", research.interest([1.0] * 10, "x")["text"])
+        self.assertIn("sin dato", research.interest(None, None)["text"])
+
+
+class TestEvergreen(unittest.TestCase):
+    NOW = datetime(2026, 12, 15, tzinfo=timezone.utc)
+    S = evergreen.settings({})
+
+    def title(self, t):
+        return evergreen.verdict(evergreen.check_type(t, self.S, self.NOW))
+
+    def test_type_of_video(self):
+        self.assertEqual(self.title("Búsqueda binaria explicada"), "candidato evergreen (solo por el tipo)")
+        self.assertEqual(self.title("Qué es una API"), "candidato evergreen (solo por el tipo)")
+        for t in ("Lo nuevo de Python 3.13", "Mejores laptops 2026", "React v19", "Lanzan la versión 4 de X"):
+            self.assertEqual(self.title(t), "tendencia (el título caduca)", t)
+        self.assertEqual(self.title("Recursión sin miedo"), "sin dato")
+
+    def test_old_year_and_amounts_are_not_dated(self):
+        for t in ("La crisis de 2008 explicada", "Cómo ganó 3.5 millones", "El error de 1996 que tumbó un cohete"):
+            c = evergreen.check_type(t, self.S, self.NOW)
+            self.assertEqual(c["Sin año reciente"][0], evergreen.PASA, t)
+            self.assertEqual(c["Sin número de versión"][0], evergreen.PASA, t)
+
+    def row(self, **kw):
+        base = {"title": "Recursión sin miedo", "channel": "c", "published": "2026-06-01T00:00:00Z",
+                "views": 10000, "x_median": 1.5, "per_day_now": None}
+        return {**base, **kw}
+
+    def check(self, **kw):
+        r = self.row(**kw)
+        c = {**evergreen.check_type(r["title"], self.S, self.NOW), **evergreen.check_video(r, self.S, self.NOW)}
+        return c, evergreen.verdict(c)
+
+    def test_data_beats_title(self):
+        self.assertEqual(self.check()[1], "evergreen probable (falta ver si sigue vivo)")
+        # 10000 views over 197 days = 50.8/day; 30/day now is 0.59 of that
+        c, v = self.check(per_day_now=30)
+        self.assertEqual(v, "evergreen comprobado")
+        self.assertEqual(c["Sigue vivo"][0], evergreen.PASA)
+        self.assertEqual(self.check(per_day_now=5)[1], "tendencia (se apagó)")
+        self.assertEqual(self.check(x_median=0.6)[1], "no evergreen (rinde menos que sus videos viejos)")
+        self.assertEqual(self.check(title="Qué es una API", x_median=0.6)[1],
+                         "no evergreen (rinde menos que sus videos viejos)")
+
+    def test_young_video_is_not_judged_by_data(self):
+        c, v = self.check(published="2026-11-01T00:00:00Z")
+        self.assertEqual(c["Edad"][0], evergreen.FALLA)
+        self.assertEqual(c["Rinde como un video viejo"][0], evergreen.SIN)
+        self.assertEqual(v, "sin dato")
+
+    def test_missing_data_stays_missing(self):
+        c, _ = self.check(x_median=None)
+        self.assertEqual(c["Rinde como un video viejo"][0], evergreen.SIN)
+        self.assertEqual(c["Sigue vivo"][0], evergreen.SIN)
+
+    def test_share_is_per_channel_and_counts_old_videos_only(self):
+        rows = [self.row(channel="mio"), self.row(channel="mio", x_median=0.5),
+                self.row(channel="mio", published="2026-12-01T00:00:00Z"), self.row(channel="otro")]
+        by = evergreen.share_by_channel(evergreen.evaluate(rows, self.S, self.NOW))
+        self.assertEqual(by["mio"], {"judged": 2, "evergreen": 1, "proven": 0, "pct": 50})
+        self.assertEqual(by["otro"]["pct"], 100)
+
+    def test_topic(self):
+        flat = signals.ts_features([1000.0 + (i % 7) for i in range(70)])
+        c = evergreen.check_topic(flat, 4, self.S)
+        self.assertEqual([v[0] for v in c.values()], [evergreen.PASA, evergreen.PASA])
+        spike = signals.ts_features([100.0] * 63 + [5000.0] * 7)
+        self.assertEqual(evergreen.check_topic(spike, 1, self.S)["Interés estable"][0], evergreen.FALLA)
+        self.assertEqual(evergreen.check_topic(None, None, self.S)["Demanda que dura"][0], evergreen.SIN)
+
+    def test_settings_come_from_config(self):
+        s = evergreen.settings({"evergreen": {"min_age_days": 250, "otra": 1}})
+        self.assertEqual(s["min_age_days"], 250)
+        self.assertNotIn("otra", s)
+        c = evergreen.check_video(self.row(), s, self.NOW)
+        self.assertEqual(c["Edad"][0], evergreen.FALLA)
+
+    def test_declared_share_skips_the_sample(self):
+        with tempfile.TemporaryDirectory() as d:
+            for name, kind in (("ejemplo", "evergreen"), ("a", "evergreen"), ("b", "trend"), ("c", None)):
+                (Path(d) / name).mkdir()
+                (Path(d) / name / "project.toml").write_text(
+                    "[video]\n" + (f'kind = "{kind}"\n' if kind else ""), encoding="utf-8")
+            got = evergreen.declared_share(Path(d))
+        self.assertEqual(got, {"evergreen": 1, "trend": 1, "sin marcar": 1, "pct": 50})
+
+    def test_config_validation(self):
+        errs = config.validate_config({"evergreen": {"min_age_days": 90.5, "max_cv": "alto"}})
+        self.assertTrue(any("evergreen.min_age_days" in e for e in errs))
+        self.assertTrue(any("evergreen.max_cv" in e for e in errs))
+
+
+class TestCLIEvergreen(Workspace):
+    def test_titles_only(self):
+        rc, out, err = self.cli("evergreen", "--titulos", PRACTICA / "ideas.csv", "--offline")
+        self.assertEqual(rc, 0, err)
+        self.assertIn("Evergreen medido: sin dato", out)
+        page = (self.d / "output" / "evergreen.md").read_text(encoding="utf-8")
+        for part in ("## Los criterios", "tendencia (el título caduca)", "Declarado en tus proyectos: sin dato",
+                     "sin dato (sin serie de interés)"):
+            self.assertIn(part, page)
+
+    def test_with_channels(self):
+        rc, out, err = self.cli("evergreen", "--rss", PRACTICA / "canal-ciencia.xml", "--hoy", "2026-12-15", "--offline")
+        self.assertEqual(rc, 0, err)
+        self.assertIn("Evergreen medido en canal-ciencia:", out)
+        self.assertNotIn("sin canal", out)
+
+    def test_bad_series(self):
+        bad = self.d / "s.json"
+        bad.write_text("[1, 2]", encoding="utf-8")
+        rc, _, err = self.cli("evergreen", "--series", bad, "--offline")
+        self.assertEqual(rc, 2)
+        self.assertIn("--series", err)
+
+
+class TestCLIResearch(Workspace):
+    def test_outliers_needs_channels(self):
+        rc, _, err = self.cli("outliers", "--offline")
+        self.assertEqual(rc, 2)
+        self.assertIn("No hay canales", err)
+
+    def test_bad_hoy(self):
+        rc, _, err = self.cli("outliers", "--rss", PRACTICA / "canal-chico.xml", "--hoy", "ayer", "--offline")
+        self.assertEqual(rc, 2)
+        self.assertIn("--hoy", err)
+
+    def test_investigar_without_anything_still_writes_page(self):
+        rc, out, err = self.cli("investigar", "--tema", "python", "--offline")
+        self.assertEqual(rc, 0, err)
+        page = (self.d / "output" / "investigacion.html").read_text(encoding="utf-8")
+        for part in ("sin dato: no hay canales", "no se leyó el autocompletar", "YOUTUBE_API_KEY", "solo existe en YouTube Studio"):
+            self.assertIn(part, page)
+
+    def test_api_key_never_written(self):
+        with mock.patch.dict(os.environ, {"YOUTUBE_API_KEY": "SECRETO123"}):
+            rc, _, err = self.cli("investigar", "--tema", "python", "--offline")
+        self.assertEqual(rc, 0, err)
+        for f in (self.d / "output").iterdir():
+            self.assertNotIn("SECRETO123", f.read_text(encoding="utf-8", errors="ignore"))
+
+
+    def _investigar_online(self, supply):
+        sug = self.d / "s.json"
+        sug.write_text(json.dumps({"zzz": ["zzz a"]}), encoding="utf-8")
+        with mock.patch.dict(os.environ, {"YOUTUBE_API_KEY": "SECRETO123"}), \
+                mock.patch.object(outliers, "fetch_library", return_value=([], None)), \
+                mock.patch.object(outliers, "fetch_channels", return_value=[]), \
+                mock.patch.object(research, "fetch_supply", side_effect=supply):
+            return self.cli("investigar", "--tema", "zzz", "--sugerencias", sug)
+
+    def test_fetched_supply_is_saved_for_reuse(self):
+        vids = {"reciente": [{"title": "[EJEMPLO] a", "channel": "c", "url": None, "published": "2026-12-01T00:00:00Z", "views": 9000, "subs": 1000}], "evergreen": [], "fetched_at": "2026-12-15T00:00:00+00:00",
+                "source": "YouTube Data API"}
+        rc, out, err = self._investigar_online(lambda *a, **k: vids)
+        self.assertEqual(rc, 0, err)
+        saved = self.d / "output" / "busqueda.json"
+        self.assertIn("--busqueda", out)
+        again = research.load_supply(saved)
+        self.assertEqual(again["zzz"]["fetched_at"], "2026-12-15T00:00:00+00:00")
+        self.assertEqual(len(again["zzz"]["reciente"]), 1)
+
+    def test_api_error_hides_the_key(self):
+        def boom(*a, **k):
+            raise ValueError("https://www.googleapis.com/youtube/v3/search?q=zzz&key=SECRETO123")
+        rc, out, err = self._investigar_online(boom)
+        self.assertEqual(rc, 0, err)
+        self.assertIn("sin oferta para este término", err)
+        self.assertNotIn("SECRETO123", out + err)
+
+
 class TestDocs(unittest.TestCase):
     """Keeps docs/ in step with the code: every command documented, no broken links, the tutorial runs."""
 
@@ -835,7 +1172,8 @@ class TestDocs(unittest.TestCase):
             self.assertTrue((PRACTICA / name).is_file(), f"falta practica/{name} (¿lo ignora .gitignore?)")
 
     def test_practice_files_are_marked_invented(self):
-        for name in ("ideas.csv", "studio.csv", "experimentos.csv"):
+        for name in ("ideas.csv", "studio.csv", "experimentos.csv", "canal-ciencia.xml", "canal-chico.xml",
+                     "suscriptores.csv", "sugerencias.json", "interes.json", "busqueda.json", "audiencia.csv"):
             self.assertIn("[EJEMPLO]", (PRACTICA / name).read_text(encoding="utf-8"), name)
 
     def test_version_matches_tutorial(self):
@@ -873,9 +1211,9 @@ class TestTutorialFlow(Workspace):
         out = self.ok("dashboard", PRACTICA / "studio.csv", "--period", "2026-11-01..2026-11-30",
                       "--experiments", PRACTICA / "experimentos.csv")
         self.assertIn("(5 videos)", out)
-        self.assertIn("(5 videos)", self.chapter("10-metricas.md"))
+        self.assertIn("(5 videos)", self.chapter("11-metricas.md"))
 
-        ch11 = self.chapter("11-meta-y-horas.md")
+        ch11 = self.chapter("12-meta-y-horas.md")
         for etapa, h, extra in (("guion", "2", ()), ("grabacion", "1.5", ()), ("edicion", "3", ("--terminado",))):
             out = self.ok("horas", "busqueda-binaria", etapa, h, *extra)
             self.assertIn(out.strip(), ch11)
@@ -884,12 +1222,59 @@ class TestTutorialFlow(Workspace):
         for line in out.splitlines():
             if "sha256" not in line and line.strip():
                 self.assertIn(line.strip(), ch11, "la salida de goal no coincide con el capítulo 11")
-        self.assertIn("v = 364", self.ok("goal", "--csv", PRACTICA / "studio.csv"))
-        self.assertIn("v = 364", ch11)
+        # Sin --period, v se divide entre la edad de cada video, así que cambia de un día a otro.
+        m = re.search(r"v = ([\d,]+)", self.ok("goal", "--csv", PRACTICA / "studio.csv"))
+        self.assertIsNotNone(m)
+        self.assertLess(int(m.group(1).replace(",", "")), 2787)
+        self.assertIn("cambia de un día a otro", ch11)
+
+    def test_research_matches_chapter(self):
+        ch = self.chapter("05-investigacion.md")
+        P = PRACTICA
+        out = self.ok("outliers", "--rss", P / "canal-ciencia.xml", P / "canal-chico.xml", "--subs", P / "suscriptores.csv",
+                      "--hoy", "2026-12-15", "--offline")
+        self.assertIn(out.splitlines()[0], ch)
+        table = (self.d / "output" / "outliers.md").read_text(encoding="utf-8")
+        research_part, evergreen_part = ch.split("## Qué cuenta como evergreen")
+        shown = [ln for ln in research_part.splitlines() if ln.startswith("| ") and "[EJEMPLO]" in ln]
+        self.assertGreaterEqual(len(shown), 6)
+        for ln in shown:
+            self.assertIn(ln, table, "la tabla de outliers no coincide con el capítulo 5")
+        out = self.ok("ideas", "--offline", "--csv", self.d / "output" / "outliers.csv")
+        self.assertIn("2 ideas", out)
+        out = self.ok("investigar", "--rss", P / "canal-ciencia.xml", P / "canal-chico.xml", "--subs", P / "suscriptores.csv",
+                      "--tema", "búsqueda binaria", "recursión", "--sugerencias", P / "sugerencias.json",
+                      "--series", P / "interes.json", "--busqueda", P / "busqueda.json",
+                      "--audiencia", P / "audiencia.csv", "--hoy", "2026-12-15", "--offline")
+        self.assertIn(out.splitlines()[0], ch)
+        page = (self.d / "output" / "investigacion.html").read_text(encoding="utf-8")
+        for text in ("1,202 vistas al día, estable (evergreen)", "647 vistas al día, pico o crecimiento (tendencia)",
+                     "poca oferta reciente (6 videos en 90 días), canales pequeños rompen", "demanda que dura"):
+            self.assertIn(text, page)
+            self.assertIn(text, ch)
+
+    def test_evergreen_matches_chapter(self):
+        ch = self.chapter("05-investigacion.md").split("## Qué cuenta como evergreen")[1]
+        P = PRACTICA
+        out = self.ok("evergreen", "--rss", P / "canal-ciencia.xml", P / "canal-chico.xml", "--titulos", P / "ideas.csv",
+                      "--series", P / "interes.json", "--busqueda", P / "busqueda.json",
+                      "--tema", "búsqueda binaria", "recursión", "--hoy", "2026-12-15", "--offline")
+        self.assertIn(out.splitlines()[0], ch)
+        page = (self.d / "output" / "evergreen.md").read_text(encoding="utf-8")
+        shown = [ln for ln in ch.splitlines() if ln.startswith("| ") and ("[EJEMPLO]" in ln or "| búsqueda binaria |" in ln
+                                                                          or "| recursión |" in ln)]
+        self.assertGreaterEqual(len(shown), 6)
+        for ln in shown:
+            self.assertIn(ln, page, "la tabla de evergreen no coincide con el capítulo 5")
+        for _, crit, rule in evergreen.criteria_table(evergreen.settings({})):
+            self.assertIn(f"| {crit} |", ch, f"el criterio {crit} no está en el capítulo 5")
+        cfg = tomllib.loads((ROOT / "raxcs" / "templates" / "config.example.toml").read_text(encoding="utf-8"))
+        self.assertEqual(cfg["evergreen"], evergreen.DEFAULTS, "[evergreen] del ejemplo no coincide con DEFAULTS")
+        self.assertIn("Fíjate en \"Qué es una API\"", ch)
 
     def test_goal_without_data_matches_chapter(self):
         out = self.ok("goal")
-        ch11 = self.chapter("11-meta-y-horas.md")
+        ch11 = self.chapter("12-meta-y-horas.md")
         for line in out.splitlines():
             self.assertIn(line.strip(), ch11)
 

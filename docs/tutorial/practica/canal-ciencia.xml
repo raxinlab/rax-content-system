@@ -1,0 +1,216 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- [EJEMPLO] Feed inventado para el tutorial de raxcs. No es un canal real; ningún número es un dato medido. -->
+<feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns:media="http://search.yahoo.com/mrss/" xmlns="http://www.w3.org/2005/Atom">
+  <yt:channelId>UCEJEMPLOcienciaxxxxxxx1</yt:channelId>
+  <title>[EJEMPLO] Canal de ciencia</title>
+  <entry>
+    <id>yt:video:EJEMPLOxxx1000</id>
+    <yt:videoId>EJEMPLOxxx1000</yt:videoId>
+    <yt:channelId>UCEJEMPLOcienciaxxxxxxx1</yt:channelId>
+    <title>[EJEMPLO] Qué es un número primo y por qué importa en internet</title>
+    <link rel="alternate" href="https://www.youtube.com/watch?v=EJEMPLOxxx1000"/>
+    <published>2026-12-10T15:00:00+00:00</published>
+    <media:group>
+      <media:title>[EJEMPLO] Qué es un número primo y por qué importa en internet</media:title>
+      <media:community>
+        <media:statistics views="3000"/>
+      </media:community>
+    </media:group>
+  </entry>
+  <entry>
+    <id>yt:video:EJEMPLOxxx1001</id>
+    <yt:videoId>EJEMPLOxxx1001</yt:videoId>
+    <yt:channelId>UCEJEMPLOcienciaxxxxxxx1</yt:channelId>
+    <title>[EJEMPLO] Así funciona la compresión de una foto</title>
+    <link rel="alternate" href="https://www.youtube.com/watch?v=EJEMPLOxxx1001"/>
+    <published>2026-12-05T15:00:00+00:00</published>
+    <media:group>
+      <media:title>[EJEMPLO] Así funciona la compresión de una foto</media:title>
+      <media:community>
+        <media:statistics views="6500"/>
+      </media:community>
+    </media:group>
+  </entry>
+  <entry>
+    <id>yt:video:EJEMPLOxxx1002</id>
+    <yt:videoId>EJEMPLOxxx1002</yt:videoId>
+    <yt:channelId>UCEJEMPLOcienciaxxxxxxx1</yt:channelId>
+    <title>[EJEMPLO] Programé un robot que juega ajedrez en 100 líneas</title>
+    <link rel="alternate" href="https://www.youtube.com/watch?v=EJEMPLOxxx1002"/>
+    <published>2026-12-01T15:00:00+00:00</published>
+    <media:group>
+      <media:title>[EJEMPLO] Programé un robot que juega ajedrez en 100 líneas</media:title>
+      <media:community>
+        <media:statistics views="62000"/>
+      </media:community>
+    </media:group>
+  </entry>
+  <entry>
+    <id>yt:video:EJEMPLOxxx1003</id>
+    <yt:videoId>EJEMPLOxxx1003</yt:videoId>
+    <yt:channelId>UCEJEMPLOcienciaxxxxxxx1</yt:channelId>
+    <title>[EJEMPLO] El error de redondeo que tumbó un cohete</title>
+    <link rel="alternate" href="https://www.youtube.com/watch?v=EJEMPLOxxx1003"/>
+    <published>2026-11-15T15:00:00+00:00</published>
+    <media:group>
+      <media:title>[EJEMPLO] El error de redondeo que tumbó un cohete</media:title>
+      <media:community>
+        <media:statistics views="8000"/>
+      </media:community>
+    </media:group>
+  </entry>
+  <entry>
+    <id>yt:video:EJEMPLOxxx1004</id>
+    <yt:videoId>EJEMPLOxxx1004</yt:videoId>
+    <yt:channelId>UCEJEMPLOcienciaxxxxxxx1</yt:channelId>
+    <title>[EJEMPLO] Cómo ordena Python una lista</title>
+    <link rel="alternate" href="https://www.youtube.com/watch?v=EJEMPLOxxx1004"/>
+    <published>2026-10-28T15:00:00+00:00</published>
+    <media:group>
+      <media:title>[EJEMPLO] Cómo ordena Python una lista</media:title>
+      <media:community>
+        <media:statistics views="5500"/>
+      </media:community>
+    </media:group>
+  </entry>
+  <entry>
+    <id>yt:video:EJEMPLOxxx1005</id>
+    <yt:videoId>EJEMPLOxxx1005</yt:videoId>
+    <yt:channelId>UCEJEMPLOcienciaxxxxxxx1</yt:channelId>
+    <title>[EJEMPLO] La matemática detrás del GPS</title>
+    <link rel="alternate" href="https://www.youtube.com/watch?v=EJEMPLOxxx1005"/>
+    <published>2026-10-10T15:00:00+00:00</published>
+    <media:group>
+      <media:title>[EJEMPLO] La matemática detrás del GPS</media:title>
+      <media:community>
+        <media:statistics views="7000"/>
+      </media:community>
+    </media:group>
+  </entry>
+  <entry>
+    <id>yt:video:EJEMPLOxxx1006</id>
+    <yt:videoId>EJEMPLOxxx1006</yt:videoId>
+    <yt:channelId>UCEJEMPLOcienciaxxxxxxx1</yt:channelId>
+    <title>[EJEMPLO] Cuántas veces se puede doblar un papel</title>
+    <link rel="alternate" href="https://www.youtube.com/watch?v=EJEMPLOxxx1006"/>
+    <published>2026-09-20T15:00:00+00:00</published>
+    <media:group>
+      <media:title>[EJEMPLO] Cuántas veces se puede doblar un papel</media:title>
+      <media:community>
+        <media:statistics views="6000"/>
+      </media:community>
+    </media:group>
+  </entry>
+  <entry>
+    <id>yt:video:EJEMPLOxxx1007</id>
+    <yt:videoId>EJEMPLOxxx1007</yt:videoId>
+    <yt:channelId>UCEJEMPLOcienciaxxxxxxx1</yt:channelId>
+    <title>[EJEMPLO] Sistemas binarios explicados con monedas</title>
+    <link rel="alternate" href="https://www.youtube.com/watch?v=EJEMPLOxxx1007"/>
+    <published>2026-09-01T15:00:00+00:00</published>
+    <media:group>
+      <media:title>[EJEMPLO] Sistemas binarios explicados con monedas</media:title>
+      <media:community>
+        <media:statistics views="14000"/>
+      </media:community>
+    </media:group>
+  </entry>
+  <entry>
+    <id>yt:video:EJEMPLOxxx1008</id>
+    <yt:videoId>EJEMPLOxxx1008</yt:videoId>
+    <yt:channelId>UCEJEMPLOcienciaxxxxxxx1</yt:channelId>
+    <title>[EJEMPLO] Qué hace un compilador</title>
+    <link rel="alternate" href="https://www.youtube.com/watch?v=EJEMPLOxxx1008"/>
+    <published>2026-08-15T15:00:00+00:00</published>
+    <media:group>
+      <media:title>[EJEMPLO] Qué hace un compilador</media:title>
+      <media:community>
+        <media:statistics views="10500"/>
+      </media:community>
+    </media:group>
+  </entry>
+  <entry>
+    <id>yt:video:EJEMPLOxxx1009</id>
+    <yt:videoId>EJEMPLOxxx1009</yt:videoId>
+    <yt:channelId>UCEJEMPLOcienciaxxxxxxx1</yt:channelId>
+    <title>[EJEMPLO] Probabilidad: el problema de Monty Hall</title>
+    <link rel="alternate" href="https://www.youtube.com/watch?v=EJEMPLOxxx1009"/>
+    <published>2026-08-01T15:00:00+00:00</published>
+    <media:group>
+      <media:title>[EJEMPLO] Probabilidad: el problema de Monty Hall</media:title>
+      <media:community>
+        <media:statistics views="13000"/>
+      </media:community>
+    </media:group>
+  </entry>
+  <entry>
+    <id>yt:video:EJEMPLOxxx1010</id>
+    <yt:videoId>EJEMPLOxxx1010</yt:videoId>
+    <yt:channelId>UCEJEMPLOcienciaxxxxxxx1</yt:channelId>
+    <title>[EJEMPLO] Búsqueda binaria: encuentra un número en 20 pasos</title>
+    <link rel="alternate" href="https://www.youtube.com/watch?v=EJEMPLOxxx1010"/>
+    <published>2026-07-15T15:00:00+00:00</published>
+    <media:group>
+      <media:title>[EJEMPLO] Búsqueda binaria: encuentra un número en 20 pasos</media:title>
+      <media:community>
+        <media:statistics views="98000"/>
+      </media:community>
+    </media:group>
+  </entry>
+  <entry>
+    <id>yt:video:EJEMPLOxxx1011</id>
+    <yt:videoId>EJEMPLOxxx1011</yt:videoId>
+    <yt:channelId>UCEJEMPLOcienciaxxxxxxx1</yt:channelId>
+    <title>[EJEMPLO] Recursión sin miedo</title>
+    <link rel="alternate" href="https://www.youtube.com/watch?v=EJEMPLOxxx1011"/>
+    <published>2026-07-01T15:00:00+00:00</published>
+    <media:group>
+      <media:title>[EJEMPLO] Recursión sin miedo</media:title>
+      <media:community>
+        <media:statistics views="11000"/>
+      </media:community>
+    </media:group>
+  </entry>
+  <entry>
+    <id>yt:video:EJEMPLOxxx1012</id>
+    <yt:videoId>EJEMPLOxxx1012</yt:videoId>
+    <yt:channelId>UCEJEMPLOcienciaxxxxxxx1</yt:channelId>
+    <title>[EJEMPLO] Hojas de cálculo que se calculan solas</title>
+    <link rel="alternate" href="https://www.youtube.com/watch?v=EJEMPLOxxx1012"/>
+    <published>2026-06-15T15:00:00+00:00</published>
+    <media:group>
+      <media:title>[EJEMPLO] Hojas de cálculo que se calculan solas</media:title>
+      <media:community>
+        <media:statistics views="15000"/>
+      </media:community>
+    </media:group>
+  </entry>
+  <entry>
+    <id>yt:video:EJEMPLOxxx1013</id>
+    <yt:videoId>EJEMPLOxxx1013</yt:videoId>
+    <yt:channelId>UCEJEMPLOcienciaxxxxxxx1</yt:channelId>
+    <title>[EJEMPLO] Qué es una API</title>
+    <link rel="alternate" href="https://www.youtube.com/watch?v=EJEMPLOxxx1013"/>
+    <published>2026-06-01T15:00:00+00:00</published>
+    <media:group>
+      <media:title>[EJEMPLO] Qué es una API</media:title>
+      <media:community>
+        <media:statistics views="9500"/>
+      </media:community>
+    </media:group>
+  </entry>
+  <entry>
+    <id>yt:video:EJEMPLOxxx1014</id>
+    <yt:videoId>EJEMPLOxxx1014</yt:videoId>
+    <yt:channelId>UCEJEMPLOcienciaxxxxxxx1</yt:channelId>
+    <title>[EJEMPLO] Tu primera base de datos</title>
+    <link rel="alternate" href="https://www.youtube.com/watch?v=EJEMPLOxxx1014"/>
+    <published>2026-05-15T15:00:00+00:00</published>
+    <media:group>
+      <media:title>[EJEMPLO] Tu primera base de datos</media:title>
+      <media:community>
+        <media:statistics views="12000"/>
+      </media:community>
+    </media:group>
+  </entry>
+</feed>

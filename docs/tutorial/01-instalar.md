@@ -22,11 +22,11 @@ cd ..
 Opcionales, todos gratis:
 
 ```bash
-pip install ".[transcribe]"     # faster-whisper, para transcribir (capítulo 6)
+pip install ".[transcribe]"     # faster-whisper, para transcribir (capítulo 7)
 pip install ".[embeddings]"     # sentence-transformers, relevancia por significado (capítulo 3)
 ```
 
-Para un borrador de guion con un modelo local, instala [Ollama](https://ollama.com) y descarga un modelo: `ollama pull llama3.1:8b` (capítulo 5).
+Para un borrador de guion con un modelo local, instala [Ollama](https://ollama.com) y descarga un modelo: `ollama pull llama3.1:8b` (capítulo 6).
 
 ## Crear tu carpeta de trabajo
 
@@ -53,7 +53,7 @@ raxcs doctor
 ```
 
 ```
-raxcs 0.3.0
+raxcs 0.4.0
   ✓ Python 3.13.18
   ✓ Configuración: /ruta/mi-canal/config.toml
   ✓ Base de datos: /ruta/mi-canal/data/raxcs.db
@@ -73,7 +73,7 @@ Opcional (solo para los comandos que lo usan):
 ```
 mi-canal/
 ├── config.toml                  # tu configuración (capítulo 2)
-├── projects/ejemplo/project.toml  # un video de ejemplo (capítulo 5)
+├── projects/ejemplo/project.toml  # un video de ejemplo (capítulo 6)
 ├── data/raxcs.db                # base de datos local
 └── output/                      # aquí salen ideas.md, topics.md y dashboard.html
 ```

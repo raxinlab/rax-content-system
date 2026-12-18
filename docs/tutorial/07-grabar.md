@@ -1,6 +1,6 @@
-# 6. Grabar, transcribir y cortar silencios
+# 7. Grabar, transcribir y cortar silencios
 
-[Tutorial](README.md) · Anterior: [Del tema al guion](05-guion.md) · Siguiente: [Capítulos y DaVinci Resolve](07-capitulos-y-resolve.md)
+[Tutorial](README.md) · Anterior: [Del tema al guion](06-guion.md) · Siguiente: [Capítulos y DaVinci Resolve](08-capitulos-y-resolve.md)
 
 ## Grabar
 
@@ -67,4 +67,4 @@ Ajustes:
 - `--noise -35`: qué tan bajo tiene que ser el sonido para contar como silencio, en dB. Si corta partes donde hablas bajo, prueba `-45`.
 - `--min-silence 0.6`: cuántos segundos debe durar un silencio para cortarlo. Súbelo si corta pausas naturales.
 
-**¿`--render` o DaVinci Resolve?** `--render` sirve para un corte rápido. Si vas a editar en Resolve, no lo necesitas: el capítulo 7 le pasa los cortes a Resolve sin perder calidad.
+**¿`--render` o DaVinci Resolve?** `--render` sirve para un corte rápido. Si vas a editar en Resolve, no lo necesitas: el capítulo 8 le pasa los cortes a Resolve sin perder calidad.

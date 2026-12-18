@@ -47,6 +47,25 @@ hn_queries = ["python", "algorithms", "machine learning"]
 github_queries = ["python tutorial", "algorithms"]
 csv_files = []                          # tus exportaciones reales: title,url,engagement[,competition,kind,published,metric]
 
+[research]
+# Para `raxcs investigar`. Términos que quieres investigar; vacío = usa los nombres de [topics].
+terms = []
+lang = "es"                             # idioma del autocompletar y de la búsqueda de la API
+region = ""                             # código de país para la API, p. ej. "DO" o "MX"; vacío = todos
+# La clave de la API de YouTube NO va aquí: ponla en la variable de entorno YOUTUBE_API_KEY.
+
+[evergreen]
+# Para `raxcs evergreen`: cuándo un video cuenta como evergreen. Son ajustes iniciales, no verdades:
+# cámbialos cuando tus propios datos muestren otra cosa (capítulo 5).
+min_age_days = 90                       # edad mínima para juzgar a un video por sus datos
+min_x_median = 1.0                      # veces la mediana de los videos viejos de su canal
+min_rate_ratio = 0.3                    # vistas por día ahora ÷ vistas por día de toda su vida
+recent_years = 5                        # un año en el título de los últimos N años lo hace caducar
+max_cv = 0.35                           # variación semanal máxima del interés del tema
+max_spike_z = 3.0                       # pico máximo del interés del tema
+max_growth_pct = 10.0                   # crecimiento semanal máximo (más es moda, no demanda fija)
+min_lasting = 3                         # videos de más de un año que rinden 3x sus suscriptores
+
 [shorts]
 hook_words = []                         # palabras extra que hacen buen gancho en tu nicho
 

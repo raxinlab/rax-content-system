@@ -1,6 +1,6 @@
-# 9. Preparar la publicación
+# 10. Preparar la publicación
 
-[Tutorial](README.md) · Anterior: [Shorts del mismo material](08-shorts.md) · Siguiente: [Medir con YouTube Studio](10-metricas.md)
+[Tutorial](README.md) · Anterior: [Shorts del mismo material](09-shorts.md) · Siguiente: [Medir con YouTube Studio](11-metricas.md)
 
 `raxcs publish` arma todo lo que vas a pegar en YouTube Studio y lo revisa contra las reglas de YouTube. No sube nada: subir es tu paso.
 
