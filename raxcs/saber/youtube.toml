@@ -1,0 +1,582 @@
+# Base de conocimiento de raxcs: cómo recomienda YouTube y qué dicen los estudios.
+#
+# Léelo así:
+# - El sistema de recomendaciones de YouTube no es público. Lo de aquí son principios que YouTube
+#   declaró o que se publicaron, no el algoritmo de hoy. Los papers de YouTube tienen años.
+# - Cada dato es un resumen propio, en español, de una fuente pública con fecha. Las citas son
+#   frases cortas copiadas tal cual, en su idioma. No hay texto largo ni PDFs copiados.
+# - La confianza no se escribe a mano: `raxcs conocimiento` la calcula con la regla de
+#   docs/tutorial/15-conocimiento.md (tipo de evidencia, cuánto se transfiere a YouTube y edad).
+# - Las fuentes oficiales son solo de YouTube. Los estudios de otras plataformas llevan su
+#   plataforma y cuánto se transfieren a YouTube; nunca se leen como hechos de YouTube.
+# - Nada de aquí lo cambia el programa. `raxcs conocimiento --revisar-fuentes` avisa de cambios y
+#   tú decides; tú editas este archivo.
+#
+# Campos de [[fuentes]]: id, tipo (oficial | investigación de YouTube | estudio), plataforma,
+# titulo, autores, publicado_en, fecha (AAAA-MM-DD, AAAA-MM si no se confirmó el día, o "sin fecha"), url, doi, evidencia (oficial |
+# revisado por pares | preprint | informe de empresa), diseno, muestra, licencia, revisado (día
+# en que se leyó la fuente) y vigilar (true = --revisar-fuentes compara la página).
+# Campos de [[datos]]: id, fuente, afirmacion, cita (opcional), transferencia (directa | probable |
+# incierta), aplica (brief, publish, evergreen, investigar, outliers, dashboard, goal; vacío =
+# solo contexto), uso (qué cambia en raxcs, o por qué no cambia nada), limites, tension (opcional) y
+# cuando (opcional: "trend" o "evergreen" = solo para ese tipo de video).
+
+version = "2026-12-18"
+
+# ---------- Fuentes oficiales de YouTube ----------
+
+[[fuentes]]
+id = "yt-blog-2021"
+tipo = "oficial"
+plataforma = "youtube"
+titulo = "On YouTube's recommendation system"
+autores = ["Cristos Goodrow (VP de Ingeniería de YouTube)"]
+publicado_en = "YouTube Official Blog"
+fecha = "2021-09-15"
+url = "https://blog.youtube/inside-youtube/on-youtubes-recommendation-system/"
+doi = ""
+evidencia = "oficial"
+diseno = "declaración de la empresa"
+muestra = "no aplica"
+licencia = "texto de YouTube; aquí solo resumen y citas cortas"
+revisado = "2026-12-18"
+vigilar = true
+
+[[fuentes]]
+id = "yt-ayuda-sistema"
+tipo = "oficial"
+plataforma = "youtube"
+titulo = "YouTube's Recommendation System (Ayuda de YouTube, artículo 16533387)"
+autores = ["YouTube"]
+publicado_en = "Centro de ayuda de YouTube"
+fecha = "sin fecha"
+url = "https://support.google.com/youtube/answer/16533387?hl=en"
+doi = ""
+evidencia = "oficial"
+diseno = "documentación de la empresa"
+muestra = "no aplica"
+licencia = "texto de Google; aquí solo resumen y citas cortas"
+revisado = "2026-12-18"
+vigilar = true
+
+[[fuentes]]
+id = "yt-ayuda-rendimiento"
+tipo = "oficial"
+plataforma = "youtube"
+titulo = "YouTube performance FAQ & Troubleshooting (Ayuda de YouTube, artículo 141805)"
+autores = ["YouTube"]
+publicado_en = "Centro de ayuda de YouTube"
+fecha = "sin fecha"
+url = "https://support.google.com/youtube/answer/141805?hl=en"
+doi = ""
+evidencia = "oficial"
+diseno = "documentación de la empresa"
+muestra = "no aplica"
+licencia = "texto de Google; aquí solo resumen y citas cortas"
+revisado = "2026-12-18"
+vigilar = true
+
+[[fuentes]]
+id = "yt-ayuda-saber"
+tipo = "oficial"
+plataforma = "youtube"
+titulo = "Good to know about recommendations (Ayuda de YouTube, artículo 16559651)"
+autores = ["YouTube"]
+publicado_en = "Centro de ayuda de YouTube"
+fecha = "sin fecha"
+url = "https://support.google.com/youtube/answer/16559651?hl=en"
+doi = ""
+evidencia = "oficial"
+diseno = "documentación de la empresa"
+muestra = "no aplica"
+licencia = "texto de Google; aquí solo resumen y citas cortas"
+revisado = "2026-12-18"
+vigilar = true
+
+# ---------- Investigación publicada por YouTube ----------
+
+[[fuentes]]
+id = "covington-2016"
+tipo = "investigación de YouTube"
+plataforma = "youtube"
+titulo = "Deep Neural Networks for YouTube Recommendations"
+autores = ["Paul Covington", "Jay Adams", "Emre Sargin"]
+publicado_en = "RecSys '16 (ACM)"
+fecha = "2016-09"
+url = "https://research.google/pubs/deep-neural-networks-for-youtube-recommendations/"
+doi = "10.1145/2959100.2959190"
+evidencia = "revisado por pares"
+diseno = "descripción del sistema y experimentos de la empresa"
+muestra = "no aplica (sistema en producción)"
+licencia = "PDF gratuito en la página de Google Research; licencia no indicada, aquí solo resumen"
+revisado = "2026-12-18"
+vigilar = false
+
+[[fuentes]]
+id = "zhao-2019"
+tipo = "investigación de YouTube"
+plataforma = "youtube"
+titulo = "Recommending What Video to Watch Next: A Multitask Ranking System"
+autores = ["Zhe Zhao", "Lichan Hong", "Li Wei", "Jilin Chen", "Aniruddh Nath", "Shawn Andrews",
+           "Aditee Kumthekar", "Maheswaran Sathiamoorthy", "Xinyang Yi", "Ed Chi"]
+publicado_en = "RecSys '19 (ACM)"
+fecha = "2019-09"
+url = "https://research.google/pubs/recommending-what-video-to-watch-next-a-multitask-ranking-system/"
+doi = "10.1145/3298689.3346997"
+evidencia = "revisado por pares"
+diseno = "descripción del sistema y experimentos de la empresa"
+muestra = "no aplica (sistema en producción)"
+licencia = "licencia no confirmada; aquí solo resumen del resumen publicado"
+revisado = "2026-12-18"
+vigilar = false
+
+# ---------- Estudios independientes sobre YouTube ----------
+
+[[fuentes]]
+id = "liu-2024"
+tipo = "estudio"
+plataforma = "youtube"
+titulo = "How to Train Your YouTube Recommender to Avoid Unwanted Videos"
+autores = ["Alexander Liu", "Siqi Wu", "Paul Resnick"]
+publicado_en = "arXiv 2307.14551 (v3)"
+fecha = "2024-04-02"
+url = "https://arxiv.org/abs/2307.14551"
+doi = ""
+evidencia = "preprint"
+diseno = "auditoría con cuentas simuladas y encuesta"
+muestra = "139 cuentas simuladas, 8,330 recomendaciones; encuesta a 274 adultos de EE. UU."
+licencia = "CC BY 4.0"
+revisado = "2026-12-18"
+vigilar = false
+
+[[fuentes]]
+id = "hosseinmardi-2024"
+tipo = "estudio"
+plataforma = "youtube"
+titulo = "Causally estimating the effect of YouTube's recommender system using counterfactual bots"
+autores = ["Homa Hosseinmardi", "Amir Ghasemian", "Miguel Rivera-Lanas", "Manoel Horta Ribeiro",
+           "Robert West", "Duncan J. Watts"]
+publicado_en = "PNAS 121(8): e2313377121"
+fecha = "2024-02-13"
+url = "https://pmc.ncbi.nlm.nih.gov/articles/PMC10895271/"
+doi = "10.1073/pnas.2313377121"
+evidencia = "revisado por pares"
+diseno = "bots contrafactuales basados en historiales reales de un panel"
+muestra = "125 usuarios de referencia, 1,304 trayectorias; solo escritorio, después de 2019"
+licencia = "CC BY-NC-ND 4.0"
+revisado = "2026-12-18"
+vigilar = false
+
+[[fuentes]]
+id = "borghol-2012"
+tipo = "estudio"
+plataforma = "youtube"
+titulo = "The Untold Story of the Clones: Content-agnostic Factors that Impact YouTube Video Popularity"
+autores = ["Youmna Borghol", "Sebastien Ardon", "Niklas Carlsson", "Derek Eager", "Anirban Mahanti"]
+publicado_en = "KDD 2012 (ACM); copia en arXiv 1311.6526"
+fecha = "2012-08"
+url = "https://arxiv.org/abs/1311.6526"
+doi = ""
+evidencia = "revisado por pares"
+diseno = "observacional: grupos de copias del mismo video"
+muestra = "48 grupos, 1,761 videos (datos de hacia 2011)"
+licencia = "licencia de arXiv no confirmada; aquí solo resumen"
+revisado = "2026-12-18"
+vigilar = false
+
+[[fuentes]]
+id = "figueiredo-2014"
+tipo = "estudio"
+plataforma = "youtube"
+titulo = "On the Dynamics of Social Media Popularity: A YouTube Case Study"
+autores = ["Flavio Figueiredo", "Jussara M. Almeida", "Marcos André Gonçalves", "Fabricio Benevenuto"]
+publicado_en = "arXiv 1402.1777"
+fecha = "2014-02"
+url = "https://arxiv.org/abs/1402.1777"
+doi = ""
+evidencia = "preprint"
+diseno = "observacional: curvas de popularidad y fuentes de tráfico"
+muestra = "3 colecciones: 18,422, 102,888 y 21,935 videos"
+licencia = "licencia de arXiv no confirmada; aquí solo resumen"
+revisado = "2026-12-18"
+vigilar = false
+
+[[fuentes]]
+id = "bartl-2018"
+tipo = "estudio"
+plataforma = "youtube"
+titulo = "YouTube channels, uploads and views: A statistical analysis of the past 10 years"
+autores = ["Mathias Bärtl"]
+publicado_en = "Convergence 24(1): 16–32 (SAGE)"
+fecha = "2018-01-10"
+url = "https://journals.sagepub.com/doi/10.1177/1354856517736979"
+doi = "10.1177/1354856517736979"
+evidencia = "revisado por pares"
+diseno = "observacional: muestra de canales durante 10 años"
+muestra = "ver el artículo (acceso restringido)"
+licencia = "acceso restringido; aquí solo resumen de lo publicado en el resumen"
+revisado = "2026-12-18"
+vigilar = false
+
+# ---------- Estudios de otras plataformas ----------
+
+[[fuentes]]
+id = "boeker-2022"
+tipo = "estudio"
+plataforma = "tiktok"
+titulo = "An Empirical Investigation of Personalization Factors on TikTok"
+autores = ["Maximilian Boeker", "Aleksandra Urman"]
+publicado_en = "arXiv 2201.12271"
+fecha = "2022-01"
+url = "https://arxiv.org/abs/2201.12271"
+doi = ""
+evidencia = "preprint"
+diseno = "auditoría con cuentas simuladas"
+muestra = "39 escenarios, junio a agosto de 2021"
+licencia = "licencia de arXiv no confirmada; aquí solo resumen"
+revisado = "2026-12-18"
+vigilar = false
+
+[[fuentes]]
+id = "baumann-2025"
+tipo = "estudio"
+plataforma = "tiktok"
+titulo = "Dynamics of Algorithmic Content Amplification on TikTok"
+autores = ["Fabian Baumann", "Nipun Arora", "Iyad Rahwan", "Agnieszka Czaplicka"]
+publicado_en = "arXiv 2503.20231"
+fecha = "2025-03"
+url = "https://arxiv.org/abs/2503.20231"
+doi = ""
+evidencia = "preprint"
+diseno = "auditoría con bots"
+muestra = "42 bots, 112,610 videos, junio a agosto de 2024"
+licencia = "licencia de arXiv no confirmada; aquí solo resumen"
+revisado = "2026-12-18"
+vigilar = false
+
+[[fuentes]]
+id = "netflix-2015"
+tipo = "estudio"
+plataforma = "netflix"
+titulo = "The Netflix Recommender System: Algorithms, Business Value, and Innovation"
+autores = ["Carlos A. Gomez-Uribe", "Neil Hunt"]
+publicado_en = "ACM Transactions on Management Information Systems 6(4), artículo 13"
+fecha = "2015-12"
+url = "https://doi.org/10.1145/2843948"
+doi = "10.1145/2843948"
+evidencia = "informe de empresa"
+diseno = "descripción del propio sistema por empleados de Netflix; cifras de la empresa"
+muestra = "no aplica"
+licencia = "licencia no confirmada; aquí solo resumen"
+revisado = "2026-12-18"
+vigilar = false
+
+# ---------- Feeds que se vigilan ----------
+
+[[feeds]]
+id = "yt-blog-feed"
+titulo = "YouTube Official Blog (RSS)"
+url = "https://blog.youtube/rss/"
+# Entradas nuevas cuyo título lleva una de estas palabras se marcan para revisar; las otras solo se guardan.
+palabras = ["recommend", "algorithm", "discovery", "search", "ranking", "creator", "shorts", "analytics",
+            "studio", "inspiration", "monetiz", "policy"]
+revisado = "2026-12-18"
+
+# ---------- Datos ----------
+
+[[datos]]
+id = "senales-satisfaccion"
+fuente = "yt-blog-2021"
+afirmacion = "Además de clics y tiempo de visualización, YouTube usa encuestas de 1 a 5 estrellas: solo las respuestas de 4 o 5 cuentan como tiempo que valió la pena. Un modelo predice esa respuesta para quien no contesta. También pesan compartir, me gusta y no me gusta."
+cita = "valued watchtime"
+transferencia = "directa"
+aplica = ["brief", "publish"]
+uso = "El brief y el paquete de subida piden que el video cumpla lo que promete el título: un clic que termina en decepción no suma."
+limites = "Descripción de 2021. YouTube no publica cuánto pesa cada señal."
+
+[[datos]]
+id = "peso-por-espectador"
+fuente = "yt-blog-2021"
+afirmacion = "El peso de cada señal cambia según el espectador: por ejemplo, para alguien que comparte todo, compartir dice menos."
+transferencia = "directa"
+aplica = ["investigar", "outliers"]
+uso = "Por eso raxcs no le pone pesos a las señales ni calcula un puntaje de algoritmo: no existe un peso único que copiar."
+limites = "Descripción de 2021."
+
+[[datos]]
+id = "cambio-2012"
+fuente = "yt-blog-2021"
+afirmacion = "En 2012 YouTube empezó a recomendar por tiempo de visualización y no solo por clics; según la empresa, las vistas bajaron un 20% al principio."
+transferencia = "directa"
+aplica = ["publish"]
+uso = "Contexto de por qué el título no debe prometer más que el video."
+limites = "Cifra de la propia empresa sobre su propio cambio, sin datos publicados."
+
+[[datos]]
+id = "contenido-limite"
+fuente = "yt-blog-2021"
+cuando = "trend"
+afirmacion = "YouTube recomienda menos el contenido que roza sus normas sin romperlas y, en noticias, sube fuentes con autoridad. Dice que ese contenido está muy por debajo del 1% de lo que recomienda."
+transferencia = "directa"
+aplica = ["brief"]
+uso = "En videos de tendencia o noticias, el brief recuerda citar fuentes con autoridad."
+limites = "Descripción de 2021. Qué cuenta como contenido límite lo decide YouTube."
+
+[[datos]]
+id = "metas-largo-plazo"
+fuente = "yt-ayuda-sistema"
+afirmacion = "YouTube da dos metas a su sistema: ayudar a cada espectador a encontrar lo que quiere ver y maximizar su satisfacción a largo plazo."
+cita = "Maximize long-term viewer satisfaction"
+transferencia = "directa"
+aplica = ["brief", "evergreen"]
+uso = "Apoya la regla de evergreen de raxcs: un video que sigue sirviendo meses después encaja con esa meta."
+limites = "La página no tiene fecha."
+
+[[datos]]
+id = "lista-de-senales"
+fuente = "yt-ayuda-sistema"
+afirmacion = "Señales que YouTube nombra: historial (incluido «No me interesa»), cuánto se mira, búsquedas, me gusta, compartidos, comentarios, encuestas, suscripciones, idioma, afinidad de intereses y rendimiento del contenido."
+transferencia = "directa"
+aplica = ["investigar"]
+uso = "El idioma está en la lista: apoya investigar español e inglés como mercados separados, como hace raxcs desde la 0.7."
+limites = "Es una lista, sin pesos ni orden."
+
+[[datos]]
+id = "lo-que-controla-el-creador"
+fuente = "yt-ayuda-sistema"
+afirmacion = "Lo que YouTube dice que el creador puede influir: calidad constante, títulos y miniaturas que describen bien el video, la pestaña de público de Analytics, listas de reproducción y pantallas finales."
+transferencia = "directa"
+aplica = ["publish"]
+uso = "El paquete de subida pide listas y pantalla final, y avisa de títulos en mayúsculas."
+limites = "La página no tiene fecha."
+
+[[datos]]
+id = "hora-de-publicar"
+fuente = "yt-ayuda-rendimiento"
+afirmacion = "YouTube dice que la hora de publicación no afecta el rendimiento a largo plazo de un video."
+transferencia = "directa"
+aplica = ["publish"]
+uso = "raxcs no recomienda una hora de publicar."
+limites = "YouTube no publica los datos detrás de esta frase."
+tension = [{ con = "ventaja-acumulada", nota = "Borghol 2012 vio que, entre copias del mismo video, la que se subió primero solía ganar. No es lo mismo que la hora del día, pero las dos hablan del momento de publicar." }]
+
+[[datos]]
+id = "caidas-de-vistas"
+fuente = "yt-ayuda-rendimiento"
+afirmacion = "Según YouTube, las vistas de un canal bajan cuando los espectadores dejan de ver la mayoría de sus videos al serles recomendados; un solo video flojo no daña al canal."
+transferencia = "directa"
+aplica = ["dashboard"]
+uso = "Lee la tendencia de varios videos en el panel, no un video suelto."
+limites = "La página no tiene fecha."
+
+[[datos]]
+id = "frecuencia-de-subida"
+fuente = "yt-ayuda-rendimiento"
+afirmacion = "YouTube dice que el crecimiento no se correlaciona con el tiempo entre subidas, ni la duración de una pausa con el cambio de vistas."
+cita = "is not correlated with time between uploads"
+transferencia = "directa"
+aplica = ["goal"]
+uso = "goal cuenta videos evergreen al mes; no castiga una pausa."
+limites = "Correlación declarada por YouTube, sin datos publicados."
+
+[[datos]]
+id = "titulos-y-mayusculas"
+fuente = "yt-ayuda-rendimiento"
+afirmacion = "YouTube pide evitar el clickbait y los títulos en mayúsculas, y dice que cambiar el título o la miniatura puede cambiar los resultados."
+transferencia = "directa"
+aplica = ["publish"]
+uso = "raxcs publish avisa cuando un título está casi todo en mayúsculas."
+limites = "La página no tiene fecha."
+
+[[datos]]
+id = "videos-viejos-suben"
+fuente = "yt-ayuda-rendimiento"
+afirmacion = "Un video viejo puede volver a subir cuando su tema se vuelve popular, cuando alguien ve muchos videos del canal seguidos o cuando sale un episodio nuevo de su serie."
+transferencia = "directa"
+aplica = ["evergreen"]
+uso = "Apoya agrupar los videos evergreen en series y listas."
+limites = "La página no tiene fecha."
+
+[[datos]]
+id = "sin-duracion-ideal"
+fuente = "yt-ayuda-saber"
+afirmacion = "YouTube dice que no hay una duración ideal para todos los videos."
+transferencia = "directa"
+aplica = ["brief"]
+uso = "El brief usa la duración que pones en el proyecto; raxcs no impone una."
+limites = "La página no tiene fecha."
+
+[[datos]]
+id = "ctr-no-garantiza"
+fuente = "yt-ayuda-saber"
+afirmacion = "Según YouTube, un buen CTR o tiempo de visualización no garantiza alcance: la competencia y la temporada también cuentan."
+transferencia = "directa"
+aplica = ["investigar", "dashboard"]
+uso = "investigar mide la oferta (cuántos videos compiten) y el interés por temporada (Wikipedia) además de la demanda."
+limites = "La página no tiene fecha."
+
+[[datos]]
+id = "superficies-distintas"
+fuente = "yt-ayuda-saber"
+afirmacion = "Búsqueda, Shorts y Suscripciones dan prioridad a señales distintas; YouTube dice que Shorts puede dar más peso a lo reciente."
+transferencia = "directa"
+aplica = ["evergreen"]
+uso = "evergreen se apoya en la demanda de búsqueda que dura; los Shorts se tratan como apoyo del video largo, no como biblioteca evergreen."
+limites = "La página no dice cuánto pesa cada señal en cada superficie."
+
+[[datos]]
+id = "cambiar-metadatos"
+fuente = "yt-ayuda-saber"
+afirmacion = "YouTube aconseja cambiar título o miniatura solo cuando el CTR es bajo y las impresiones bajan, y no tocar lo que ya funciona."
+transferencia = "directa"
+aplica = ["dashboard", "publish"]
+uso = "Regla para usar el panel: cambia metadatos con esas dos señales juntas, no por impulso."
+limites = "La página no tiene fecha."
+
+[[datos]]
+id = "formatos-nuevos"
+fuente = "yt-ayuda-saber"
+afirmacion = "Según YouTube, probar formatos nuevos no confunde al algoritmo por sí solo."
+transferencia = "directa"
+aplica = ["investigar"]
+uso = "Deja espacio al 20% de tendencia sin miedo a romper el canal."
+limites = "La página no tiene fecha."
+
+[[datos]]
+id = "suscriptores-no-audiencia"
+fuente = "yt-ayuda-saber"
+afirmacion = "YouTube dice que el número de suscriptores no muestra la audiencia activa y sugiere mirar los espectadores únicos."
+transferencia = "directa"
+aplica = ["outliers", "investigar"]
+uso = "Por eso outliers e investigar comparan con la mediana del canal por defecto; la medida por suscriptores es secundaria (--orden suscriptores)."
+limites = "La página no tiene fecha."
+
+[[datos]]
+id = "dos-etapas"
+fuente = "covington-2016"
+afirmacion = "En 2016 el sistema tenía dos etapas: una red elige cientos de candidatos entre millones de videos y otra los ordena."
+transferencia = "directa"
+aplica = []
+uso = "Solo contexto: no cambia ningún cálculo de raxcs."
+limites = "Descripción de 2016."
+
+[[datos]]
+id = "objetivo-2016"
+fuente = "covington-2016"
+afirmacion = "El orden se entrenaba para el tiempo de visualización esperado por impresión, no para el CTR, porque el CTR premia los videos engañosos que no se terminan de ver."
+cita = "expected watch time per impression"
+transferencia = "directa"
+aplica = ["publish"]
+uso = "Otro apoyo a que el título y la miniatura no prometan más que el video."
+limites = "Descripción de 2016."
+tension = [{ con = "senales-satisfaccion", nota = "En 2021 YouTube dice que además usa encuestas de satisfacción: el objetivo de 2016 ya no es todo." },
+           { con = "multiobjetivo", nota = "En 2019 el orden ya optimizaba varios objetivos a la vez." }]
+
+[[datos]]
+id = "historial-con-el-canal"
+fuente = "covington-2016"
+afirmacion = "La señal más importante para ordenar era la interacción pasada del espectador con el canal o el tema del video."
+transferencia = "directa"
+aplica = ["brief", "evergreen"]
+uso = "Apoya mantener el nicho de config.toml estable: quien ya vio tu canal es quien más te verá."
+limites = "Descripción de 2016."
+
+[[datos]]
+id = "impresiones-sin-clic"
+fuente = "covington-2016"
+afirmacion = "Si un video se recomendaba a alguien varias veces y no lo veía, se le recomendaba menos a esa persona."
+transferencia = "directa"
+aplica = ["publish"]
+uso = "Contexto: un título que no atrae a quien sí es tu público se pierde para esa persona."
+limites = "Descripción de 2016."
+
+[[datos]]
+id = "lo-reciente"
+fuente = "covington-2016"
+afirmacion = "El modelo incluía la edad del ejemplo de entrenamiento porque los espectadores prefieren contenido nuevo cuando es relevante."
+transferencia = "directa"
+aplica = ["evergreen"]
+uso = "Recuerda que el empuje a lo nuevo existe: el evergreen vive de la búsqueda y de las series, no de las recomendaciones de lo reciente."
+limites = "Descripción de 2016."
+tension = [{ con = "videos-viejos-suben", nota = "YouTube también dice que un video viejo puede volver a subir; las dos cosas conviven." }]
+
+[[datos]]
+id = "multiobjetivo"
+fuente = "zhao-2019"
+afirmacion = "En 2019 el orden de «qué ver después» optimizaba varios objetivos a la vez, de interacción y de satisfacción, y corregía el sesgo de posición (lo que sale primero se pulsa más)."
+transferencia = "directa"
+aplica = ["brief"]
+uso = "Igual que la encuesta de satisfacción: el video tiene que dejar contento a quien lo ve, no solo atraer el clic."
+limites = "La separación entre objetivos de interacción y de satisfacción se tomó de un resumen secundario del artículo, no del texto completo."
+
+[[datos]]
+id = "no-me-interesa"
+fuente = "liu-2024"
+afirmacion = "En la página de inicio, «No me interesa» redujo las recomendaciones no deseadas en un 88% de media; quitar del historial, 77%; «No recomendar el canal», 49%; no me gusta, 45%. En la página de reproducción no hubo un efecto significativo."
+transferencia = "directa"
+aplica = []
+uso = "Solo contexto: raxcs no usa tu cuenta. Si investigas a mano con tu cuenta, limpiar así tu inicio evita que lo que ves te despiste."
+limites = "Preprint. Cuentas simuladas, no personas."
+
+[[datos]]
+id = "preferencias-del-usuario"
+fuente = "hosseinmardi-2024"
+afirmacion = "Bots que solo seguían las recomendaciones terminaron con un consumo menos partidista que el de las personas reales que imitaban: lo que la gente ve refleja sobre todo lo que elige. La barra lateral «olvida» lo visto en unos 30 videos."
+transferencia = "directa"
+aplica = []
+uso = "Solo contexto: lo que tu público elige pesa más que lo que el sistema le empuja."
+limites = "Contenido político, escritorio, después de 2019."
+
+[[datos]]
+id = "ventaja-acumulada"
+fuente = "borghol-2012"
+afirmacion = "Entre copias del mismo video, las vistas que ya tenía fueron lo que mejor predijo sus vistas futuras (los ricos se hacen más ricos), y la edad lo segundo. La copia más vista fue la primera en subirse en el 27.1% de los grupos y estuvo entre las cinco primeras en el 60.4%."
+transferencia = "probable"
+aplica = ["outliers", "investigar"]
+uso = "Un atípico puede deberse a una ventaja temprana y no solo al tema. Por eso investigar pide varios videos que rompen (--min-rompen) antes de marcar una señal."
+limites = "Datos de hacia 2011, antes del cambio de 2012 al tiempo de visualización."
+
+[[datos]]
+id = "busqueda-sostiene"
+fuente = "figueiredo-2014"
+afirmacion = "Los videos que se siguen encontrando por búsqueda (como la música) mantuvieron su popularidad; las noticias tuvieron una atención corta. La búsqueda y los videos relacionados fueron las principales fuentes de tráfico."
+transferencia = "probable"
+aplica = ["evergreen"]
+uso = "Apoya la regla de evergreen de raxcs: demanda de búsqueda que dura, y títulos sin noticia ni año."
+limites = "Preprint con datos de 2011 a 2013."
+
+[[datos]]
+id = "concentracion"
+fuente = "bartl-2018"
+afirmacion = "Alrededor del 85% de las vistas se concentró en cerca del 3% de los canales; los canales más viejos tenían más probabilidad de tener mucho público."
+transferencia = "directa"
+aplica = ["goal"]
+uso = "Las proyecciones de goal son escenarios, no promesas: la mayoría de los canales queda lejos de la cima."
+limites = "Datos de 2006 a 2016."
+
+[[datos]]
+id = "seguir-pesa-mas"
+fuente = "boeker-2022"
+afirmacion = "En TikTok, seguir a creadores fue lo que más cambió el feed «Para ti»; el tiempo de vista y los me gusta vinieron después, con efectos parecidos, y la ubicación pesó más que el idioma."
+transferencia = "incierta"
+aplica = []
+uso = "Solo contexto de otra plataforma; no cambia nada en raxcs."
+limites = "TikTok, 2021, cuentas simuladas. No dice nada de YouTube."
+
+[[datos]]
+id = "amplificacion-rapida"
+fuente = "baumann-2025"
+afirmacion = "En TikTok, el feed empezó a ajustarse a los intereses de cada bot dentro de los primeros 200 videos (cerca de hora y media); entre el 52% y el 68% acabó alineado y cerca de un tercio siguió explorando otras cosas."
+transferencia = "incierta"
+aplica = []
+uso = "Solo contexto de otra plataforma; como mucho, una pregunta abierta para Shorts."
+limites = "Preprint. TikTok, 2024, bots."
+
+[[datos]]
+id = "netflix-recomendaciones"
+fuente = "netflix-2015"
+afirmacion = "Netflix dice que las recomendaciones mueven cerca del 80% de las horas vistas, que la gente se rinde tras 60 a 90 segundos eligiendo (10 a 20 títulos) y que elige la imagen de cada título según la persona."
+transferencia = "incierta"
+aplica = []
+uso = "Solo contexto de otra plataforma; no se usa para decidir nada en YouTube."
+limites = "Cifras de la propia empresa, 2015, otro tipo de catálogo."

@@ -515,6 +515,8 @@ Criterios y revisión de cada video en …/output/evergreen.md
 
 Fíjate en "Qué es una API": tiene un título evergreen, pero después de 196 días rinde menos que los otros videos viejos de su canal. Por eso los datos van primero.
 
+Antes de **Tu mezcla**, `evergreen.md` trae **En qué se apoyan los criterios**: lo que YouTube y los estudios dicen sobre contenido que dura, con su fuente y su confianza (capítulo 15). No cambia ningún criterio ni ningún número.
+
 **Tu mezcla** sale de dos lados:
 
 - **Medido:** de los videos de 90 días o más de cada canal, cuántos son evergreen comprobados o probables. Se mide por canal, porque tu canal y el de otro no son la misma biblioteca. Los videos más jóvenes no cuentan todavía.

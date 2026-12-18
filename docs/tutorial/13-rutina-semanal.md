@@ -85,6 +85,14 @@ raxcs dashboard "Table data.csv" --period 2026-12-01..2026-12-07
 
 Si sale "CTR bajo", prueba otro título o miniatura. Si sale "Retención baja", anota qué cambiar en los primeros 30 segundos del próximo video (capítulo 11).
 
+## Una vez a la semana: lo que publicó YouTube
+
+```bash
+raxcs conocimiento --revisar-fuentes
+```
+
+Si dice "CAMBIÓ", lee el cambio en `output/conocimiento.md`, ajusta tu copia de la base si hace falta y ciérralo con `--marcar-revisado` (capítulo 15).
+
 ## Una vez al mes
 
 ```bash

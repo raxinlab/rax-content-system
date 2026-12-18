@@ -11,11 +11,11 @@ Empieza por YouTube y está pensado para sumar otras plataformas (TikTok, Reels,
 - Quien quiera decidir con métricas reales, con su fuente y su fecha, en lugar de corazonadas.
 - Canales que combinan contenido **evergreen** (útil por años) con contenido de **tendencia** (alcance rápido).
 
-> **Estado:** versión 0.7. Todos los comandos funcionan de punta a punta y tienen 166 pruebas automáticas; las fuentes de internet y la importación en DaVinci Resolve todavía se están probando en uso real. Lee los [límites conocidos](#16-límites-conocidos).
+> **Estado:** versión 0.8. Todos los comandos funcionan de punta a punta y tienen 186 pruebas automáticas; las fuentes de internet y la importación en DaVinci Resolve todavía se están probando en uso real. Lee los [límites conocidos](#16-límites-conocidos).
 
 Creado por Raymond Paradell ([@raxinlab](https://github.com/raxinlab), [RaxLab.Tech](https://raxlab.tech)).
 
-**¿Primera vez?** Empieza por el [tutorial](docs/tutorial/README.md): te lleva de la instalación a la rutina semanal con archivos de práctica. Este README es la referencia completa. Los cambios de cada versión están en el [registro de cambios](CHANGELOG.md). Lo nuevo de la 0.7, explicado parte por parte con diagramas, está en el [reporte visual de la 0.7.0](docs/reports/0.7.0.md) (en inglés).
+**¿Primera vez?** Empieza por el [tutorial](docs/tutorial/README.md): te lleva de la instalación a la rutina semanal con archivos de práctica. Este README es la referencia completa. Los cambios de cada versión están en el [registro de cambios](CHANGELOG.md). Lo nuevo de cada versión, explicado parte por parte con diagramas, está en los reportes visuales (en inglés): [0.8.0](docs/reports/0.8.0.md) y [0.7.0](docs/reports/0.7.0.md).
 
 ---
 
@@ -58,6 +58,7 @@ Creado por Raymond Paradell ([@raxinlab](https://github.com/raxinlab), [RaxLab.T
 | Español e inglés a la vez | `raxcs investigar --idiomas es en` investiga cada tema en los dos idiomas, uno al lado del otro, y marca los temas fuertes en inglés con poca oferta en español. Traduce con tus pares primero, valida cada término en el autocompletar en español y nunca suma las cifras de los dos idiomas ([5.12](#512-dos-idiomas-idiomaspy-cachepy)) |
 | Menos consultas repetidas | Lo que la investigación descarga se guarda con su fecha real y se reusa por un tiempo; al final dice cuántas consultas y cuánta cuota de la API ahorró, contadas |
 | Tu Investigación de Studio guardada | `raxcs studio-import` lee lo que copias de YouTube Studio > Investigación y lo guarda en un CSV local con fecha, con los números tal como los muestra Studio |
+| Lo que se sabe de cómo recomienda YouTube | `raxcs conocimiento` guarda lo que YouTube publicó y lo que midieron estudios, cada dato con fuente, fecha y una confianza calculada con una regla fija. Vigila las páginas oficiales y el blog, avisa de cambios y de fuentes viejas, y no se edita sola. El brief, el paquete de subida y evergreen muestran lo que aplica ([5.13](#513-lo-que-se-sabe-de-cómo-recomienda-youtube-conocimientopy)) |
 | Mezcla evergreen / tendencia configurable | `mix.evergreen_share` (por defecto 0.8, es decir 80% evergreen); la selección semanal la respeta |
 | Evergreen definido y medido | `raxcs evergreen` escribe los criterios (tipo de video, datos del video y datos del tema), revisa cada video contra ellos y mide qué parte de tu biblioteca es evergreen de verdad |
 | Meta de vistas configurable | `goal.monthly_views_target`; `raxcs goal` proyecta solo con tus datos medidos |
@@ -98,6 +99,7 @@ Es la regla más importante del sistema, y el código la hace cumplir:
 | **Creador** | Principal, humano | Elige ideas, escribe y graba, revisa cortes, publica y decide con los datos |
 | **YouTube Studio** | Sistema externo | Exporta métricas en CSV; el creador sube los videos a mano |
 | **Fuentes públicas** | Sistemas externos | RSS de YouTube, API de Hacker News (Algolia), API de GitHub, Wikimedia Pageviews |
+| **Fuentes de YouTube sobre su sistema** | Sistemas externos | Blog oficial de YouTube (RSS) y cuatro páginas del Centro de ayuda, que `raxcs conocimiento --revisar-fuentes` compara con la copia anterior |
 | **YouTube Data API v3** | Sistema externo, opcional | Con una clave gratis del creador: biblioteca de cada canal, suscriptores y búsqueda de la oferta por tema |
 | **vidIQ** | Sistema externo | El creador exporta listas de palabras clave en CSV |
 | **Herramientas locales** | Sistemas externos | ffmpeg, faster-whisper, Ollama (opcional) y sentence-transformers (opcional) |
@@ -141,9 +143,10 @@ flowchart LR
         UC17(["UC17 Medir la mezcla evergreen"])
         UC21(["UC21 Investigar en español e inglés"])
         UC22(["UC22 Mantener los pares de términos"])
+        UC23(["UC23 Consultar y mantener lo que se sabe de YouTube"])
     end
 
-    R --- UC1 & UC3 & UC4 & UC5 & UC6 & UC7 & UC8 & UC9 & UC10 & UC11 & UC12 & UC13 & UC14 & UC15 & UC16 & UC17 & UC18 & UC19 & UC20 & UC21 & UC22
+    R --- UC1 & UC3 & UC4 & UC5 & UC6 & UC7 & UC8 & UC9 & UC10 & UC11 & UC12 & UC13 & UC14 & UC15 & UC16 & UC17 & UC18 & UC19 & UC20 & UC21 & UC22 & UC23
     DR --- UC13
     PT --- UC1 & UC2
     FP --- UC1 & UC2
@@ -156,6 +159,9 @@ flowchart LR
     UC17 -. "include" .-> UC16
     UC21 -. "extend" .-> UC16
     UC22 -. "include" .-> UC21
+    FP --- UC23
+    UC4 -. "include" .-> UC23
+    UC8 -. "include" .-> UC23
 
     UC1 -. "include" .-> UC3
     UC2 -. "extend" .-> UC1
@@ -196,6 +202,7 @@ Grabar y publicar en la plataforma quedan **fuera** del sistema a propósito. Lo
 | UC20 | Quemar subtítulos | Creador | Video y `.srt`, ffmpeg con `subtitles` | `raxcs quemar`, o `raxcs shorts --render --quemar` para cada Short, dibuja el texto en la imagen | `<video>.subs.mp4` o `shorts/shortN.subs.mp4` |
 | UC21 | Investigar en español e inglés | Creador | `--idiomas es en` (o `idiomas.investigar`); términos con `--tema` o `--tema-en` | `raxcs investigar` traduce cada término (pares, audiencia, Wikipedia, traducción automática), valida el español en el autocompletar en español y lee sugerencias, oferta e interés de cada idioma por separado | Sección 5 de `output/investigacion.html` y `output/entre-mercados.md`: oportunidades, "sin validar" y una prueba con un Short |
 | UC22 | Mantener los pares de términos | Creador | Ninguna; el CSV de tu audiencia para `--importar` | `raxcs pares` lista, agrega, quita, importa o prueba pares inglés-español | Pares en `data/raxcs.db`, confirmados o no, con su origen |
+| UC23 | Consultar y mantener lo que se sabe de YouTube | Creador | La base que trae raxcs o tu copia (`[conocimiento] archivo`) | `raxcs conocimiento` lista datos con fuente, fecha y confianza; `--revisar-fuentes` compara las páginas oficiales y el blog con la copia anterior; `--marcar-revisado` cierra un cambio | `output/conocimiento.md` con datos, tensiones, cambios por revisar y fuentes para leer de nuevo; secciones en `brief.md`, `upload_pack.md` y `evergreen.md` |
 | UC13 | Preparar la edición en Resolve | Creador | UC5 (y UC6 si cortaste silencios) | `raxcs resolve` pasa cortes, capítulos, candidatos a Shorts y subtítulos a la línea de tiempo cortada | Carpeta `resolve/` con `timeline.edl`, `marcadores.edl`, `subtitulos.srt` y `LEEME.txt` |
 
 **Flujos alternativos importantes:**
@@ -210,6 +217,7 @@ Grabar y publicar en la plataforma quedan **fuera** del sistema a propósito. Lo
 - UC14: un Short de más de 180 s se marca para corregir. Con un archivo de solo audio, el render se niega: un Short necesita imagen.
 - UC19: un archivo en silencio da "no hay volumen que medir" en vez de un número; si el resultado queda a más de 1 LU de la meta, se avisa. Nunca escribe sobre el original.
 - UC20: si ffmpeg no trae el filtro `subtitles`, el comando lo dice y explica cómo instalar uno que lo traiga.
+- UC23: una página que no responde sale "sin dato" y las demás siguen. Un cambio nunca edita la base: queda "por revisar" hasta `--marcar-revisado`. Una copia de la base con errores (cita larga, fuente sin https, dato de otra plataforma como transferencia directa) detiene el comando con la lista de errores.
 - UC21: un término sin traducción, o sin oferta en un idioma, sale "sin dato" con el motivo; uno que no aparece en el autocompletar en español sale "sin validar". Si el autocompletar no responde, la validación dice que no se pudo leer.
 - Todos: un archivo que falta, un JSON o TOML inválido, o un `config.toml` con valores fuera de rango terminan con `Error: …` en una línea y código de salida 2.
 
@@ -225,7 +233,7 @@ flowchart TB
         direction LR
         C0[init · new · doctor] --- C1[ideas] --- C2[topics] --- C3[brief] --- C4[transcribe] --- C5[cut]
         C6[chapters] --- C13[shorts] --- C12[resolve] --- C7[publish] --- C8[dashboard] --- C9[horas] --- C10[goal] --- C11[platforms]
-        C14[outliers · investigar · evergreen · studio-import · pares]
+        C14[outliers · investigar · evergreen · studio-import · pares · conocimiento]
     end
 
     subgraph CORE["Módulos"]
@@ -243,13 +251,15 @@ flowchart TB
         ST[studio.py<br/>copia de Investigación]
         ID[idiomas.py<br/>pares, traducción, validación]
         CA[cache.py<br/>caché de consultas]
+        KB[conocimiento.py<br/>base de conocimiento]
+        SB[saber/youtube.toml<br/>datos con fuente]
         PL[platforms/<br/>plug-ins]
         CF[config.py<br/>carga y valida]
         ER[errors.py<br/>UserError]
         TP[templates/<br/>config y proyecto de ejemplo]
     end
 
-    DB[("data/raxcs.db<br/>ideas, snapshots, metrics,<br/>cache, pares, audiencia_es")]
+    DB[("data/raxcs.db<br/>ideas, snapshots, metrics,<br/>cache, pares, audiencia_es,<br/>conocimiento_*")]
     OUT[/"output/ y projects/<video>/<br/>Markdown, HTML, JSON, SRT"/]
 
     CLI --> CORE
@@ -269,6 +279,13 @@ flowchart TB
     RS --> CA
     SG --> CA
     CA --> DB
+    KB --> SB
+    KB --> CA
+    KB --> DB
+    B --> KB
+    P --> KB
+    EV --> KB
+    EXT8[["Blog de YouTube (RSS) · Centro de ayuda"]] --> KB
     EXT7[["Argos Translate (opcional, sin internet)"]] --> ID
     CORE --> OUT
 
@@ -329,6 +346,17 @@ classDiagram
         +enable(con, fresh)
         +fetch(url, kind, getter) tuple
         +summary() str
+    }
+    class conocimiento {
+        +load(path) dict
+        +validate(kb) list
+        +confianza(dato, fuente, hoy) tuple
+        +filtrar(kb, tema, aplica, plataforma, tipo) list
+        +seccion(kb, uso, hoy, titulo, tipo_video) list
+        +revisar_fuentes(con, kb, getter, now) list
+        +marcar_revisado(con, kb, fuente, now, nota) int
+        +por_revisar(kb, hoy, revisadas) list
+        +to_markdown(kb, hoy, revisadas, cambios) str
     }
     class media {
         +transcribe(media, model, lang) list
@@ -410,6 +438,10 @@ classDiagram
     config ..> UserError : config inválido
     idiomas ..> db : pares y búsquedas de tu audiencia
     cache ..> db : respuestas con su fecha real
+    conocimiento ..> db : copias de páginas, cambios y revisiones
+    conocimiento ..> cache : descargas de las fuentes
+    brief ..> conocimiento : sección del brief
+    publish ..> conocimiento : sección del paquete
     media ..> UserError : archivo o ffmpeg ausente
 ```
 
@@ -468,6 +500,7 @@ Versiones: "probada" es la que corrió las pruebas de este repositorio; "PyPI" e
 | GitHub Search API (`api.github.com/search/repositories`) | Repositorios nuevos y estrellas | Límite de peticiones por hora sin token |
 | Wikimedia Pageviews API (`wikimedia.org/api/rest_v1/metrics/pageviews`) | Vistas diarias por artículo | Mide Wikipedia, no YouTube |
 | Enlaces entre idiomas de Wikipedia (`<idioma>.wikipedia.org/w/api.php`, `prop=langlinks`) | El mismo artículo en el otro idioma, enlazado por personas | Da el nombre del concepto, no siempre cómo se busca |
+| Blog oficial de YouTube (`blog.youtube/rss/`) y Centro de ayuda (`support.google.com/youtube`) | Lo que YouTube publica sobre su sistema de recomendaciones | Declaraciones de la empresa, no el sistema; las páginas de ayuda no tienen fecha |
 | Autocompletar de YouTube (`suggestqueries.google.com`) | Lo que la gente escribe en el buscador | No es una API documentada; puede cambiar sin aviso. No da volumen |
 | Exportación CSV de YouTube Studio | Tus métricas reales | Se exporta a mano |
 | Exportación CSV de vidIQ | Palabras clave y volumen | Depende de tu plan de vidIQ |
@@ -708,6 +741,25 @@ No se eligió ningún plugin de pago ni de terceros. Si agregas uno a tu flujo, 
 
 **Qué se ahorra, medido:** la caché cuenta lo que reusa en cada corrida, no lo supone. En la prueba automática (respuestas simuladas, un término con la API, corrido dos veces el mismo día) la segunda corrida reusó 6 de 6 consultas y no gastó 204 unidades de cuota. Las vistas de los videos atípicos y del RSS no se guardan, porque la velocidad necesita leerlas de nuevo. Un prompt en inglés casi no ahorra: menos de 1 % de caracteres en el proyecto del tutorial (5.3).
 
+### 5.13 Lo que se sabe de cómo recomienda YouTube (`conocimiento.py`)
+
+`raxcs conocimiento` guarda lo publicado sobre el sistema de recomendaciones de YouTube en `raxcs/saber/youtube.toml`: 32 datos de 14 fuentes (4 páginas oficiales de YouTube, 2 papers de investigadores de YouTube, 5 estudios independientes sobre YouTube y 3 de otras plataformas). Paso a paso en el [capítulo 15 del tutorial](docs/tutorial/15-conocimiento.md); con diagramas, en el [reporte de la 0.8.0](docs/reports/0.8.0.md).
+
+**Por qué existe.** Se dicen muchas cosas sobre "el algoritmo" y casi ninguna trae fuente. Esta base separa lo que YouTube declaró, lo que se midió en estudios y lo que nadie ha mostrado, para que las decisiones del canal no se apoyen en mitos.
+
+| Parte | Qué hace | Por qué así |
+|---|---|---|
+| Datos | Cada dato es un resumen propio con fuente, fecha, transferencia a YouTube, límites, comandos donde aplica y, si la hay, una tensión con otro dato | Un dato sin fuente no se puede revisar; un dato sin límites se lee como verdad general |
+| Confianza | Empieza en alta (oficial o revisado por pares) o media (preprint o informe de empresa); baja un nivel si la transferencia es probable, queda en baja si es incierta, baja un nivel si la fuente tiene más de 5 años | Una regla fija, calculada por el programa, para que la confianza no dependa de qué tan convincente suena un dato |
+| Tipos de fuente | Las oficiales son solo de YouTube. Los estudios de otras plataformas (TikTok, Netflix) llevan su plataforma y no pueden ser transferencia directa | Lo que pasa en TikTok no es un hecho de YouTube |
+| Vigilancia | `--revisar-fuentes` compara el texto de cada página oficial (sin scripts ni menús) con la copia anterior y lee el RSS del blog; una entrada nueva cuenta si su título tiene palabras de la base | El sistema cambia; la base tiene que saber cuándo leer de nuevo |
+| Nada automático | Un cambio queda "por revisar" con su diferencia; tú editas tu copia y lo cierras con `--marcar-revisado` | Reescribir datos sin leerlos sería inventarlos |
+| Edad | Una fuente oficial sin leer en 180 días, o un estudio en 365, sale "para leer de nuevo" | Lo que se leyó hace un año puede no ser cierto hoy |
+| Uso | `brief`, `publish` y `evergreen` muestran hasta 5 datos de transferencia directa y confianza alta o media. `publish` avisa de títulos casi todo en mayúsculas | Lo que el creador puede aplicar al guion y la subida, sin convertirlo en puntaje |
+| Dónde no | `investigar`, `outliers`, `dashboard` y `goal` no cambian ningún número | Ninguna fuente publica pesos ni fórmulas; convertir estos datos en números sería inventarlos |
+
+**Estudios y derechos de autor.** Cada dato es un resumen en palabras propias; las citas textuales son de 15 palabras o menos (el programa rechaza las más largas); no se guarda ningún PDF ni texto completo; cada fuente anota su licencia, su diseño y su muestra. De un artículo de pago solo se usa su resumen público.
+
 ### 5.9 En qué se basa cada cálculo
 
 | Cálculo | Método | Referencia |
@@ -790,6 +842,40 @@ erDiagram
         text source
         text added_at
     }
+    CONOCIMIENTO_PAGINAS {
+        text url PK "página oficial vigilada"
+        text fuente "id en youtube.toml"
+        text hash "sha256 del texto sin scripts ni menús"
+        text texto "copia del texto para comparar"
+        text primera_vez
+        text ultima_vez
+        text cambio_en
+    }
+    CONOCIMIENTO_FEED {
+        text feed PK
+        text guid PK "entrada del blog ya vista"
+        text titulo
+        text enlace
+        text fecha
+        text visto_en
+    }
+    CONOCIMIENTO_CAMBIOS {
+        int id PK
+        text fuente
+        text tipo "página o entrada nueva"
+        text detectado
+        text detalle
+        text diff "líneas nuevas y quitadas"
+        text estado "por revisar o revisado"
+        text revisado_en
+        text nota
+    }
+    CONOCIMIENTO_REVISIONES {
+        text fuente "id en youtube.toml"
+        text fecha "día en que la leíste de nuevo"
+        text nota
+    }
+    CONOCIMIENTO_PAGINAS ||--o{ CONOCIMIENTO_CAMBIOS : "cambios detectados"
 ```
 
 Consultas útiles:
@@ -935,8 +1021,8 @@ rax-content-system/
 ├── .github/workflows/tests.yml  # pruebas en Python 3.11, 3.12 y 3.13
 ├── docs/
 │   ├── README.md                # índice de la documentación
-│   ├── reports/0.7.0.md         # reporte visual de la 0.7.0, en inglés
-│   └── tutorial/                # 14 capítulos y archivos de práctica INVENTADOS
+│   ├── reports/                 # reporte visual de cada versión (0.7.0, 0.8.0), en inglés
+│   └── tutorial/                # 15 capítulos y archivos de práctica INVENTADOS
 ├── raxcs/
 │   ├── __main__.py              # CLI: raxcs <comando> (o python -m raxcs)
 │   ├── config.py                # busca y valida config.toml, resuelve rutas
@@ -956,13 +1042,15 @@ rax-content-system/
 │   ├── studio.py                # lee la Investigación copiada de Studio y la guarda con fecha
 │   ├── idiomas.py               # pares inglés-español, traducción, validación y lectura entre mercados
 │   ├── cache.py                 # caché de consultas con su fecha real y el ahorro contado
+│   ├── conocimiento.py          # base de conocimiento: confianza, filtros, vigilancia de fuentes y secciones
+│   ├── saber/youtube.toml       # los datos, con fuente, fecha, transferencia y límites
 │   ├── platforms/
 │   │   └── __init__.py          # Platform y REGISTRY (YouTube lista; otras pendientes)
 │   └── templates/
 │       ├── config.example.toml  # lo copia `raxcs init`
 │       └── proyecto/project.toml  # lo copian `raxcs init` y `raxcs new`
 └── tests/
-    ├── test_raxcs.py            # 166 pruebas
+    ├── test_raxcs.py            # 186 pruebas
     └── fixtures/                # CSV INVENTADOS, solo para pruebas
 ```
 
@@ -974,7 +1062,7 @@ mi-canal/
 ├── projects/
 │   └── <video>/project.toml     # un proyecto por video
 ├── data/raxcs.db                # se crea al correr; también guarda la caché y tus pares
-└── output/                      # ideas.md, topics.md, investigacion.html, entre-mercados.md, dashboard.html
+└── output/                      # ideas.md, topics.md, investigacion.html, entre-mercados.md, conocimiento.md, dashboard.html
 ```
 
 El repositorio trae su `.gitignore`. Deja fuera `config.toml`, `data/`, `output/`, `projects/`, las bases de datos, las grabaciones (mp4, mov, mkv, wav, mp3, m4a, flac, aac), las carpetas de voces y los `*.segments.json` y `*.cuts.json`. Así tus métricas, tus videos y tu voz no se suben por error.
@@ -1021,6 +1109,7 @@ raxcs doctor                                  # revisa Python, config, base de d
 | `[sources]` | Canales de YouTube de referencia (la lista empieza vacía), búsquedas de HN y GitHub, tus CSV |
 | `[topics]` | Temas a vigilar: nombre = título exacto del artículo en Wikipedia en español |
 | `[idiomas]` | `principal = "es"` y `otros = ["en"]` (por ahora, solo esa pareja); `investigar` = idiomas por defecto de `investigar`; `region_en` = país de la oferta en inglés (vacío = sin país); `[idiomas.pares]` = tus pares confirmados, `"inglés" = "español"` |
+| `[conocimiento]` | `archivo` = tu copia de la base (`raxcs conocimiento --copiar`); vacío = la que trae raxcs |
 | `[mix]` | `evergreen_share = 0.8`, `slate_size` |
 | `[scoring]` | Pesos y vidas medias; `use_embeddings` |
 | `[shorts]` | `hook_words`, palabras extra que hacen buen gancho en tu nicho |
@@ -1069,6 +1158,7 @@ Donde dice `<proyecto>` puedes poner el nombre de una carpeta en `projects/`, la
 | `dashboard` | `<csv> [--period A..B] [--experiments csv] [--out html]` | Importa métricas y genera el panel |
 | `horas` | `[<proyecto> <etapa> <horas>] [--terminado]` | Registra horas reales; sin argumentos muestra el resumen. Etapas: `ideas, guion, grabacion, edicion, miniatura, publicacion, shorts, analisis` |
 | `goal` | `[--csv studio.csv [--period A..B]] [--target n] [--v ...] [--per-month ...] [--growth %] [--hours-week n] [--escenarios]` | Proyección declarada hacia la meta. `--period` dice qué rango exportaste, para medir `v` bien |
+| `conocimiento` | `[--tema texto] [--aplica brief\|publish\|evergreen\|…] [--plataforma youtube\|tiktok\|…] [--tipo oficial\|…] [--revisar-fuentes] [--marcar-revisado FUENTE] [--nota texto] [--guardadas paginas.json] [--offline] [--sin-cache] [--copiar archivo.toml] [--hoy AAAA-MM-DD]` | Lo que se sabe de cómo recomienda YouTube, con fuente, fecha y confianza → `output/conocimiento.md`. Filtra por tema, comando, plataforma o tipo. `--revisar-fuentes` compara las páginas oficiales y el blog con la copia anterior (con `--offline`, desde `--guardadas`); `--marcar-revisado` cierra los cambios de una fuente; `--copiar` hace tu copia editable |
 | `platforms` | | Estado de cada plataforma |
 
 **Códigos de salida:** `0` si todo salió bien, `2` si hay un error que puedes corregir (archivo que falta, TOML inválido, columna desconocida). El error sale en una sola línea, sin traza de Python.
@@ -1167,7 +1257,7 @@ Usa solo tu propia voz, o una voz con permiso escrito de su dueño.
 python -m unittest discover -s tests -t .
 ```
 
-Hay 166 pruebas. No usan internet: trabajan con los datos inventados de `tests/fixtures/`. Las que usan ffmpeg se saltan si no está instalado. GitHub Actions las corre en Python 3.11, 3.12 y 3.13 en cada push.
+Hay 186 pruebas. No usan internet: trabajan con los datos inventados de `tests/fixtures/`. Las que usan ffmpeg se saltan si no está instalado. GitHub Actions las corre en Python 3.11, 3.12 y 3.13 en cada push.
 
 **Qué cubren:**
 - Puntaje y selección, con y sin fecha.
@@ -1183,10 +1273,11 @@ Hay 166 pruebas. No usan internet: trabajan con los datos inventados de `tests/f
 - Subtítulos quemados con rutas que tienen espacios, en videos y en Shorts verticales.
 - Videos atípicos: mediana del canal, suscriptores, recientes y evergreen, "sin dato" con su motivo; oferta, señales y audiencia; la clave de la API nunca sale en pantalla.
 - Dos idiomas: el orden de la traducción, un par tuyo que nunca se rebaja, la validación con variantes, "sin validar" cuando el autocompletar no responde, las búsquedas de tu audiencia aunque no tengan traducción, y la regla entre mercados con "sin dato" cuando falta un lado.
+- Base de conocimiento: el archivo valida; cada dato tiene fuente con fecha; las oficiales son solo de YouTube; otra plataforma nunca es transferencia directa; citas de 15 palabras o menos; la regla de confianza en cada caso; filtros; fuentes viejas por fecha; un script que cambia no cuenta como cambio; detección de un párrafo nuevo y de una entrada relevante del blog; `--marcar-revisado`; tu copia con `--copiar`; las secciones del brief y el paquete; el aviso de mayúsculas.
 - Caché: reusa dentro del plazo, descarga de nuevo al vencer o con `--sin-cache`, cuenta la cuota ahorrada y nunca guarda la clave de la API.
 - Timecode, EDL de cortes, EDL de marcadores y subtítulos movidos para Resolve.
 - Modelo de la meta.
-- La CLI completa en una carpeta temporal: `init`, `doctor`, `new`, `ideas`, `outliers`, `investigar` (también en dos idiomas), `pares`, `brief`, `publish`, `horas`, `goal`, `platforms`.
+- La CLI completa en una carpeta temporal: `init`, `doctor`, `new`, `ideas`, `outliers`, `investigar` (también en dos idiomas), `pares`, `conocimiento`, `brief`, `publish`, `horas`, `goal`, `platforms`.
 - Los errores: archivo que falta, TOML inválido o columna desconocida terminan con código 2 y un mensaje claro.
 - La documentación: cada comando y cada opción aparecen en el tutorial y en la tabla de comandos, ningún enlace está roto, y los comandos del tutorial corren con los archivos de práctica y dan las salidas que muestra.
 
@@ -1222,6 +1313,10 @@ Hay 166 pruebas. No usan internet: trabajan con los datos inventados de `tests/f
 - **Una traducción puede no ser como se busca en español.** Por eso cada término se valida en el autocompletar, y lo dudoso sale "sin validar". El autocompletar dice que una frase se busca, no cuánto.
 - **La traducción automática no se probó instalada.** Argos Translate es opcional y pesado; las pruebas la simulan. Por ahora solo se admite la pareja español (principal) e inglés.
 - **La caché devuelve datos de hasta 7 días.** Cada fuente dice la fecha real de su descarga; si necesitas lo de hoy, usa `--sin-cache`.
+- **La base de conocimiento no es el algoritmo.** El sistema de recomendaciones de YouTube no es público: la base guarda lo que YouTube declaró y lo que midieron estudios. Los papers de YouTube son de 2016 y 2019, y las páginas de ayuda no tienen fecha.
+- **Una página puede salir como cambiada sin cambiar su contenido** si YouTube cambia su diseño. Lee el cambio antes de tocar la base.
+- **La vigilancia es limitada.** Solo se vigilan cuatro páginas del Centro de ayuda en inglés y el RSS del blog. Las palabras que marcan una entrada del blog como relevante están en inglés. El canal Creator Insider no se vigila porque no tiene un feed verificado.
+- **Algunos estudios son preprints** (sin revisión por pares todavía) y salen con confianza media o baja. Del artículo de Bärtl (2018), de pago, solo se usó su resumen público.
 - **Pesos y umbrales iniciales.** Los pesos del puntaje, las vidas medias y los umbrales son decisiones de diseño hasta que se recalibren con tus resultados.
 
 ---
@@ -1242,6 +1337,7 @@ Hay 166 pruebas. No usan internet: trabajan con los datos inventados de `tests/f
 - [x] Importar lo que copias de la pestaña Investigación de Studio a un CSV local con fecha
 - [x] Volumen parejo y subtítulos quemados con ffmpeg
 - [x] Investigación en español e inglés a la vez, con pares de términos validados y caché de consultas
+- [x] Base de conocimiento de YouTube con fuente, fecha y confianza, vigilancia de las fuentes oficiales y secciones en brief, publish y evergreen
 - [ ] Probar las fuentes de internet y la importación en Resolve con un video real
 - [ ] Confirmar los alias de columnas con exportaciones reales de Studio
 - [ ] Probar la traducción automática instalada y medir los tokens del prompt en inglés con Ollama
@@ -1256,11 +1352,13 @@ Hay 166 pruebas. No usan internet: trabajan con los datos inventados de `tests/f
 - [ ] Recorte vertical que siga a la persona en pantalla
 - [ ] Plantillas de Fusion o Manim para títulos y gráficas
 - [ ] Doblaje a otros idiomas, si los datos de la audiencia lo justifican
+- [ ] Vigilar las páginas de ayuda en español y otras fuentes oficiales con un feed verificado
 
 ## 18. Privacidad y costos
 
 - **Todo corre en tu computadora.** `raxcs` no sube, no publica y no se conecta a ninguna cuenta: tú decides qué subes. La clave opcional de la YouTube Data API solo lee datos públicos y vive en tu variable de entorno.
-- **La caché y tus pares también son privados.** Viven en `data/raxcs.db`, en tu computadora.
+- **La caché y tus pares también son privados.** Viven en `data/raxcs.db`, en tu computadora. Lo mismo las copias de las páginas públicas de YouTube que guarda `raxcs conocimiento --revisar-fuentes` para comparar.
+- **La base de conocimiento solo lee páginas públicas.** No usa tu cuenta ni manda nada tuyo; se identifica como una herramienta de investigación personal.
 - **Tus datos no van al repositorio.** `config.toml`, `data/`, `output/`, `projects/`, tus grabaciones y tus voces están en el `.gitignore` que trae el repositorio.
 - **Costo: US$0** con tu voz, las fuentes públicas y DaVinci Resolve gratis. Los servicios de pago (voz sintética comercial, Resolve Studio) son opcionales.
 

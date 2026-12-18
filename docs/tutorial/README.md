@@ -23,6 +23,7 @@ Cada capítulo tiene dos partes:
 | 12 | [Horas y meta de vistas](12-meta-y-horas.md) | `horas`, `goal` | 10 min |
 | 13 | [Tu rutina semanal](13-rutina-semanal.md) | todos | 5 min |
 | 14 | [Solución de problemas](14-problemas.md) | | consulta |
+| 15 | [Lo que se sabe de cómo recomienda YouTube](15-conocimiento.md) | `conocimiento` | 15 min |
 
 **Antes de empezar:** el sistema no publica nada ni se conecta a tus cuentas. Todo lo que hace queda en archivos de tu computadora, y tú decides qué subes a YouTube.
 

@@ -14,6 +14,7 @@ Todo lo que hay aquí es inventado y lleva "[EJEMPLO]" en los títulos: no son m
 | `busqueda.json` | Investigación: la oferta de un término, como la guarda la API |
 | `audiencia.csv` | Investigación: búsquedas de tu audiencia copiadas de Studio |
 | `sugerencias-bilingue.json`, `busqueda-bilingue.json` | Investigación en dos idiomas: sugerencias y oferta en español y en inglés (las claves en inglés terminan en `[en]`) |
+| `fuentes-antes.json`, `fuentes-despues.json` | Copias inventadas de las páginas oficiales vigiladas y del blog de YouTube, antes y después de un cambio, para practicar `raxcs conocimiento --revisar-fuentes` sin internet (capítulo 15) |
 | `studio-investigacion.txt` | Investigación: la página de Investigación de Studio copiada y pegada, para `studio-import` |
 | `grabacion.segments.json` | Capítulos, Resolve y Shorts: una transcripción como la que da `raxcs transcribe` |
 | `studio.csv` | Métricas y meta: una exportación de YouTube Studio |

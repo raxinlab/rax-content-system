@@ -71,6 +71,10 @@ def validate(p: dict, description: str) -> list[str]:
             errs.append(f"Título de {len(t)} caracteres (máximo {LIMITS['title_max']}): {t[:40]}…")
         if "<" in t or ">" in t:
             errs.append(f"YouTube no acepta < ni > en el título: {t[:40]}")
+        letters = [c for c in t if c.isalpha()]
+        if len(letters) >= 10 and sum(c.isupper() for c in letters) / len(letters) > 0.6:
+            errs.append(f"Título casi todo en MAYÚSCULAS: {t[:40]}. YouTube pide evitarlo "
+                        "(raxcs conocimiento --tema mayusculas)")
     if len(description) > LIMITS["description_max"]:
         errs.append(f"Descripción de {len(description)} caracteres (máximo {LIMITS['description_max']})")
     if "<" in description or ">" in description:
@@ -117,7 +121,8 @@ def shorts_section(shorts: list[dict], long_title: str) -> tuple[list[str], list
     return lines, errs
 
 
-def build_pack(p: dict, chapters_txt: str = "", shorts: list[dict] | None = None) -> tuple[str, list[str]]:
+def build_pack(p: dict, chapters_txt: str = "", shorts: list[dict] | None = None,
+               saber: list[str] | None = None) -> tuple[str, list[str]]:
     v = p["video"]
     desc = build_description(p, chapters_txt)
     errs = validate(p, desc)
@@ -141,6 +146,7 @@ def build_pack(p: dict, chapters_txt: str = "", shorts: list[dict] | None = None
               f"- **Idioma del video:** {v.get('language', 'Español')}",
               "- **Subtítulos:** sube el .srt revisado (no confíes solo en los automáticos)", ""]
     lines += s_lines
+    lines += list(saber or [])
     lines += ["## Después de publicar", "",
               "- [ ] Fijar el comentario con la pregunta del cierre",
               "- [ ] Exportar el CSV de Studio a las 48 horas y correr `raxcs dashboard`",

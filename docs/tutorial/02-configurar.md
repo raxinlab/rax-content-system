@@ -79,6 +79,13 @@ region_en = ""                          # país para la búsqueda en inglés, po
 
 Por ahora solo admite español como idioma principal e inglés como segundo. Los pares que pones aquí cuentan como confirmados por ti.
 
+**`[conocimiento]`** dice qué base de conocimiento usar. Vacío = la que trae raxcs. Si haces tu propia copia (capítulo 15), pon aquí su ruta:
+
+```toml
+[conocimiento]
+archivo = "mi-conocimiento.toml"
+```
+
 **`[evergreen]`** dice cuándo un video cuenta como evergreen: edad mínima, cuánto debe rendir y qué tan estable debe ser su tema. Los valores son ajustes iniciales (capítulo 5).
 
 **`[shorts]`**: `hook_words` son palabras que hacen buen gancho en tu nicho; ayudan a elegir los candidatos a Shorts (capítulo 9).

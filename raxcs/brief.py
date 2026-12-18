@@ -96,7 +96,8 @@ def _fmt(sec: float) -> str:
     return f"{sec // 60}:{sec % 60:02d}"
 
 
-def brief_markdown(p: dict) -> str:
+def brief_markdown(p: dict, saber: list[str] | None = None) -> str:
+    """saber: lines from conocimiento.seccion(); empty when nothing applies."""
     v = p["video"]
     out = [f"# Brief: {v['working_title']}", "",
            f"**Tipo:** {v.get('kind', 'evergreen')} · **Duración objetivo:** {v.get('target_minutes', 10)} min · "
@@ -117,6 +118,7 @@ def brief_markdown(p: dict) -> str:
     srcs = p.get("sources", [])
     if srcs:
         out += ["## Fuentes a citar", ""] + [f"- [{s['label']}]({s['url']})" for s in srcs] + [""]
+    out += list(saber or [])
     out += ["## Lista antes de grabar", "",
             "- [ ] Cada dato del guion tiene fuente abierta y leída",
             "- [ ] Los ejemplos con personas o negocios son inventados y se dice en pantalla",

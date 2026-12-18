@@ -21,7 +21,10 @@ Paquete en /ruta/mi-canal/projects/busqueda-binaria/upload_pack.md (no se sube n
 - **Etiquetas.**
 - **Atributos de Studio:** si debes marcar "Uso de IA", contenido para niños, idioma y subtítulos.
 - **Shorts:** cada candidato con su tramo y cómo empieza.
+- **Lo que se sabe antes de subir:** hasta 5 datos de la base de conocimiento que aplican a la subida, con su fuente (capítulo 15).
 - **Después de publicar:** qué hacer a las 48 horas.
+
+Si un título está casi todo en mayúsculas, sale en **Corrige antes de subir**: YouTube pide evitarlo (`raxcs conocimiento --tema mayusculas`).
 
 Un trozo de la práctica:
 

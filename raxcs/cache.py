@@ -21,7 +21,7 @@ from datetime import datetime, timedelta, timezone
 from .db import now_iso
 
 # Days an answer stays fresh, per kind of source.
-TTL_DAYS = {"autocompletar": 7, "youtube_api": 3, "wikipedia": 1, "wikipedia_enlaces": 30}
+TTL_DAYS = {"autocompletar": 7, "youtube_api": 3, "wikipedia": 1, "wikipedia_enlaces": 30, "fuentes": 1}
 QUOTA = {"search": 100, "videos": 1, "channels": 1}
 
 _con: sqlite3.Connection | None = None

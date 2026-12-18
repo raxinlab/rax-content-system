@@ -10,8 +10,8 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import (__version__, analytics, brief, cache, evergreen, goal, idiomas, ideas, media, outliers, publish, research,
-               signals, studio)
+from . import (__version__, analytics, brief, cache, conocimiento, evergreen, goal, idiomas, ideas, media, outliers, publish,
+               research, signals, studio)
 from .config import data_dir, load_config, out_dir, resolve_path, template_text, validate_config
 from .db import connect, file_ref, history, now_iso, record, snapshot, upsert_ideas
 from .errors import UserError
@@ -346,7 +346,9 @@ def cmd_evergreen(a, cfg):
     declared = evergreen.declared_share(_projects_dir(cfg))
     out = out_dir(cfg)
     (out / "evergreen.md").write_text(
-        evergreen.to_markdown(results, s, target, declared, sources, a.top, topic_rows), encoding="utf-8")
+        evergreen.to_markdown(results, s, target, declared, sources, a.top, topic_rows,
+                              saber=conocimiento.seccion(_kb(cfg), "evergreen", now or datetime.now(timezone.utc),
+                                                         "En qué se apoyan los criterios")), encoding="utf-8")
     by = evergreen.share_by_channel(results)
     for ch, sh in by.items():
         print(f"Evergreen medido en {ch or 'sin canal'}: {sh['evergreen']} de {sh['judged']} videos de "
@@ -622,7 +624,9 @@ def cmd_brief(a, cfg):
     p = brief.load_project(_project_path(cfg, a.project))
     d = Path(p["_dir"])
     niche = cfg.get("niche", {}).get("description", "")
-    (d / "brief.md").write_text(brief.brief_markdown(p), encoding="utf-8")
+    saber = conocimiento.seccion(_kb(cfg), "brief", datetime.now(timezone.utc),
+                                 "Lo que se sabe de cómo recomienda YouTube", p["video"].get("kind", "evergreen"))
+    (d / "brief.md").write_text(brief.brief_markdown(p, saber), encoding="utf-8")
     (d / "prompt.txt").write_text(brief.llm_prompt(p, niche, a.prompt_lang), encoding="utf-8")
     print(f"Brief en {d / 'brief.md'}; prompt para un modelo en {d / 'prompt.txt'} "
           f"(instrucciones en {'inglés' if a.prompt_lang == 'en' else 'español'}, respuesta en el idioma del video)")
@@ -791,7 +795,9 @@ def cmd_publish(a, cfg):
     p = brief.load_project(_project_path(cfg, a.project))
     d = Path(p["_dir"])
     ch_file = d / "chapters.txt"
-    pack, errs = publish.build_pack(p, ch_file.read_text(encoding="utf-8") if ch_file.exists() else "")
+    saber = conocimiento.seccion(_kb(cfg), "publish", datetime.now(timezone.utc),
+                                 "Lo que se sabe antes de subir", p["video"].get("kind", "evergreen"))
+    pack, errs = publish.build_pack(p, ch_file.read_text(encoding="utf-8") if ch_file.exists() else "", saber=saber)
     (d / "upload_pack.md").write_text(pack, encoding="utf-8")
     print(f"Paquete en {d / 'upload_pack.md'} (no se sube nada).")
     for e in errs:
@@ -916,6 +922,73 @@ def cmd_horas(a, cfg):
         con.commit()
     total = con.execute("SELECT SUM(value) FROM metrics WHERE metric='horas_trabajo' AND entity=?", (a.project,)).fetchone()[0]
     print(f"{a.horas:g} h en {a.etapa}. Total de {a.project}: {total:g} h{' (terminado)' if a.terminado else ''}")
+
+
+def _kb(cfg):
+    """The knowledge base: the file in [conocimiento] archivo of config.toml, or the one that ships with raxcs."""
+    path = cfg.get("conocimiento", {}).get("archivo")
+    return conocimiento.load(resolve_path(cfg, path) if path else None)
+
+
+def cmd_conocimiento(a, cfg):
+    if a.copiar:
+        dest = Path(a.copiar)
+        if dest.exists():
+            raise UserError(f"Ya existe {dest}; no lo reemplazo")
+        dest.write_text(conocimiento.DATA.read_text(encoding="utf-8"), encoding="utf-8")
+        print(f"Copia en {dest}. Para que raxcs use tu copia, pon en config.toml:\n"
+              f"  [conocimiento]\n  archivo = \"{dest.as_posix()}\"")
+        return
+    kb = _kb(cfg)
+    hoy = _hoy(a) or datetime.now(timezone.utc)
+    now = hoy.replace(microsecond=0).isoformat() if a.hoy else now_iso()
+    con = _db(cfg)
+    if a.marcar_revisado:
+        n = conocimiento.marcar_revisado(con, kb, a.marcar_revisado, now, a.nota)
+        print(f"{a.marcar_revisado}: leída de nuevo el {now[:10]}. "
+              f"{n} cambio{'s' if n != 1 else ''} cerrado{'s' if n != 1 else ''}.")
+    if a.revisar_fuentes:
+        if a.guardadas:
+            with open(a.guardadas, encoding="utf-8") as fh:
+                pages = json.load(fh)
+
+            def getter(url):
+                if url not in pages:
+                    raise LookupError("no está en el archivo guardado")
+                return pages[url]
+        elif a.offline:
+            raise UserError("--revisar-fuentes --offline necesita --guardadas con las páginas guardadas")
+        else:
+            cache.enable(con, a.sin_cache)
+
+            def getter(url):
+                return cache.fetch(url, "fuentes", conocimiento.descargar)[0]
+        labels = {"linea_base": "primera vez", "sin_cambios": "sin cambios", "cambio": "CAMBIÓ", "sin_dato": "sin dato"}
+        print("Fuentes oficiales vigiladas:")
+        for r in conocimiento.revisar_fuentes(con, kb, getter, now):
+            print(f"  {r['fuente']}: {labels[r['estado']]}. {r['detalle']}")
+        if not a.guardadas and cache.summary():
+            print(cache.summary())
+    revisadas = conocimiento.revisiones(con)
+    cambios = conocimiento.pendientes(con)
+    out = out_dir(cfg)
+    (out / "conocimiento.md").write_text(conocimiento.to_markdown(kb, hoy, revisadas, cambios), encoding="utf-8")
+    if any([a.tema, a.aplica, a.plataforma, a.tipo]):
+        rows = conocimiento.filtrar(kb, a.tema, a.aplica, a.plataforma, a.tipo)
+        print(f"{len(rows)} dato{'s' if len(rows) != 1 else ''}:")
+        for d in rows:
+            f = kb["fuentes"][d["fuente"]]
+            lvl, _ = conocimiento.confianza(d, f, hoy)
+            print(f"- [{lvl} · {d['transferencia']}] {d['id']}: {d['afirmacion']} ({conocimiento.cita_corta(f)})")
+    elif not (a.marcar_revisado or a.revisar_fuentes):
+        r = conocimiento.resumen(kb, hoy)
+        plats = ", ".join(f"{k} {v}" for k, v in r["plataformas"].items())
+        print(f"Base de conocimiento {kb['version']}: {len(kb['datos'])} datos de {len(kb['fuentes'])} fuentes ({plats}).")
+        print("Confianza: " + " · ".join(f"{k} {r['niveles'][k]}" for k in reversed(conocimiento.NIVELES)) + ".")
+    stale = conocimiento.por_revisar(kb, hoy, revisadas)
+    print(f"Cambios por revisar: {len(cambios)}." + (" Léelos en output/conocimiento.md." if cambios else ""))
+    print("Fuentes para leer de nuevo: " + (", ".join(f"{fid} ({d} días)" for fid, d in stale) or "ninguna") + ".")
+    print(f"Todo, con fuentes y tensiones, en {out / 'conocimiento.md'}")
 
 
 def cmd_platforms(a, cfg):
@@ -1107,6 +1180,22 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("horas", nargs="?", type=float)
     s.add_argument("--terminado", action="store_true", help="marca el video como terminado")
     s.set_defaults(fn=cmd_horas)
+
+    s = sub.add_parser("conocimiento", help="lo que se sabe de cómo recomienda YouTube, con fuente, fecha y confianza")
+    s.add_argument("--tema", help="busca un texto en los datos (sin importar tildes)")
+    s.add_argument("--aplica", choices=list(conocimiento.USOS), help="solo los datos que usa ese comando")
+    s.add_argument("--plataforma", help="youtube, tiktok, netflix…")
+    s.add_argument("--tipo", choices=list(conocimiento.TIPOS), help="oficial, investigación de YouTube o estudio")
+    s.add_argument("--revisar-fuentes", action="store_true",
+                   help="compara las páginas oficiales y el blog con la copia anterior y marca lo nuevo para revisar")
+    s.add_argument("--marcar-revisado", metavar="FUENTE", help="anota que leíste esa fuente hoy y cierra sus cambios")
+    s.add_argument("--nota", help="con --marcar-revisado: qué cambiaste en la base, o por qué nada")
+    s.add_argument("--guardadas", help="JSON {url: contenido} para revisar sin internet")
+    s.add_argument("--offline", action="store_true", help="sin internet (necesita --guardadas para revisar fuentes)")
+    s.add_argument("--sin-cache", action="store_true", help="descarga las fuentes de nuevo aunque se leyeran hoy")
+    s.add_argument("--copiar", metavar="ARCHIVO", help="copia la base a un archivo tuyo para editarla")
+    s.add_argument("--hoy", help="calcula edades como si hoy fuera esta fecha (AAAA-MM-DD)")
+    s.set_defaults(fn=cmd_conocimiento)
 
     s = sub.add_parser("platforms", help="plataformas disponibles y su estado")
     s.set_defaults(fn=cmd_platforms)

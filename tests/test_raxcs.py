@@ -19,7 +19,7 @@ from pathlib import Path
 
 from unittest import mock
 
-from raxcs import (analytics, brief, cache, config, db, evergreen, goal, idiomas, ideas, media, outliers, publish, research,
+from raxcs import (analytics, brief, cache, conocimiento, config, db, evergreen, goal, idiomas, ideas, media, outliers, publish, research,
                    resolve, signals, studio)
 from raxcs.__main__ import main
 from raxcs.errors import UserError
@@ -861,6 +861,186 @@ class TestCLIMedia(Workspace):
         self.assertIn("no tiene video", err)
 
 
+
+# ---------------------------------------------------------------- knowledge base
+
+HOY = datetime(2026, 12, 18, tzinfo=timezone.utc)
+
+
+class TestConocimiento(unittest.TestCase):
+    def setUp(self):
+        self.kb = conocimiento.load()
+
+    def test_packaged_file_is_valid(self):
+        self.assertEqual(conocimiento.validate(self.kb), [])
+        self.assertGreaterEqual(len(self.kb["datos"]), 30)
+
+    def test_every_entry_has_a_dated_source(self):
+        for d in self.kb["datos"]:
+            f = self.kb["fuentes"][d["fuente"]]
+            self.assertTrue(f["url"].startswith("https://"), d["id"])
+            self.assertTrue(f["fecha"], d["id"])
+            self.assertTrue(d["limites"].strip(), d["id"])
+
+    def test_official_sources_are_youtube_only(self):
+        for fid, f in self.kb["fuentes"].items():
+            if f["tipo"] == "oficial":
+                self.assertEqual(f["plataforma"], "youtube", fid)
+
+    def test_other_platforms_never_direct(self):
+        for d in self.kb["datos"]:
+            if self.kb["fuentes"][d["fuente"]]["plataforma"] != "youtube":
+                self.assertNotEqual(d["transferencia"], "directa", d["id"])
+
+    def test_quotes_are_short(self):
+        for d in self.kb["datos"]:
+            self.assertLessEqual(len(d.get("cita", "").split()), 15, d["id"])
+
+    def test_confidence_rule(self):
+        def f(ev, fecha="2024-01", plat="youtube"):
+            return {"evidencia": ev, "fecha": fecha, "plataforma": plat}
+        conf = conocimiento.confianza
+        self.assertEqual(conf({"transferencia": "directa"}, f("oficial"), HOY)[0], "alta")
+        self.assertEqual(conf({"transferencia": "directa"}, f("preprint"), HOY)[0], "media")
+        self.assertEqual(conf({"transferencia": "probable"}, f("revisado por pares"), HOY)[0], "media")
+        self.assertEqual(conf({"transferencia": "directa"}, f("revisado por pares", "2016-09"), HOY)[0], "media")
+        self.assertEqual(conf({"transferencia": "probable"}, f("preprint", "2012-08"), HOY)[0], "baja")
+        self.assertEqual(conf({"transferencia": "incierta"}, f("revisado por pares", plat="tiktok"), HOY)[0], "baja")
+        lvl, why = conf({"transferencia": "directa"}, f("oficial", "sin fecha"), HOY)
+        self.assertEqual(lvl, "alta")
+        self.assertIn("la página no tiene fecha", why)
+        self.assertIn("de hace más de 5 años (2016)",
+                      conf({"transferencia": "directa"}, f("revisado por pares", "2016-09"), HOY)[1])
+
+    def test_summary_counts(self):
+        r = conocimiento.resumen(self.kb, HOY)
+        self.assertEqual(sum(r["niveles"].values()), len(self.kb["datos"]))
+        self.assertEqual(sum(r["plataformas"].values()), len(self.kb["datos"]))
+
+    def test_validate_catches_bad_entries(self):
+        kb = conocimiento.load()
+        kb["fuentes"]["x"] = {"tipo": "oficial", "plataforma": "tiktok", "titulo": "t", "url": "http://x",
+                              "fecha": "ayer", "evidencia": "blog", "revisado": "2026-12-18"}
+        kb["datos"].append({"id": "y", "fuente": "nada", "afirmacion": "a", "uso": "u", "limites": "l",
+                            "transferencia": "segura", "aplica": ["tv"], "cita": " ".join(["w"] * 16),
+                            "cuando": "siempre", "tension": [{"con": "nadie", "por": "p"}]})
+        kb["datos"].append(dict(kb["datos"][0], id="z", fuente="boeker-2022", transferencia="directa"))
+        errs = "\n".join(conocimiento.validate(kb))
+        for text in ("no es de YouTube", "url https", "evidencia 'blog'", "AAAA-MM-DD", "fuente que no existe",
+                     "transferencia 'segura'", "aplica a algo desconocido", "15 palabras", "cuando 'siempre'",
+                     "no puede transferirse de forma directa", "tensión con un dato que no existe"):
+            self.assertIn(text, errs)
+
+    def test_filters(self):
+        self.assertEqual({d["id"] for d in conocimiento.filtrar(self.kb, tema="MAYÚSCULAS")},
+                         {"titulos-y-mayusculas", "lo-que-controla-el-creador"})
+        tiktok = conocimiento.filtrar(self.kb, plataforma="tiktok")
+        self.assertEqual(len(tiktok), 2)
+        self.assertTrue(all(d["transferencia"] == "incierta" for d in tiktok))
+        self.assertTrue(all("publish" in d["aplica"] for d in conocimiento.filtrar(self.kb, aplica="publish")))
+
+    def test_lines_for_a_command(self):
+        lines = conocimiento.lineas_para(self.kb, "publish", HOY)
+        shown = [ln for ln in lines if ln.startswith("- ") and not ln.startswith("- … y")]
+        self.assertEqual(len(shown), conocimiento.MAX_LINEAS)
+        self.assertTrue(all("_(baja;" not in ln for ln in shown))
+        self.assertTrue(shown[0].endswith(")_") and "_(alta;" in shown[0])
+        self.assertIn("raxcs conocimiento --aplica publish", lines[-1])
+
+    def test_trend_only_entry_skipped_for_evergreen(self):
+        ev = "\n".join(conocimiento.lineas_para(self.kb, "brief", HOY, "evergreen"))
+        tr = "\n".join(conocimiento.lineas_para(self.kb, "brief", HOY, "trend"))
+        self.assertNotEqual(ev, tr)
+
+    def test_stale_sources(self):
+        self.assertEqual(conocimiento.por_revisar(self.kb, HOY, {}), [])
+        later = datetime(2027, 7, 1, tzinfo=timezone.utc)
+        stale = dict(conocimiento.por_revisar(self.kb, later, {}))
+        self.assertIn("yt-ayuda-saber", stale)
+        self.assertNotIn("covington-2016", stale)
+        stale = dict(conocimiento.por_revisar(self.kb, later, {"yt-ayuda-saber": "2027-06-01"}))
+        self.assertNotIn("yt-ayuda-saber", stale)
+
+    def test_page_text_ignores_scripts(self):
+        a = conocimiento.texto_de_pagina("<p>Hola</p><script>var t=1</script><div>Mundo</div>")
+        b = conocimiento.texto_de_pagina("<p>Hola</p><script>var t=2</script><div>Mundo</div>")
+        self.assertEqual(a, ["Hola", "Mundo"])
+        self.assertEqual(a, b)
+
+    def test_feed_rss_and_atom(self):
+        rss = "<rss><channel><item><title>A</title><link>https://x/a</link><guid>1</guid></item></channel></rss>"
+        atom = ('<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>B</title><id>2</id>'
+                '<link href="https://x/b"/></entry></feed>')
+        self.assertEqual(conocimiento.leer_feed(rss)[0]["titulo"], "A")
+        self.assertEqual(conocimiento.leer_feed(atom)[0]["titulo"], "B")
+
+
+class TestCLIConocimiento(Workspace):
+    def test_change_detection_and_review(self):
+        P = PRACTICA
+        rc, out, err = self.cli("conocimiento", "--revisar-fuentes", "--offline", "--guardadas", P / "fuentes-antes.json",
+                                "--hoy", "2026-12-18")
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(out.count("primera vez"), 5)
+        rc, out, err = self.cli("conocimiento", "--revisar-fuentes", "--offline", "--guardadas", P / "fuentes-despues.json",
+                                "--hoy", "2026-12-19")
+        self.assertEqual(rc, 0, err)
+        self.assertIn("yt-ayuda-saber: CAMBIÓ", out)
+        self.assertIn("yt-ayuda-sistema: sin cambios", out)
+        self.assertIn("2 entradas nuevas, 1 sobre temas de la base", out)
+        self.assertIn("Cambios por revisar: 2.", out)
+        md = (self.d / "output" / "conocimiento.md").read_text(encoding="utf-8")
+        self.assertIn("[EJEMPLO] How recommendations treat new creators", md)
+        self.assertNotIn("[EJEMPLO] Una entrada nueva sobre conciertos", md)
+        rc, out, err = self.cli("conocimiento", "--marcar-revisado", "yt-ayuda-saber", "--nota", "leída", "--hoy", "2026-12-19")
+        self.assertEqual(rc, 0, err)
+        self.assertIn("1 cambio cerrado", out)
+        self.assertIn("Cambios por revisar: 1.", out)
+
+    def test_errors(self):
+        rc, _, err = self.cli("conocimiento", "--marcar-revisado", "no-existe")
+        self.assertEqual(rc, 2)
+        self.assertIn("no-existe", err)
+        rc, _, err = self.cli("conocimiento", "--revisar-fuentes", "--offline")
+        self.assertEqual(rc, 2)
+        self.assertIn("--guardadas", err)
+
+    def test_copy_and_use_own_file(self):
+        dest = self.d / "mi-saber.toml"
+        rc, out, err = self.cli("conocimiento", "--copiar", dest)
+        self.assertEqual(rc, 0, err)
+        self.assertIn("[conocimiento]", out)
+        rc, _, err = self.cli("conocimiento", "--copiar", dest)
+        self.assertEqual(rc, 2)
+        text = dest.read_text(encoding="utf-8").replace('version = "2026-12-18"', 'version = "mi-copia"')
+        dest.write_text(text, encoding="utf-8")
+        cfg = self.cfg.read_text(encoding="utf-8")
+        self.assertIn('archivo = ""', cfg)
+        self.cfg.write_text(cfg.replace('archivo = ""', f'archivo = "{dest.as_posix()}"', 1), encoding="utf-8")
+        rc, out, err = self.cli("conocimiento")
+        self.assertEqual(rc, 0, err)
+        self.assertIn("Base de conocimiento mi-copia", out)
+
+    def test_sections_in_brief_and_publish(self):
+        self.cli("new", "bb", "--title", "Búsqueda binaria")
+        rc, _, err = self.cli("brief", "bb")
+        self.assertEqual(rc, 0, err)
+        brief_md = (self.d / "projects" / "bb" / "brief.md").read_text(encoding="utf-8")
+        self.assertIn("Lo que se sabe de cómo recomienda YouTube", brief_md)
+        rc, _, err = self.cli("publish", "bb")
+        self.assertEqual(rc, 0, err)
+        pack = (self.d / "projects" / "bb" / "upload_pack.md").read_text(encoding="utf-8")
+        self.assertIn("Lo que se sabe antes de subir", pack)
+
+    def test_caps_title_warning(self):
+        p = brief.load_project(EXAMPLE)
+        p["video"]["title_options"] = ["BÚSQUEDA BINARIA EN 20 PASOS"]
+        errs = publish.validate(p, "desc")
+        self.assertTrue(any("MAYÚSCULAS" in e for e in errs))
+        p["video"]["title_options"] = ["Búsqueda binaria en 20 pasos con Python"]
+        self.assertFalse(any("MAYÚSCULAS" in e for e in publish.validate(p, "desc")))
+
+
 # ---------------------------------------------------------------- docs
 
 DOCS = ROOT / "docs"
@@ -1588,7 +1768,7 @@ class TestDocs(unittest.TestCase):
     def test_practice_files_are_marked_invented(self):
         for name in ("ideas.csv", "studio.csv", "experimentos.csv", "canal-ciencia.xml", "canal-chico.xml",
                      "suscriptores.csv", "sugerencias.json", "interes.json", "busqueda.json", "audiencia.csv", "sugerencias-bilingue.json",
-                     "busqueda-bilingue.json"):
+                     "busqueda-bilingue.json", "fuentes-antes.json", "fuentes-despues.json"):
             self.assertIn("[EJEMPLO]", (PRACTICA / name).read_text(encoding="utf-8"), name)
 
     def test_version_matches_tutorial(self):
@@ -1717,6 +1897,24 @@ class TestTutorialFlow(Workspace):
         self.ok("new", "busqueda-binaria", "--title", "Búsqueda binaria: 20 pasos para un millón")
         out = self.ok("brief", "busqueda-binaria", "--medir-prompts")
         self.assertIn(out.splitlines()[-1], self.chapter("06-guion.md"))
+
+    def test_knowledge_matches_chapter(self):
+        ch = self.chapter("15-conocimiento.md")
+        P = PRACTICA
+        for argv in (("conocimiento", "--hoy", "2026-12-18"),
+                     ("conocimiento", "--tema", "mayusculas", "--hoy", "2026-12-18"),
+                     ("conocimiento", "--revisar-fuentes", "--offline", "--guardadas", P / "fuentes-antes.json",
+                      "--hoy", "2026-12-18"),
+                     ("conocimiento", "--revisar-fuentes", "--offline", "--guardadas", P / "fuentes-despues.json",
+                      "--hoy", "2026-12-19"),
+                     ("conocimiento", "--marcar-revisado", "yt-ayuda-saber", "--nota", "agregué el párrafo nuevo",
+                      "--hoy", "2026-12-19"),
+                     ("conocimiento", "--hoy", "2027-07-01")):
+            out = self.ok(*argv)
+            for line in out.splitlines():
+                self.assertIn(line.split(str(self.d))[0].strip(), ch, f"{' '.join(map(str, argv))}: {line}")
+        for nivel, n in conocimiento.resumen(conocimiento.load(), HOY)["niveles"].items():
+            self.assertIn(f"{nivel} {n}", ch)
 
     def test_goal_without_data_matches_chapter(self):
         out = self.ok("goal")

@@ -2,6 +2,42 @@
 
 Los cambios de cada versión de `raxcs`, la más nueva primero. Las versiones siguen el formato MAYOR.MENOR.PARCHE.
 
+## 0.8.0 (18 de diciembre de 2026)
+
+Lo nuevo de esta versión, explicado parte por parte con diagramas: [reporte visual de la 0.8.0](docs/reports/0.8.0.md) (en inglés).
+
+**Por qué.** Se dicen muchas cosas sobre "el algoritmo de YouTube" y casi ninguna trae fuente. Esta versión guarda dentro del sistema lo que YouTube publicó sobre su sistema de recomendaciones y lo que midieron estudios serios, con su fuente, su fecha y qué tanto confiar en cada cosa, para que las decisiones del canal se apoyen en eso y no en mitos.
+
+**Nuevo**
+
+- `raxcs conocimiento`: lista lo que se sabe de cómo recomienda YouTube y escribe `output/conocimiento.md` con los datos, las tensiones entre fuentes, lo pendiente y las fuentes completas. Filtra con `--tema`, `--aplica`, `--plataforma` y `--tipo`. *Por qué:* para consultar un tema antes de decidir, con la fuente al lado.
+- La base, `raxcs/saber/youtube.toml`: 32 datos de 14 fuentes, cada una leída y comprobada una por una el 18 de diciembre de 2026. Son 4 páginas oficiales de YouTube (su blog de 2021 y tres artículos del Centro de ayuda), 2 papers de investigadores de YouTube (2016 y 2019), 5 estudios independientes sobre YouTube (2012 a 2024) y 3 de otras plataformas (dos de TikTok y uno de Netflix). *Por qué estas:* son las fuentes públicas que describen el sistema o lo midieron con un método escrito; lo que circula sin fuente quedó fuera.
+- Confianza calculada con una regla fija: empieza en alta (oficial o revisado por pares) o media (preprint o informe de empresa), baja un nivel si la transferencia a YouTube es probable, queda en baja si es incierta, y baja un nivel si la fuente tiene más de 5 años. *Por qué:* para que la confianza no dependa de qué tan convincente suena un dato, y para que los papers viejos de YouTube no se lean como el sistema de hoy.
+- Las fuentes oficiales son solo de YouTube. Los estudios de otras plataformas llevan su plataforma y nunca pueden ser transferencia directa: el programa rechaza la base si alguno lo es. *Por qué:* lo que pasa en TikTok no es un hecho de YouTube.
+- `raxcs conocimiento --revisar-fuentes`: compara el texto de las cuatro páginas oficiales (sin scripts ni menús) con la copia anterior y lee el RSS del blog de YouTube. Una entrada nueva cuenta si su título tiene palabras de la base. Cada cambio queda "por revisar" con su diferencia, y se cierra con `--marcar-revisado FUENTE --nota "…"`. Sin internet, `--offline --guardadas paginas.json`. *Por qué:* YouTube cambia su ayuda y publica en su blog; la base necesita saber cuándo leer de nuevo, sin reescribirse sola.
+- Fuentes para leer de nuevo: una oficial sin leer en 180 días, o un estudio en 365, sale en la lista. *Por qué:* lo que se leyó hace un año puede no ser cierto hoy.
+- `raxcs conocimiento --copiar archivo.toml` y `[conocimiento] archivo` en `config.toml`, para editar tu propia copia. *Por qué:* la base viene dentro del programa, y quien lo instala con pip no puede editarla ahí.
+- `brief` suma la sección "Lo que se sabe de cómo recomienda YouTube"; `publish`, "Lo que se sabe antes de subir"; `evergreen`, "En qué se apoyan los criterios". Cada una muestra hasta 5 datos de transferencia directa y confianza alta o media, con su fuente. *Por qué:* es donde se decide el guion, el título y la biblioteca.
+- `publish` avisa cuando un título está casi todo en mayúsculas (más del 60 % de sus letras). *Por qué:* YouTube pide evitarlo en su Centro de ayuda.
+
+**Lo que no hace, a propósito**
+
+- `investigar`, `outliers`, `dashboard` y `goal` no cambian ningún número por la base. Ninguna fuente publica pesos ni fórmulas; convertir estos datos en puntajes sería inventar números.
+- No es el algoritmo de YouTube. El sistema vivo no es público, los papers de YouTube son de 2016 y 2019 y las páginas de ayuda no tienen fecha.
+
+**Estudios y derechos de autor**
+
+Cada dato es un resumen en palabras propias. Las citas textuales son de 15 palabras o menos y el programa rechaza las más largas. No se guarda ningún PDF ni texto completo. Cada fuente anota su licencia, su diseño y su muestra; de un artículo de pago (Bärtl, 2018) solo se usó su resumen público.
+
+**Documentación**
+
+- Capítulo nuevo del tutorial: [15. Lo que se sabe de cómo recomienda YouTube](docs/tutorial/15-conocimiento.md), con la regla de confianza, la práctica de detectar un cambio y cerrarlo, cómo editar tu copia y qué se puede guardar de un estudio. Archivos de práctica inventados: `fuentes-antes.json` y `fuentes-despues.json`.
+- Los capítulos 1, 2, 5, 6, 10, 13 y 14 se pusieron al día. El README suma la sección [5.13](README.md#513-lo-que-se-sabe-de-cómo-recomienda-youtube-conocimientopy), el caso de uso UC23, las cuatro tablas nuevas en el modelo de datos y los límites nuevos.
+
+**Pruebas**
+
+- 186 pruebas (antes 166): la base valida; las reglas de fuentes, citas y transferencia; la regla de confianza en cada caso; los filtros; las fuentes viejas por fecha; un script que cambia no cuenta como cambio; la detección de un cambio y de una entrada relevante del blog; el cierre con `--marcar-revisado`; tu copia; las secciones del brief y el paquete; el aviso de mayúsculas; y que el capítulo 15 muestre las salidas reales.
+
 ## 0.7.0 (18 de diciembre de 2026)
 
 Lo nuevo de esta versión, explicado parte por parte con diagramas: [reporte visual de la 0.7.0](docs/reports/0.7.0.md) (en inglés).

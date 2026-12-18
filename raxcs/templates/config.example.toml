@@ -65,6 +65,12 @@ region_en = ""                          # país para la búsqueda en inglés, p.
 # Pares que tú confirmas: "como se dice en inglés" = "como se busca en español".
 "binary search" = "búsqueda binaria"
 
+[conocimiento]
+# Base de conocimiento: lo que YouTube publicó sobre sus recomendaciones y lo que midieron los estudios.
+# Vacío = la que viene con raxcs (raxcs/saber/youtube.toml). Pon aquí la ruta de tu copia si quieres
+# editarla sin tocar el programa, por ejemplo "conocimiento.toml".
+archivo = ""
+
 [evergreen]
 # Para `raxcs evergreen`: cuándo un video cuenta como evergreen. Son ajustes iniciales, no verdades:
 # cámbialos cuando tus propios datos muestren otra cosa (capítulo 5).

@@ -38,4 +38,4 @@ packages = ["raxcs", "raxcs.platforms"]
 version = { attr = "raxcs.__version__" }
 
 [tool.setuptools.package-data]
-raxcs = ["templates/*.toml", "templates/proyecto/*.toml"]
+raxcs = ["templates/*.toml", "templates/proyecto/*.toml", "saber/*.toml"]

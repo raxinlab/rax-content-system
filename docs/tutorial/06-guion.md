@@ -66,6 +66,8 @@ Cada pregunta descarta la mitad. Mostrarlo con una lista ordenada.
 2 elevado a 20 pasa del millón; log2(n).
 ```
 
+Al final, antes de la lista para grabar, `brief.md` trae **Lo que se sabe de cómo recomienda YouTube**: hasta 5 datos de la base de conocimiento que aplican al guion, cada uno con su fuente y su confianza. Qué son y de dónde salen está en el capítulo 15.
+
 `prompt.txt` es un texto para pegar en el modelo de lenguaje que prefieras. Le pide frases cortas para cada sección y que escriba `[DATO]` donde falte un número, en lugar de inventarlo.
 
 Las instrucciones del prompt van en inglés y le piden al modelo que responda en el idioma del video. Tu contenido (título, gancho, secciones, demo y opinión) va tal como lo escribiste, sin traducir. Para tener todo en español: `--prompt-lang es`.

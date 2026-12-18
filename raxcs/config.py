@@ -109,6 +109,9 @@ def validate_config(cfg: dict) -> list[str]:
     for k in ("min_age_days", "min_lasting", "recent_years"):
         if _num(ev.get(k)) and ev[k] != int(ev[k]):
             errs.append(f"evergreen.{k} debe ser un número entero")
+    arch = cfg.get("conocimiento", {}).get("archivo", "")
+    if not isinstance(arch, str):
+        errs.append("conocimiento.archivo debe ser un texto con una ruta, o vacío")
     kw = cfg.get("niche", {}).get("keywords", {})
     if not isinstance(kw, dict) or any(not _num(w) or w <= 0 for w in kw.values()):
         errs.append("niche.keywords debe ser una tabla palabra = peso, con pesos mayores que 0")

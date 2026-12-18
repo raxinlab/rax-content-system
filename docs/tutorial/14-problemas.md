@@ -1,6 +1,6 @@
 # 14. Solución de problemas
 
-[Tutorial](README.md) · Anterior: [Tu rutina semanal](13-rutina-semanal.md)
+[Tutorial](README.md) · Anterior: [Tu rutina semanal](13-rutina-semanal.md) · Siguiente: [Lo que se sabe de cómo recomienda YouTube](15-conocimiento.md)
 
 Cuando algo falla por un dato tuyo, raxcs escribe una sola línea que empieza con `Error:` y termina con código 2. Busca aquí el inicio de ese mensaje.
 

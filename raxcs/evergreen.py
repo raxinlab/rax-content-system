@@ -217,7 +217,7 @@ def _cell(c: tuple[str, str]) -> str:
 
 
 def to_markdown(results: list[dict], s: dict, target: float, declared: dict | None, sources: list[str],
-                top: int = 30, topics: list[dict] | None = None) -> str:
+                top: int = 30, topics: list[dict] | None = None, saber: list[str] | None = None) -> str:
     lines = ["# Evergreen: criterios y revisión", "",
              "Un video cuenta como evergreen cuando sus datos lo muestran, no por su título. El título solo dice "
              "si es un buen candidato. Los umbrales son ajustes iniciales: cámbialos en `[evergreen]` del config.", "",
@@ -229,6 +229,7 @@ def to_markdown(results: list[dict], s: dict, target: float, declared: dict | No
               "Con edad pero por debajo de sus videos viejos, no evergreen. Con solo un formato evergreen, "
               "candidato. El porcentaje cuenta solo videos de la edad mínima, comprobados o probables, "
               "y se mide por canal.", ""]
+    lines += list(saber or [])
     by = share_by_channel(results)
     lines += ["## Tu mezcla", ""]
     for ch, sh in by.items():
