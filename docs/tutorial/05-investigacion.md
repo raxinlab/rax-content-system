@@ -1,4 +1,4 @@
-# 5. Investigación y evergreen
+# 5. Investigación, evergreen y dos idiomas
 
 [Tutorial](README.md) · Anterior: [¿Demanda estable o pico?](04-temas.md) · Siguiente: [Del tema al guion](06-guion.md)
 
@@ -226,7 +226,7 @@ Guarda estos CSV en tu carpeta de trabajo, que es privada; no los subas a un rep
 | `--hoy AAAA-MM-DD` | calcula edades como si hoy fuera esa fecha |
 | `--offline` | solo archivos, sin internet |
 
-`raxcs investigar` además acepta `--tema`, `--sugerencias`, `--expandir`, `--series`, `--busqueda`, `--dias`, `--min-rompen` y `--audiencia`.
+`raxcs investigar` además acepta `--tema`, `--sugerencias`, `--expandir`, `--series`, `--busqueda`, `--dias`, `--min-rompen` y `--audiencia`, y para los dos idiomas `--idiomas`, `--tema-en` y `--sin-cache` (abajo, en "Español e inglés a la vez").
 
 ### Guardar lo que copias de Investigación
 
@@ -290,6 +290,160 @@ raxcs evergreen --titulos output/studio/investigacion-2026-12-17.csv --offline
 ```
 
 Tu copia trae títulos y canales de otras personas: guárdala en `privado/` o en `output/`, que no van al repositorio. Por ahora solo entiende Studio en español.
+
+## Español e inglés a la vez
+
+En muchos temas de tecnología y ciencia hay más videos y más datos en inglés que en español. `raxcs investigar --idiomas es en` aprovecha eso: investiga cada tema en los dos idiomas, uno al lado del otro, y marca los temas que son fuertes en inglés y tienen poca oferta en español. Los reportes y los guiones siguen en español.
+
+### Práctica
+
+Primero guarda un par de términos que tú confirmas:
+
+```bash
+raxcs pares --agregar "big o notation" "notación big o"
+```
+
+```text
+Par confirmado: «big o notation» (inglés) = «notación big o» (español)
+```
+
+Luego investiga en los dos idiomas:
+
+```bash
+raxcs investigar --tema "búsqueda binaria" "recursión" --tema-en "big o notation" --idiomas es en --sugerencias ../rax-content-system/docs/tutorial/practica/sugerencias-bilingue.json --busqueda ../rax-content-system/docs/tutorial/practica/busqueda-bilingue.json --offline
+```
+
+```text
+Investigación: sin canales; 5 de 5 términos con sugerencias; 4 con oferta; audiencia sin dato.
+Entre mercados: 2 oportunidades de 3 temas; 1 sin validar en español. Detalle en …/output/entre-mercados.md
+Página en …/output/investigacion.html. Ábrela en el navegador.
+```
+
+- `--tema` son términos en español. El sistema los traduce al inglés.
+- `--tema-en` son términos en inglés, por ejemplo el tema de un video atípico en inglés. El sistema los traduce al español y comprueba si se buscan así.
+- Para cada idioma lee su propio autocompletar, su propia oferta de videos y su propio interés en Wikipedia. En la página, los términos en inglés llevan `[en]`.
+
+La página suma una quinta parte, **Entre mercados**, y la misma tabla queda en `output/entre-mercados.md`:
+
+| Tema (español) | Validación en español | Tema (inglés) | Traducción | Señales en inglés | Videos en español, últimos 90 días | Señales en español | Lectura |
+| búsqueda binaria | validado: el autocompletar en español sugiere «búsqueda binaria python» | binary search | español → inglés: par confirmado (tu config [idiomas.pares]) | poca oferta reciente (4 videos en 90 días), canales pequeños rompen | 3 | poca oferta reciente (3 videos en 90 días) | oportunidad: fuerte en inglés, poca oferta en español |
+| recursión | validado: el autocompletar en español sugiere «recursión python» | sin traducción | español → inglés: sin traducción (agrega el par con: raxcs pares --agregar "…" "recursión") | sin dato | sin dato | sin dato | sin dato: el término no tiene traducción al inglés |
+| notación big o | sin validar: ninguna variante sale en el autocompletar en español | big o notation | inglés → español: par confirmado (tú, con raxcs pares --agregar) | poca oferta reciente (1 video en 90 días), demanda que dura | 1 | poca oferta reciente (1 video en 90 días) | oportunidad: fuerte en inglés, poca oferta en español; el término en español está sin validar: puede que se busque con otras palabras |
+
+Cómo leerla:
+
+- **búsqueda binaria:** en inglés hay canales pequeños que rompen, y en español solo hay 3 videos recientes. Es una oportunidad, y el término en español está validado.
+- **recursión:** no hay par y la práctica corre sin internet, así que no hay traducción y sale "sin dato". El sistema no adivina. Con internet probaría Wikipedia; también puedes agregar el par tú.
+- **notación big o:** el par lo confirmaste tú, pero ninguna forma de escribirlo sale en el autocompletar en español. Sigue siendo una oportunidad, con una alerta: en español puede que se busque con otras palabras.
+
+Para las dos oportunidades, el sistema sugiere un Short antes que un video largo.
+
+### La regla, escrita
+
+- **Fuerte en inglés:** la oferta en inglés muestra "canales pequeños rompen" o "demanda que dura", las mismas señales de la parte 3.
+- **Poca oferta en español:** menos de 50 videos en español en la ventana reciente (`--dias`).
+- **Oportunidad:** las dos a la vez. Si falta la oferta de un idioma, sale "sin dato", no una suposición.
+
+### Cómo se traduce cada término
+
+El sistema prueba en este orden y se queda con lo primero que encuentra. La columna "Traducción" dice cuál usó.
+
+| Orden | Cómo | Qué tanto confiar |
+|---|---|---|
+| 1 | **par confirmado**: lo escribiste tú, en `[idiomas.pares]` o con `raxcs pares --agregar` | es el más confiable |
+| 2 | **tu audiencia (Studio)**: el español es una búsqueda que hicieron tus espectadores | el español es real; el inglés hay que revisarlo |
+| 3 | **Wikipedia**: el mismo artículo en el otro idioma, un enlace hecho por personas | bueno para el nombre de un concepto, no siempre para cómo se busca |
+| 4 | **par sin confirmar**: un par guardado que todavía no confirmaste | revísalo |
+| 5 | **traducción automática**: Argos Translate, sin internet, solo si lo instalaste | sirve para entender el tema; confírmala antes de usarla en un título |
+| 6 | **sin traducción**: nada de lo anterior | no se inventa nada |
+
+### Cómo se valida
+
+Cada término se busca en el autocompletar de YouTube de su idioma, de varias formas: tal cual, sin tildes, sin artículo al principio y, para un término traducido al español, también el original en inglés, porque a veces se busca el nombre técnico en inglés aunque se hable español.
+
+- **validado:** alguna sugerencia contiene la frase completa. Si la forma que salió es otra (por ejemplo, el término en inglés), el sistema investiga esa, porque es la que la gente escribe.
+- **sin validar:** ninguna forma salió, o no se pudo leer el autocompletar. La tabla dice cuál de las dos.
+- Lo que buscó tu audiencia según Studio cuenta como validado.
+
+### La advertencia
+
+- La demanda en inglés no pasa igual al español. Que un tema rinda en inglés no dice cuántas vistas tendrá en español.
+- Una palabra clave traducida, sobre todo por una máquina, puede no coincidir con cómo la gente busca en español.
+- Lo único que lo confirma es cómo rinde tu propio video.
+
+### Cómo se reduce cada problema
+
+| Problema | Qué hace el sistema | Cómo lo reduce | Lo que no resuelve |
+|---|---|---|---|
+| La demanda en inglés no pasa igual al español | Mide el español aparte: su autocompletar, su oferta (`relevanceLanguage=es`) y su interés en Wikipedia. Nunca suma los dos idiomas | La decisión se apoya en cifras del español; el inglés solo dice qué mirar | Nadie publica el volumen de búsqueda en español, y el sistema no lo estima |
+| Una traducción no coincide con cómo se busca | Valida cada término en el autocompletar en español, con variantes, e investiga la forma que sale | Descarta traducciones que nadie escribe y marca "sin validar" las dudosas | El autocompletar dice que una frase se busca, no cuánto |
+| La traducción automática se equivoca | Va después de tus pares, tu audiencia y Wikipedia, y sale marcada | Solo se usa cuando no hay nada mejor, y lo ves | No se corrige sola: la confirmas tú |
+| Los datos públicos no muestran a tu audiencia | `raxcs pares --importar` guarda las búsquedas de tu audiencia de Studio | Tu audiencia es la mejor fuente de cómo se busca en español | Studio solo muestra algunas búsquedas |
+| Un video largo en un tema que solo es fuerte en inglés | Sugiere un Short primero | Si no responde, pierdes un Short y no días de trabajo | Un Short y un video largo no rinden igual |
+
+### Qué tener en cuenta
+
+- **Lee cada idioma por separado.** 120,000 vistas en inglés no son una cifra del español. Por eso la tabla nunca las suma.
+- **"sin validar" quiere decir "no comprobado", no "malo".** Prueba otra forma de decirlo con `raxcs pares --probar`, o mira si la gente busca el término en inglés.
+- **Usa la traducción automática para entender un tema, no para escribir el título.** Antes de usarla como palabra clave, confírmala con `raxcs pares --agregar`.
+- **Wikipedia da el nombre del concepto**, que no siempre es lo que la gente escribe. Por eso también se valida.
+- **El autocompletar no es una API documentada**, igual que en la parte 2: si deja de responder, la validación sale "sin validar" con el motivo.
+- **Lo que decide es tu video.** Revisa a las 48 horas cómo rinde en español (capítulo 11).
+
+### Tus pares: `raxcs pares`
+
+| Comando | Qué hace |
+|---|---|
+| `raxcs pares` | lista los pares, confirmados o no, y de dónde salió cada uno |
+| `raxcs pares --agregar "inglés" "español"` | guarda un par confirmado por ti |
+| `raxcs pares --quitar "inglés" "español"` | borra un par guardado. Los de `[idiomas.pares]` se quitan del config |
+| `raxcs pares --importar audiencia.csv` | guarda las búsquedas de tu audiencia (el CSV de la parte 4) y las traduce al inglés sin confirmar |
+| `raxcs pares --probar "term" --de en` | traduce un término, dice cómo lo hizo y lo valida en el autocompletar |
+
+`--offline` usa solo tus pares y la traducción automática, sin internet. Los pares viven en `data/raxcs.db`, que es privado.
+
+Para que `--idiomas es en` sea siempre así, ponlo en el config (capítulo 2):
+
+```toml
+[idiomas]
+investigar = ["es", "en"]
+```
+
+### Traducción automática (opcional)
+
+Sin instalar nada, el sistema usa tus pares y Wikipedia. Si quieres una traducción automática para lo demás, instala Argos Translate, que es gratis y funciona sin internet:
+
+```bash
+pip install ".[traducir]"
+argospm update
+argospm install translate-en_es
+argospm install translate-es_en
+```
+
+Es pesado: trae dependencias grandes, entre ellas PyTorch. `raxcs doctor` dice si está instalado.
+
+### Gastar menos: la caché
+
+Todo lo que la investigación descarga de fuentes públicas queda guardado en `data/raxcs.db` con la fecha real de descarga. Si vuelves a preguntar lo mismo antes de que venza, el sistema lo reusa y te dice la fecha original, no la de hoy:
+
+| Fuente | Se reusa durante |
+|---|---|
+| Autocompletar de YouTube | 7 días |
+| YouTube Data API (oferta de un término) | 3 días |
+| Vistas diarias de Wikipedia | 1 día |
+| Enlaces entre idiomas de Wikipedia | 30 días |
+
+Al final de `investigar`, `topics` y `pares`, el sistema dice lo que ahorró, contado y no supuesto:
+
+```text
+Caché: 6 de 6 consultas reusadas (204 unidades de cuota de la API de YouTube no gastadas). Para descargar todo de nuevo: --sin-cache
+```
+
+Esa línea es de una prueba con respuestas simuladas: un término con la API, corrido dos veces el mismo día. La tuya dirá lo que pase con tus datos.
+
+- **Qué no se guarda:** las vistas de los videos atípicos y del RSS. La velocidad (vistas por día) necesita leerlas de nuevo cada vez.
+- **La clave de la API** nunca se guarda: se quita de cada consulta antes de guardarla.
+- `--sin-cache` descarga todo de nuevo y guarda lo nuevo.
 
 ## Qué cuenta como evergreen
 
@@ -392,6 +546,7 @@ Para revisar ideas antes de grabarlas, pásalas en un CSV con columna `title`: `
 - No copia la fórmula de Studio, porque no es pública.
 - No lee Studio por ti: la página de Investigación la copias tú y `raxcs studio-import` la guarda.
 - Las reglas del título son señales, no pruebas: un título sin palabras de la lista puede ser evergreen, y los datos deciden.
+- No suma ni compara las cifras del inglés y del español como si fueran un solo mercado.
 - No te dice qué video hacer. Te muestra dónde hay demanda y poca oferta; la decisión y el aporte propio son tuyos.
 
 Siguiente: [Del tema al guion](06-guion.md).

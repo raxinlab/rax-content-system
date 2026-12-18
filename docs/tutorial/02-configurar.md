@@ -64,6 +64,21 @@ lang = "es"
 region = ""          # por ejemplo "DO"; vacío = sin país
 ```
 
+**`[idiomas]`** sirve para investigar en español e inglés a la vez (capítulo 5). Los reportes y los guiones siguen en español:
+
+```toml
+[idiomas]
+principal = "es"
+otros = ["en"]
+investigar = ["es"]                     # ["es", "en"] = investigar compara siempre los dos mercados
+region_en = ""                          # país para la búsqueda en inglés, por ejemplo "US"
+
+[idiomas.pares]
+"binary search" = "búsqueda binaria"    # "como se dice en inglés" = "como se busca en español"
+```
+
+Por ahora solo admite español como idioma principal e inglés como segundo. Los pares que pones aquí cuentan como confirmados por ti.
+
 **`[evergreen]`** dice cuándo un video cuenta como evergreen: edad mínima, cuánto debe rendir y qué tan estable debe ser su tema. Los valores son ajustes iniciales (capítulo 5).
 
 **`[shorts]`**: `hook_words` son palabras que hacen buen gancho en tu nicho; ayudan a elegir los candidatos a Shorts (capítulo 9).

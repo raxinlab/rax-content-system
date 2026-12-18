@@ -5,6 +5,7 @@
 | [Tutorial](tutorial/README.md) | Aprender a usar el sistema paso a paso, de la instalación a la rutina de cada semana |
 | [README del proyecto](../README.md) | Referencia completa: arquitectura, diagramas UML, fórmulas, modelo de datos y comandos |
 | [Registro de cambios](../CHANGELOG.md) | Qué cambió en cada versión |
+| [Reporte de la 0.7.0](reports/0.7.0.md) | Lo nuevo de la 0.7 (español e inglés a la vez y caché), parte por parte, con diagramas. En inglés |
 | [Archivos de práctica](tutorial/practica/README.md) | Datos inventados para seguir el tutorial sin datos propios |
 
 ## Cómo se mantiene esta documentación

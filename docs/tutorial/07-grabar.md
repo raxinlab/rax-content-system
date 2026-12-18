@@ -47,7 +47,7 @@ Así se ve un segmento:
 {"start": 41.0, "end": 52.0, "text": "La idea es partir la lista por la mitad en cada pregunta."}
 ```
 
-Opciones: `--model medium` es más preciso y más lento; `--lang en` para otro idioma; `--out ruta` cambia dónde se guardan.
+Opciones: `--model medium` es más preciso y más lento; `--lang en` para otro idioma; `--lang auto` para que Whisper detecte el idioma (útil si mezclas español con términos en inglés y una toma sale en inglés); `--out ruta` cambia dónde se guardan.
 
 La primera vez, faster-whisper descarga el modelo. Si no está instalado, el comando dice cómo instalarlo.
 

@@ -32,7 +32,7 @@ import urllib.parse
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from . import signals
+from . import cache, signals
 from .db import file_ref, now_iso
 from .errors import UserError
 from .ideas import _get, norm, warn
@@ -57,11 +57,13 @@ def parse_suggestions(raw: bytes) -> list[str]:
 
 def fetch_suggestions(term: str, lang: str = "es", expand: bool = False, pause: float = 0.3) -> dict:
     queries = [term] + ([f"{term} {c}" for c in LETTERS] if expand else [])
-    seen, out = set(), []
+    seen, out, dates = set(), [], []
     for q in queries:
         url = SUGGEST_URL + "?" + urllib.parse.urlencode({"client": "firefox", "ds": "yt", "hl": lang, "q": q})
         try:
-            got = parse_suggestions(_get(url))
+            raw, when = cache.fetch(url, "autocompletar", _get)
+            got = parse_suggestions(raw)
+            dates.append(when)
         except Exception as exc:
             warn(f"[autocompletar] {q}: {exc}; sigo")
             continue
@@ -71,8 +73,9 @@ def fetch_suggestions(term: str, lang: str = "es", expand: bool = False, pause: 
                 out.append(sug)
         if expand:
             time.sleep(pause)
-    return {"suggestions": out, "source": "autocompletar de YouTube (suggestqueries.google.com, sin documentar)",
-            "fetched_at": now_iso(), "queries": len(queries)}
+    return {"suggestions": out, "lang": lang, "read": bool(dates),
+            "source": f"autocompletar de YouTube en idioma {lang} (suggestqueries.google.com, sin documentar)",
+            "fetched_at": min(dates) if dates else now_iso(), "queries": len(queries)}
 
 
 def load_suggestions(path: str | Path) -> dict[str, dict]:
@@ -105,8 +108,11 @@ def interest(daily: list[float] | None, source: str | None) -> dict:
 
 # ---------- 3. vacíos ----------
 
-def _api(endpoint: str, key: str, **params) -> dict:
-    return json.loads(_get(API + endpoint + "?" + urllib.parse.urlencode({**params, "key": key})))
+def _api(endpoint: str, key: str, _dates: list | None = None, **params) -> dict:
+    raw, when = cache.fetch(API + endpoint + "?" + urllib.parse.urlencode({**params, "key": key}), "youtube_api", _get)
+    if _dates is not None:
+        _dates.append(when)
+    return json.loads(raw)
 
 
 def fetch_supply(term: str, key: str, days: float = 90, lang: str = "es", region: str = "",
@@ -114,25 +120,27 @@ def fetch_supply(term: str, key: str, days: float = 90, lang: str = "es", region
     """Two searches (reciente / evergreen) of up to 50 videos each, with views and channel subscribers.
     Quota: 2 x search.list (100 each) + videos.list and channels.list (1 per 50)."""
     now = now or datetime.now(timezone.utc)
-    rfc = lambda d: d.replace(microsecond=0).isoformat().replace("+00:00", "Z")  # noqa: E731
+    # Whole days, so the same question asked again today has the same address and the cache can reuse it.
+    rfc = lambda d: d.replace(hour=0, minute=0, second=0, microsecond=0).isoformat().replace("+00:00", "Z")  # noqa: E731
     variants = {"reciente": {"publishedAfter": rfc(now - timedelta(days=days))},
                 "evergreen": {"publishedBefore": rfc(now - timedelta(days=SEARCH_EVERGREEN_DAYS))}}
-    out = {"fetched_at": now_iso(), "source": "YouTube Data API search.list + videos.list + channels.list"}
+    dates: list[str] = []
+    out = {"lang": lang, "source": f"YouTube Data API search.list (relevanceLanguage={lang}) + videos.list + channels.list"}
     for name, window in variants.items():
         params = {"part": "snippet", "q": term, "type": "video", "order": "viewCount", "maxResults": 50,
                   "relevanceLanguage": lang, **window}
         if region:
             params["regionCode"] = region
-        found = _api("search", key, **params).get("items", [])
+        found = _api("search", key, dates, **params).get("items", [])
         ids = [it["id"]["videoId"] for it in found if it.get("id", {}).get("videoId")]
         stats, subs = {}, {}
         if ids:
-            for v in _api("videos", key, part="statistics", id=",".join(ids)).get("items", []):
+            for v in _api("videos", key, dates, part="statistics", id=",".join(ids)).get("items", []):
                 if v.get("statistics", {}).get("viewCount") is not None:
                     stats[v["id"]] = float(v["statistics"]["viewCount"])
             chans = sorted({it["snippet"]["channelId"] for it in found})
             for i in range(0, len(chans), 50):
-                for c in _api("channels", key, part="statistics", id=",".join(chans[i:i + 50])).get("items", []):
+                for c in _api("channels", key, dates, part="statistics", id=",".join(chans[i:i + 50])).get("items", []):
                     st = c.get("statistics", {})
                     if not st.get("hiddenSubscriberCount") and st.get("subscriberCount") is not None:
                         subs[c["id"]] = float(st["subscriberCount"])
@@ -141,6 +149,7 @@ def fetch_supply(term: str, key: str, days: float = 90, lang: str = "es", region
                       "published": it["snippet"].get("publishedAt"),
                       "views": stats.get(it["id"]["videoId"]), "subs": subs.get(it["snippet"]["channelId"])}
                      for it in found if it.get("id", {}).get("videoId")]
+    out["fetched_at"] = min(dates) if dates else now_iso()
     return out
 
 
@@ -181,7 +190,7 @@ def supply_summary(videos: list[dict], variant: str, min_x: float, min_views: fl
     breakers.sort(key=lambda v: v["x_subs"], reverse=True)
     signals_ = []
     if variant == "reciente" and len(videos) < 50:
-        signals_.append(f"poca oferta reciente ({len(videos)} videos en {days:g} días)")
+        signals_.append(f"poca oferta reciente ({len(videos)} video{'' if len(videos) == 1 else 's'} en {days:g} días)")
     if len(breakers) >= min_rompen:
         signals_.append("canales pequeños rompen" if variant == "reciente" else "demanda que dura")
     return {"n": len(videos), "median_views": statistics.median(views) if views else None,
@@ -275,7 +284,8 @@ def _outlier_table(rows, kind, min_x, min_views, top) -> str:
 
 
 def render_page(*, outlier_rows, outlier_note, terms, interests, suggestions, supply, audience,
-                min_x, min_views, min_rompen, days, evergreen_days, by, top, title) -> str:
+                min_x, min_views, min_rompen, days, evergreen_days, by, top, title, cross: str | None = None,
+                cross_sources: list[str] | None = None) -> str:
     srcs: list[str] = []
     # 1
     if outlier_rows:
@@ -338,6 +348,7 @@ def render_page(*, outlier_rows, outlier_note, terms, interests, suggestions, su
     else:
         s4 = ("<p>sin dato: esta lista solo existe en YouTube Studio. Cópiala a un CSV (busqueda,volumen,vacio,fecha) "
               "y pásalo con --audiencia.</p>")
+    srcs += cross_sources or []
     css = """
 body{font:15px/1.5 system-ui,sans-serif;max-width:1000px;margin:24px auto;padding:0 16px;color:#1d1d1f;background:#fafafa}
 h1{font-size:22px}h2{font-size:18px;margin-top:32px;border-bottom:1px solid #ddd}h3{font-size:15px;margin-top:20px}
@@ -351,7 +362,7 @@ td.hot{font-weight:700;color:#b3261e}nav a{margin-right:14px}.note{color:#666;fo
 <p class="note">Generado {now_iso()[:16].replace('T', ' ')} UTC. Archivo local, no se sube a ningún lado. Todo número sale
 de una fuente pública con su fecha (abajo). El volumen de búsqueda y la lista de tu audiencia de YouTube Studio no se
 publican en ningún sitio: aquí no se estiman.</p>
-<nav><a href="#atipicos">Videos atípicos</a><a href="#busquedas">Búsquedas</a><a href="#vacios">Vacíos</a><a href="#audiencia">Tu audiencia</a></nav>
+<nav><a href="#atipicos">Videos atípicos</a><a href="#busquedas">Búsquedas</a><a href="#vacios">Vacíos</a><a href="#audiencia">Tu audiencia</a>{'<a href="#mercados">Entre mercados</a>' if cross else ''}</nav>
 <h2 id="atipicos">1. Videos atípicos</h2>
 <p class="note">Veces la mediana = vistas ÷ mediana de los otros videos de su canal. Veces los suscriptores = vistas ÷
 suscriptores. En rojo: {min_x:g} veces o más, con al menos {min_views:,.0f} vistas.</p>{s1}
@@ -361,5 +372,6 @@ suscriptores. En rojo: {min_x:g} veces o más, con al menos {min_views:,.0f} vis
 veredicto: poca oferta reciente = menos de 50 videos en la ventana; canales pequeños rompen o demanda que dura =
 {min_rompen} o más videos que rompen.</p>{s3}
 <h2 id="audiencia">4. Tu audiencia</h2>{s4}
+{f'<h2 id="mercados">5. Entre mercados: inglés y español</h2>{cross}' if cross else ''}
 <h2>Fuentes</h2><ul>{''.join(f'<li>{_e(s)}</li>' for s in srcs) or '<li>Ninguna fuente respondió.</li>'}</ul>
 </body></html>"""

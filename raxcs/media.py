@@ -56,7 +56,7 @@ def _run_ffmpeg(args: list[str], what: str) -> subprocess.CompletedProcess:
 
 # ---------- transcript ----------
 
-def transcribe(media: str | Path, model_size: str = "small", language: str = "es") -> list[dict]:
+def transcribe(media: str | Path, model_size: str = "small", language: str | None = "es") -> list[dict]:
     _need_file(media)
     try:
         from faster_whisper import WhisperModel

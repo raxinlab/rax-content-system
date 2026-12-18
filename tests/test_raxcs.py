@@ -19,7 +19,8 @@ from pathlib import Path
 
 from unittest import mock
 
-from raxcs import analytics, brief, config, db, evergreen, goal, ideas, media, outliers, publish, research, resolve, signals, studio
+from raxcs import (analytics, brief, cache, config, db, evergreen, goal, idiomas, ideas, media, outliers, publish, research,
+                   resolve, signals, studio)
 from raxcs.__main__ import main
 from raxcs.errors import UserError
 
@@ -1037,6 +1038,158 @@ class TestResearch(unittest.TestCase):
         self.assertIn("sin dato", research.interest(None, None)["text"])
 
 
+class TestCache(unittest.TestCase):
+    def setUp(self):
+        self.con = sqlite3.connect(":memory:")
+        cache.enable(self.con)
+        self.calls = []
+
+    def tearDown(self):
+        cache.disable()
+        self.con.close()
+
+    def get(self, url):
+        self.calls.append(url)
+        return b"respuesta"
+
+    def test_hit_miss_and_original_date(self):
+        url = "https://www.googleapis.com/youtube/v3/search?q=x&key=SECRETO123"
+        body, first = cache.fetch(url, "youtube_api", self.get)
+        body2, second = cache.fetch(url.replace("SECRETO123", "OTRA"), "youtube_api", self.get)
+        self.assertEqual(len(self.calls), 1, "la segunda consulta sale de la caché, con cualquier clave")
+        self.assertEqual(second, first, "se informa la fecha real de descarga, no la de hoy")
+        self.assertEqual(cache.stats, {"requests": 2, "reused": 1, "quota_saved": 100})
+        self.assertIn("1 de 2 consultas reusadas (100 unidades", cache.summary())
+
+    def test_key_is_never_stored(self):
+        cache.fetch("https://www.googleapis.com/youtube/v3/videos?id=a&key=SECRETO123", "youtube_api", self.get)
+        dump = "\n".join(str(r) for r in self.con.execute("SELECT * FROM cache"))
+        self.assertNotIn("SECRETO123", dump)
+
+    def test_expired_answer_is_downloaded_again(self):
+        url = "https://suggestqueries.google.com/x?q=a"
+        cache.fetch(url, "autocompletar", self.get)
+        later = datetime.now(timezone.utc) + __import__("datetime").timedelta(days=8)
+        cache.fetch(url, "autocompletar", self.get, now=later)
+        self.assertEqual(len(self.calls), 2, "pasados 7 días, el autocompletar se vuelve a leer")
+
+    def test_fresh_skips_the_cache_and_off_stores_nothing(self):
+        url = "https://es.wikipedia.org/w/api.php?x=1"
+        cache.fetch(url, "wikipedia", self.get)
+        cache.enable(self.con, fresh=True)
+        cache.fetch(url, "wikipedia", self.get)
+        self.assertEqual(len(self.calls), 2)
+        cache.disable()
+        cache.fetch("https://otro/", "wikipedia", self.get)
+        self.assertEqual(self.con.execute("SELECT COUNT(*) FROM cache").fetchone()[0], 1)
+
+
+class TestIdiomas(unittest.TestCase):
+    CFG = {"idiomas": {"pares": {"binary search": "búsqueda binaria"}}}
+
+    def setUp(self):
+        self.con = sqlite3.connect(":memory:")
+
+    def tearDown(self):
+        self.con.close()
+
+    def test_translate_order(self):
+        tr = idiomas.translate("Binary Search", "en", "es", self.CFG, self.con, online=False)
+        self.assertEqual((tr["term"], tr["how"]), ("búsqueda binaria", "par confirmado"))
+        with mock.patch.object(signals, "fetch_langlink", return_value="Recursión"):
+            tr = idiomas.translate("recursion", "en", "es", self.CFG, self.con, online=True)
+        self.assertEqual((tr["term"], tr["how"]), ("recursión", "Wikipedia"))
+        with mock.patch.object(signals, "fetch_langlink", return_value=None), \
+                mock.patch.object(idiomas, "machine_translate", return_value="pila de llamadas"):
+            tr = idiomas.translate("call stack", "en", "es", self.CFG, self.con, online=True)
+        self.assertEqual((tr["term"], tr["how"]), ("pila de llamadas", "traducción automática"))
+        with mock.patch.object(idiomas, "machine_translate", return_value=None):
+            tr = idiomas.translate("call stack", "en", "es", self.CFG, self.con, online=False)
+        self.assertIsNone(tr["term"], "sin par ni traducción, no se inventa nada")
+        self.assertEqual(tr["how"], "sin traducción")
+
+    def test_confirmed_pair_beats_wikipedia_and_is_not_downgraded(self):
+        idiomas.add_pair(self.con, "stack", "pila", "tú", confirmed=True)
+        idiomas.add_pair(self.con, "stack", "pila", "otra fuente", confirmed=False)
+        with mock.patch.object(signals, "fetch_langlink", return_value="Pila (informática)") as ll:
+            tr = idiomas.translate("stack", "en", "es", {}, self.con, online=True)
+        self.assertEqual(tr["how"], "par confirmado")
+        ll.assert_not_called()
+
+    def test_argos_not_installed_returns_none(self):
+        with mock.patch.dict("sys.modules", {"argostranslate": None}):
+            self.assertIsNone(idiomas.machine_translate("hello", "en", "es"))
+
+    def test_variants(self):
+        self.assertEqual(idiomas.variants("La Recursión", "es", "recursion"),
+                         ["la recursión", "la recursion", "recursión", "recursion"])
+
+    def test_validate(self):
+        lookup = lambda q, lang: {"recursion": ["recursion python"]}.get(q, [])
+        chk = idiomas.validate("la recursión", "es", lookup)
+        self.assertEqual((chk["status"], chk["term"]), ("validado", "recursion"))
+        chk = idiomas.validate("pila de llamadas", "es", lookup)
+        self.assertEqual(chk["status"], "sin validar")
+        self.assertIn("ninguna variante", chk["evidence"])
+        chk = idiomas.validate("x", "es", lambda q, lang: None)
+        self.assertIn("no se pudo leer", chk["evidence"])
+        chk = idiomas.validate("y", "es", lambda q, lang: [], audience={"y"})
+        self.assertEqual(chk["status"], "validado", "lo que buscó tu audiencia cuenta como validado")
+        self.assertEqual(idiomas.validate(None, "es", lookup)["status"], "sin dato")
+
+    def _supply(self, recent_n, breakers):
+        good = {"title": "t", "channel": "c", "views": 50000, "subs": 1000}
+        meh = {"title": "t", "channel": "c", "views": 100, "subs": 100000}
+        return {"reciente": [good] * breakers + [meh] * (recent_n - breakers), "evergreen": []}
+
+    def summarize(self, videos, variant):
+        return research.supply_summary(videos, variant, 3, 5000, 3, 90)
+
+    def test_cross_market_rule_and_no_sums(self):
+        pairs = [{"es": "a", "en": "a [en]", "es_label": "a", "en_label": "a", "es_check": {"status": "validado"}},
+                 {"es": "b", "en": "b [en]", "es_label": "b", "en_label": "b", "es_check": {"status": "sin validar"},
+                  "how": "traducción automática"},
+                 {"es": "c", "en": "c [en]", "es_label": "c", "en_label": "c", "es_check": {"status": "validado"}},
+                 {"es": "d", "en": None, "es_label": "d", "en_label": None, "es_check": {"status": "validado"}}]
+        supply = {"a": self._supply(10, 0), "a [en]": self._supply(60, 4),
+                  "b": self._supply(10, 0), "b [en]": self._supply(60, 4),
+                  "c": self._supply(60, 0), "c [en]": self._supply(60, 4), "d": self._supply(5, 0)}
+        rows = idiomas.cross_market(pairs, supply, self.summarize)
+        self.assertEqual([r["short_test"] for r in rows], [True, True, False, False])
+        self.assertIn("ya hay oferta", rows[2]["verdict"])
+        self.assertIn("sin dato", rows[3]["verdict"])
+        self.assertTrue(any("sin validar" in n for n in rows[1]["notes"]))
+        self.assertTrue(any("automática" in n for n in rows[1]["notes"]))
+        self.assertEqual(rows[0]["es_recent"], 10, "la cifra en español es solo la del español")
+        rows = idiomas.cross_market([{**pairs[0]}], {"a": self._supply(10, 0)}, self.summarize)
+        self.assertIn("falta la oferta en inglés", rows[0]["verdict"])
+        md = idiomas.cross_markdown(rows, 90)
+        self.assertIn("no se suman", md)
+
+    def test_setup_only_es_en(self):
+        self.assertEqual(idiomas.setup({}), ("es", "en"))
+        with self.assertRaises(UserError):
+            idiomas.setup({"idiomas": {"principal": "en"}})
+
+
+class TestBriefLanguages(unittest.TestCase):
+    def test_english_instructions_spanish_content(self):
+        p = brief.load_project(EXAMPLE)
+        en, es = brief.llm_prompt(p, "", "en"), brief.llm_prompt(p, "", "es")
+        self.assertIn("Write your whole answer in Spanish", en)
+        self.assertIn(p["video"]["working_title"], en, "tu contenido no se traduce")
+        self.assertIn("Eres editor", es)
+
+    def test_ollama_token_counts_are_read_not_guessed(self):
+        p = brief.load_project(EXAMPLE)
+        with mock.patch.object(brief, "_ollama", return_value={"response": "x", "prompt_eval_count": 210}):
+            d = brief.draft_with_ollama(p)
+        self.assertEqual((d["prompt_tokens"], d["output_tokens"]), (210, None))
+        with mock.patch.object(brief, "_ollama", side_effect=[{"prompt_eval_count": 250}, {"prompt_eval_count": 230}]):
+            m = brief.measure_prompts(p)
+        self.assertEqual((m["es"]["tokens"], m["en"]["tokens"]), (250, 230))
+
+
 class TestEvergreen(unittest.TestCase):
     NOW = datetime(2026, 12, 15, tzinfo=timezone.utc)
     S = evergreen.settings({})
@@ -1305,6 +1458,88 @@ class TestCLIResearch(Workspace):
         self.assertNotIn("SECRETO123", out + err)
 
 
+class TestCLIBilingual(Workspace):
+    def investigar(self, *extra):
+        return self.cli("investigar", "--tema", "búsqueda binaria", "recursión", "--tema-en", "big o notation",
+                        "--idiomas", "es", "en", "--sugerencias", PRACTICA / "sugerencias-bilingue.json",
+                        "--busqueda", PRACTICA / "busqueda-bilingue.json", "--offline", *extra)
+
+    def test_cross_market_page_and_file(self):
+        rc, _, err = self.cli("pares", "--agregar", "big o notation", "notación big o")
+        self.assertEqual(rc, 0, err)
+        rc, out, err = self.investigar()
+        self.assertEqual(rc, 0, err)
+        self.assertIn("2 oportunidades de 3 temas; 1 sin validar", out)
+        md = (self.d / "output" / "entre-mercados.md").read_text(encoding="utf-8")
+        self.assertIn("sin traducción", md)
+        self.assertIn("Prueba barata", md)
+        page = (self.d / "output" / "investigacion.html").read_text(encoding="utf-8")
+        self.assertIn("5. Entre mercados", page)
+
+    def test_tema_en_needs_both_languages(self):
+        rc, _, err = self.cli("investigar", "--tema-en", "x", "--offline")
+        self.assertEqual(rc, 2)
+        self.assertIn("--idiomas es en", err)
+
+    def test_pares_list_import_and_bad_csv(self):
+        rc, out, _ = self.cli("pares")
+        self.assertIn("binary search", out)
+        rc, out, err = self.cli("pares", "--importar", PRACTICA / "audiencia.csv", "--offline")
+        self.assertEqual(rc, 0, err)
+        self.assertIn("3 búsquedas de tu audiencia guardadas", out)
+        with contextlib.closing(sqlite3.connect(self.d / "data" / "raxcs.db")) as con:
+            seen = idiomas.audience_terms(con)
+        chk = idiomas.validate("recursión explicación fácil", "es", lambda q, lang: [], audience=seen)
+        self.assertEqual(chk["status"], "validado", "sin traducción, lo que buscó tu audiencia se guarda igual")
+        bad = self.d / "malo.csv"
+        bad.write_text("otra\nx\n", encoding="utf-8")
+        rc, _, err = self.cli("pares", "--importar", bad)
+        self.assertEqual(rc, 2)
+        self.assertIn("columna busqueda", err)
+
+    def test_bad_idiomas_config(self):
+        self.cfg.write_text(self.cfg.read_text(encoding="utf-8").replace('investigar = ["es"]', 'investigar = ["fr"]'),
+                            encoding="utf-8")
+        rc, _, err = self.cli("pares")
+        self.assertEqual(rc, 2)
+        self.assertIn("idiomas.investigar", err)
+
+    def test_cache_reuses_api_answers_between_runs(self):
+        calls = []
+
+        def fake(url, timeout=20):
+            calls.append(url)
+            ep = url.split("/v3/")[1].split("?")[0]
+            if ep == "search":
+                return json.dumps({"items": [{"id": {"videoId": "v1"}, "snippet": {
+                    "title": "[EJEMPLO] t", "channelId": "UCa", "channelTitle": "A",
+                    "publishedAt": "2026-12-01T00:00:00Z"}}]}).encode()
+            if ep == "videos":
+                return json.dumps({"items": [{"id": "v1", "statistics": {"viewCount": "7000"}}]}).encode()
+            return json.dumps({"items": [{"id": "UCa", "statistics": {"subscriberCount": "100"}}]}).encode()
+
+        sug = self.d / "s.json"
+        sug.write_text(json.dumps({"zzz": ["zzz a"]}), encoding="utf-8")
+        args = ("investigar", "--tema", "zzz", "--sugerencias", sug)
+        with mock.patch.dict(os.environ, {"YOUTUBE_API_KEY": "SECRETO123"}), \
+                mock.patch.object(outliers, "fetch_library", return_value=([], None)), \
+                mock.patch.object(outliers, "fetch_channels", return_value=[]), \
+                mock.patch.object(research, "_get", fake):
+            rc, out1, err = self.cli(*args)
+            n = len(calls)
+            rc2, out2, _ = self.cli(*args)
+            rc3, out3, _ = self.cli(*args, "--sin-cache")
+        self.assertEqual((rc, rc2, rc3), (0, 0, 0), err)
+        # Two searches, then views and subscribers for each window. The second window asks for the same
+        # video and channel, so those two answers already come from the cache in the first run.
+        self.assertEqual(n, 4)
+        self.assertIn("2 de 6 consultas reusadas (2 unidades", out1)
+        self.assertIn("6 de 6 consultas reusadas (204 unidades", out2)
+        self.assertEqual(len(calls), 10, "la segunda vez no descarga nada; --sin-cache descarga todo otra vez")
+        db_text = (self.d / "data" / "raxcs.db").read_bytes()
+        self.assertNotIn(b"SECRETO123", db_text)
+
+
 class TestDocs(unittest.TestCase):
     """Keeps docs/ in step with the code: every command documented, no broken links, the tutorial runs."""
 
@@ -1352,7 +1587,8 @@ class TestDocs(unittest.TestCase):
 
     def test_practice_files_are_marked_invented(self):
         for name in ("ideas.csv", "studio.csv", "experimentos.csv", "canal-ciencia.xml", "canal-chico.xml",
-                     "suscriptores.csv", "sugerencias.json", "interes.json", "busqueda.json", "audiencia.csv"):
+                     "suscriptores.csv", "sugerencias.json", "interes.json", "busqueda.json", "audiencia.csv", "sugerencias-bilingue.json",
+                     "busqueda-bilingue.json"):
             self.assertIn("[EJEMPLO]", (PRACTICA / name).read_text(encoding="utf-8"), name)
 
     def test_version_matches_tutorial(self):
@@ -1462,6 +1698,25 @@ class TestTutorialFlow(Workspace):
         self.assertGreaterEqual(len(shown), 3)
         for ln in shown:
             self.assertIn(ln, page, "la tabla de studio-import no coincide con el capítulo 5")
+
+    def test_bilingual_matches_chapter(self):
+        ch = self.chapter("05-investigacion.md").split("## Español e inglés a la vez")[1].split("\n## ")[0]
+        out = self.ok("pares", "--agregar", "big o notation", "notación big o")
+        self.assertIn(out.strip(), ch)
+        out = self.ok("investigar", "--tema", "búsqueda binaria", "recursión", "--tema-en", "big o notation",
+                      "--idiomas", "es", "en", "--sugerencias", PRACTICA / "sugerencias-bilingue.json",
+                      "--busqueda", PRACTICA / "busqueda-bilingue.json", "--offline")
+        for line in out.splitlines():
+            self.assertIn(line.split(str(self.d))[0].strip(), ch)
+        table = (self.d / "output" / "entre-mercados.md").read_text(encoding="utf-8")
+        shown = [ln for ln in ch.splitlines()
+                 if ln.startswith(("| búsqueda binaria |", "| recursión |", "| notación big o |"))]
+        self.assertEqual(len(shown), 3)
+        for ln in shown:
+            self.assertIn(ln, table, "la tabla Entre mercados no coincide con el capítulo 5")
+        self.ok("new", "busqueda-binaria", "--title", "Búsqueda binaria: 20 pasos para un millón")
+        out = self.ok("brief", "busqueda-binaria", "--medir-prompts")
+        self.assertIn(out.splitlines()[-1], self.chapter("06-guion.md"))
 
     def test_goal_without_data_matches_chapter(self):
         out = self.ok("goal")

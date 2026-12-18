@@ -129,6 +129,23 @@ def validate_config(cfg: dict) -> list[str]:
     for k in ("lang", "region"):
         if k in rs and not isinstance(rs[k], str):
             errs.append(f"research.{k} debe ser un texto")
+    ic = cfg.get("idiomas", {})
+    if not isinstance(ic, dict):
+        errs.append("idiomas debe ser una tabla [idiomas]")
+        ic = {}
+    if "principal" in ic and ic["principal"] != "es":
+        errs.append("idiomas.principal admite por ahora solo \"es\" (los reportes y guiones están en español)")
+    if "otros" in ic and ic["otros"] != ["en"]:
+        errs.append("idiomas.otros admite por ahora solo [\"en\"]")
+    if "investigar" in ic and (not isinstance(ic["investigar"], list) or not ic["investigar"]
+                               or any(x not in ("es", "en") for x in ic["investigar"])):
+        errs.append("idiomas.investigar debe ser [\"es\"] o [\"es\", \"en\"]")
+    if "region_en" in ic and not isinstance(ic["region_en"], str):
+        errs.append("idiomas.region_en debe ser un texto, p. ej. \"US\"")
+    pares = ic.get("pares", {})
+    if not isinstance(pares, dict) or any(not isinstance(v, str) or not v.strip() or not k.strip()
+                                          for k, v in pares.items()):
+        errs.append("idiomas.pares debe ser una tabla \"en inglés\" = \"en español\", sin lados vacíos")
     topics = cfg.get("topics", {})
     if not isinstance(topics, dict) or any(not isinstance(v, str) for v in topics.values()):
         errs.append("topics debe ser una tabla nombre = \"Artículo de Wikipedia\"")

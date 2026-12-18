@@ -1,0 +1,25 @@
+{
+  "_nota": "[EJEMPLO] Sugerencias inventadas para el tutorial, en los dos idiomas. Las claves que terminan en [en] son del autocompletar en inglés. No son las que da YouTube.",
+  "búsqueda binaria": [
+    "búsqueda binaria python",
+    "búsqueda binaria explicación",
+    "búsqueda binaria ejercicios"
+  ],
+  "binary search [en]": [
+    "binary search python",
+    "binary search explained",
+    "binary search tree"
+  ],
+  "recursión": [
+    "recursión python",
+    "recursión explicación fácil"
+  ],
+  "notación big o": [
+    "notación científica",
+    "notación decimal"
+  ],
+  "big o notation [en]": [
+    "big o notation explained",
+    "big o notation cheat sheet"
+  ]
+}

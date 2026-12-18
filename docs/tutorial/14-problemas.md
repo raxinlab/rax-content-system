@@ -65,6 +65,14 @@ Si una columna de `topics` dice `sin dato (hacen falta 12 semanas)` o `sin dato 
 | `Encontré las secciones, pero ningún video …` | Se copiaron los títulos pero no las tarjetas | Selecciona también las tarjetas de videos antes de copiar |
 | `aviso: …: «…» sin línea de visualizaciones; la salto` | Una tarjeta llegó incompleta | Las demás se guardan; si son muchas, vuelve a copiar |
 | `--fecha debe ser una fecha AAAA-MM-DD …` | La fecha está mal escrita | Ejemplo: `--fecha 2026-12-17` |
+| `--tema-en necesita los dos idiomas …` | Pasaste términos en inglés sin `--idiomas es en` | Agrega `--idiomas es en` |
+| `Por ahora [idiomas] admite español como principal …` | `[idiomas]` tiene otro idioma | Deja `principal = "es"` y `otros = ["en"]` |
+| `idiomas.investigar debe ser …` y parecidos | Un valor de `[idiomas]` está mal escrito | Mira el capítulo 2 |
+| `Un par necesita los dos lados …` | A `pares --agregar` le falta uno de los dos términos | `raxcs pares --agregar "en inglés" "en español"` |
+| La tabla Entre mercados dice `sin traducción` | No hay par, ni enlace de Wikipedia, ni traducción automática | Agrega el par con `raxcs pares --agregar`, o instala Argos Translate (capítulo 5) |
+| La tabla dice `sin validar: no se pudo leer el autocompletar` | No hubo internet o el autocompletar no respondió | Prueba más tarde; nada se rellena mientras tanto |
+| `aviso: [traducción automática] …` | Argos Translate está, pero le falta el paquete de idioma | `argospm update` y `argospm install translate-en_es` |
+| `aviso: [wikipedia] …` en una traducción | Wikipedia no respondió | El término sigue con el siguiente método; se dice cuál |
 
 ## Proyecto y guion
 

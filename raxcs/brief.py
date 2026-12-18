@@ -124,33 +124,68 @@ def brief_markdown(p: dict) -> str:
     return "\n".join(out)
 
 
-def llm_prompt(p: dict, niche: str = "") -> str:
+LANG_NAMES = {"español": "Spanish", "espanol": "Spanish", "english": "English", "inglés": "English",
+              "ingles": "English", "portugués": "Portuguese", "portugues": "Portuguese"}
+
+
+def llm_prompt(p: dict, niche: str = "", lang: str = "en") -> str:
+    """The prompt for a local model. lang="en" writes the instructions in English and asks for the answer
+    in the video's language; lang="es" writes everything in Spanish. Your content (title, hook, sections,
+    demo, opinion) is never translated: it goes in as you wrote it."""
     v = p["video"]
     secs = "\n".join(f"- {s['title']}: {s.get('notes','')}" for s in p.get("sections", []))
-    about = f" El canal trata de: {niche.strip()}" if niche.strip() else ""
+    language = v.get("language", "Español")
+    if lang == "es":
+        about = f" El canal trata de: {niche.strip()}" if niche.strip() else ""
+        return (
+            f"Eres editor de guiones para un canal de YouTube en {language.lower()}.{about} "
+            "Escribe las frases habladas de cada sección, cortas, en primera persona, "
+            "sin relleno ni saludos. No inventes datos: donde falte un número escribe [DATO]. "
+            f"Título de trabajo: {v['working_title']}. Gancho: {v.get('hook','')}. Secciones:\n{secs}\n"
+            f"Demo propia que se muestra: {v.get('demo','')}. Opinión del autor: {v.get('own_take','')}."
+        )
+    out_lang = LANG_NAMES.get(language.strip().lower(), language)
+    about = f" Channel topic: {niche.strip()}" if niche.strip() else ""
     return (
-        f"Eres editor de guiones para un canal de YouTube en {v.get('language', 'Español').lower()}.{about} "
-        "Escribe las frases habladas de cada sección, cortas, en primera persona, "
-        "sin relleno ni saludos. No inventes datos: donde falte un número escribe [DATO]. "
-        f"Título de trabajo: {v['working_title']}. Gancho: {v.get('hook','')}. Secciones:\n{secs}\n"
-        f"Demo propia que se muestra: {v.get('demo','')}. Opinión del autor: {v.get('own_take','')}."
+        f"You edit scripts for a YouTube channel in {out_lang}.{about} Write the spoken lines for each section: "
+        "short, first person, no filler, no greetings. Never invent data: where a number is missing write [DATO]. "
+        f"Write your whole answer in {out_lang}. Working title: {v['working_title']}. Hook: {v.get('hook','')}. "
+        f"Sections:\n{secs}\nOwn demo shown: {v.get('demo','')}. Author's view: {v.get('own_take','')}."
     )
 
 
-def draft_with_ollama(p: dict, model: str = "llama3.1:8b", host: str = "http://localhost:11434",
-                      niche: str = "") -> str:
-    """Local model only: the prompt goes to Ollama on this machine, nothing leaves it."""
-    body = json.dumps({"model": model, "prompt": llm_prompt(p, niche), "stream": False}).encode()
-    req = urllib.request.Request(f"{host}/api/generate", data=body, headers={"Content-Type": "application/json"})
+def _ollama(body: dict, host: str, model: str) -> dict:
+    req = urllib.request.Request(f"{host}/api/generate", data=json.dumps(body).encode(),
+                                 headers={"Content-Type": "application/json"})
     try:
         with urllib.request.urlopen(req, timeout=600) as r:
-            data = json.loads(r.read())
+            return json.loads(r.read())
     except urllib.error.HTTPError as exc:
         hint = f" ¿Descargaste el modelo? ollama pull {model}" if exc.code == 404 else ""
         raise UserError(f"Ollama respondió {exc.code}.{hint}") from exc
     except (urllib.error.URLError, TimeoutError, ConnectionError) as exc:
         raise UserError(f"No pude hablar con Ollama en {host} ({exc}). Ábrelo o instala desde ollama.com; "
                         "el brief y el prompt ya están escritos sin él.") from exc
+
+
+def draft_with_ollama(p: dict, model: str = "llama3.1:8b", host: str = "http://localhost:11434",
+                      niche: str = "", lang: str = "en") -> dict:
+    """Local model only: the prompt goes to Ollama on this machine, nothing leaves it. Returns the text
+    and the token counts Ollama itself reports (prompt_eval_count, eval_count), or None when it does not."""
+    data = _ollama({"model": model, "prompt": llm_prompt(p, niche, lang), "stream": False}, host, model)
     if not data.get("response"):
         raise UserError(f"Ollama no devolvió texto: {data.get('error', 'respuesta vacía')}")
-    return data["response"]
+    return {"text": data["response"], "prompt_tokens": data.get("prompt_eval_count"),
+            "output_tokens": data.get("eval_count")}
+
+
+def measure_prompts(p: dict, model: str = "llama3.1:8b", host: str = "http://localhost:11434",
+                    niche: str = "") -> dict:
+    """Counts the prompt tokens of both versions with the model's own tokenizer: each prompt is sent with
+    num_predict = 1, so the model writes one token only. Characters are counted here, without a model."""
+    out = {}
+    for lang in ("es", "en"):
+        text = llm_prompt(p, niche, lang)
+        data = _ollama({"model": model, "prompt": text, "stream": False, "options": {"num_predict": 1}}, host, model)
+        out[lang] = {"chars": len(text), "tokens": data.get("prompt_eval_count")}
+    return out

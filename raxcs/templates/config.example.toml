@@ -54,6 +54,17 @@ lang = "es"                             # idioma del autocompletar y de la búsq
 region = ""                             # código de país para la API, p. ej. "DO" o "MX"; vacío = todos
 # La clave de la API de YouTube NO va aquí: ponla en la variable de entorno YOUTUBE_API_KEY.
 
+[idiomas]
+# Español e inglés a la vez (capítulo 5). Los reportes y los guiones siguen en español.
+principal = "es"
+otros = ["en"]
+investigar = ["es"]                     # ["es", "en"] = raxcs investigar compara siempre los dos mercados
+region_en = ""                          # país para la búsqueda en inglés, p. ej. "US"; vacío = todos
+
+[idiomas.pares]
+# Pares que tú confirmas: "como se dice en inglés" = "como se busca en español".
+"binary search" = "búsqueda binaria"
+
 [evergreen]
 # Para `raxcs evergreen`: cuándo un video cuenta como evergreen. Son ajustes iniciales, no verdades:
 # cámbialos cuando tus propios datos muestren otra cosa (capítulo 5).

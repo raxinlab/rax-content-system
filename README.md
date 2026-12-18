@@ -11,11 +11,11 @@ Empieza por YouTube y está pensado para sumar otras plataformas (TikTok, Reels,
 - Quien quiera decidir con métricas reales, con su fuente y su fecha, en lugar de corazonadas.
 - Canales que combinan contenido **evergreen** (útil por años) con contenido de **tendencia** (alcance rápido).
 
-> **Estado:** versión 0.6. Todos los comandos funcionan de punta a punta y tienen 147 pruebas automáticas; las fuentes de internet y la importación en DaVinci Resolve todavía se están probando en uso real. Lee los [límites conocidos](#16-límites-conocidos).
+> **Estado:** versión 0.7. Todos los comandos funcionan de punta a punta y tienen 166 pruebas automáticas; las fuentes de internet y la importación en DaVinci Resolve todavía se están probando en uso real. Lee los [límites conocidos](#16-límites-conocidos).
 
 Creado por Raymond Paradell ([@raxinlab](https://github.com/raxinlab), [RaxLab.Tech](https://raxlab.tech)).
 
-**¿Primera vez?** Empieza por el [tutorial](docs/tutorial/README.md): te lleva de la instalación a la rutina semanal con archivos de práctica. Este README es la referencia completa. Los cambios de cada versión están en el [registro de cambios](CHANGELOG.md).
+**¿Primera vez?** Empieza por el [tutorial](docs/tutorial/README.md): te lleva de la instalación a la rutina semanal con archivos de práctica. Este README es la referencia completa. Los cambios de cada versión están en el [registro de cambios](CHANGELOG.md). Lo nuevo de la 0.7, explicado parte por parte con diagramas, está en el [reporte visual de la 0.7.0](docs/reports/0.7.0.md) (en inglés).
 
 ---
 
@@ -55,6 +55,8 @@ Creado por Raymond Paradell ([@raxinlab](https://github.com/raxinlab), [RaxLab.T
 | Aporte humano obligatorio | `brief` y `publish` rechazan un video sin demostración propia ni opinión propia |
 | Divulgación de IA correcta | `video.voice` en cada proyecto; `publish` indica cuándo marcar "Uso de IA" en YouTube |
 | Investigación como la de YouTube Studio | `raxcs investigar` arma una página local con videos atípicos (recientes y evergreen), búsquedas del autocompletar, vacíos de contenido y las búsquedas de tu audiencia |
+| Español e inglés a la vez | `raxcs investigar --idiomas es en` investiga cada tema en los dos idiomas, uno al lado del otro, y marca los temas fuertes en inglés con poca oferta en español. Traduce con tus pares primero, valida cada término en el autocompletar en español y nunca suma las cifras de los dos idiomas ([5.12](#512-dos-idiomas-idiomaspy-cachepy)) |
+| Menos consultas repetidas | Lo que la investigación descarga se guarda con su fecha real y se reusa por un tiempo; al final dice cuántas consultas y cuánta cuota de la API ahorró, contadas |
 | Tu Investigación de Studio guardada | `raxcs studio-import` lee lo que copias de YouTube Studio > Investigación y lo guarda en un CSV local con fecha, con los números tal como los muestra Studio |
 | Mezcla evergreen / tendencia configurable | `mix.evergreen_share` (por defecto 0.8, es decir 80% evergreen); la selección semanal la respeta |
 | Evergreen definido y medido | `raxcs evergreen` escribe los criterios (tipo de video, datos del video y datos del tema), revisa cada video contra ellos y mide qué parte de tu biblioteca es evergreen de verdad |
@@ -137,18 +139,23 @@ flowchart LR
         UC19(["UC19 Dejar el volumen parejo"])
         UC20(["UC20 Quemar subtítulos"])
         UC17(["UC17 Medir la mezcla evergreen"])
+        UC21(["UC21 Investigar en español e inglés"])
+        UC22(["UC22 Mantener los pares de términos"])
     end
 
-    R --- UC1 & UC3 & UC4 & UC5 & UC6 & UC7 & UC8 & UC9 & UC10 & UC11 & UC12 & UC13 & UC14 & UC15 & UC16 & UC17 & UC18 & UC19 & UC20
+    R --- UC1 & UC3 & UC4 & UC5 & UC6 & UC7 & UC8 & UC9 & UC10 & UC11 & UC12 & UC13 & UC14 & UC15 & UC16 & UC17 & UC18 & UC19 & UC20 & UC21 & UC22
     DR --- UC13
     PT --- UC1 & UC2
     FP --- UC1 & UC2
     VQ --- UC1
     HL --- UC4 & UC5 & UC6 & UC14 & UC19 & UC20
     YS --- UC9 & UC11 & UC16 & UC18
-    FP --- UC16
+    FP --- UC16 & UC21
+    YS --- UC22
     UC16 -. "extend" .-> UC1
     UC17 -. "include" .-> UC16
+    UC21 -. "extend" .-> UC16
+    UC22 -. "include" .-> UC21
 
     UC1 -. "include" .-> UC3
     UC2 -. "extend" .-> UC1
@@ -187,6 +194,8 @@ Grabar y publicar en la plataforma quedan **fuera** del sistema a propósito. Lo
 | UC18 | Guardar la Investigación de Studio | Creador | La página de Investigación copiada de YouTube Studio (en español) | `raxcs studio-import` lee las cuatro secciones, guarda cada tarjeta con el texto de Studio y su número aproximado, y revisa el tipo de cada título | `output/studio/investigacion-AAAA-MM-DD.csv` y su resumen `.md`, listos para `ideas --csv` y `evergreen --titulos` |
 | UC19 | Dejar el volumen parejo | Creador | Video exportado, ffmpeg con `loudnorm` | `raxcs volumen` mide el volumen (EBU R128), lo corrige en una segunda pasada con esa medición y vuelve a medir el resultado; la imagen se copia sin recomprimir | `<nombre>.volumen.mp4` y el volumen antes y después, medido por ffmpeg |
 | UC20 | Quemar subtítulos | Creador | Video y `.srt`, ffmpeg con `subtitles` | `raxcs quemar`, o `raxcs shorts --render --quemar` para cada Short, dibuja el texto en la imagen | `<video>.subs.mp4` o `shorts/shortN.subs.mp4` |
+| UC21 | Investigar en español e inglés | Creador | `--idiomas es en` (o `idiomas.investigar`); términos con `--tema` o `--tema-en` | `raxcs investigar` traduce cada término (pares, audiencia, Wikipedia, traducción automática), valida el español en el autocompletar en español y lee sugerencias, oferta e interés de cada idioma por separado | Sección 5 de `output/investigacion.html` y `output/entre-mercados.md`: oportunidades, "sin validar" y una prueba con un Short |
+| UC22 | Mantener los pares de términos | Creador | Ninguna; el CSV de tu audiencia para `--importar` | `raxcs pares` lista, agrega, quita, importa o prueba pares inglés-español | Pares en `data/raxcs.db`, confirmados o no, con su origen |
 | UC13 | Preparar la edición en Resolve | Creador | UC5 (y UC6 si cortaste silencios) | `raxcs resolve` pasa cortes, capítulos, candidatos a Shorts y subtítulos a la línea de tiempo cortada | Carpeta `resolve/` con `timeline.edl`, `marcadores.edl`, `subtitulos.srt` y `LEEME.txt` |
 
 **Flujos alternativos importantes:**
@@ -201,6 +210,7 @@ Grabar y publicar en la plataforma quedan **fuera** del sistema a propósito. Lo
 - UC14: un Short de más de 180 s se marca para corregir. Con un archivo de solo audio, el render se niega: un Short necesita imagen.
 - UC19: un archivo en silencio da "no hay volumen que medir" en vez de un número; si el resultado queda a más de 1 LU de la meta, se avisa. Nunca escribe sobre el original.
 - UC20: si ffmpeg no trae el filtro `subtitles`, el comando lo dice y explica cómo instalar uno que lo traiga.
+- UC21: un término sin traducción, o sin oferta en un idioma, sale "sin dato" con el motivo; uno que no aparece en el autocompletar en español sale "sin validar". Si el autocompletar no responde, la validación dice que no se pudo leer.
 - Todos: un archivo que falta, un JSON o TOML inválido, o un `config.toml` con valores fuera de rango terminan con `Error: …` en una línea y código de salida 2.
 
 ---
@@ -215,7 +225,7 @@ flowchart TB
         direction LR
         C0[init · new · doctor] --- C1[ideas] --- C2[topics] --- C3[brief] --- C4[transcribe] --- C5[cut]
         C6[chapters] --- C13[shorts] --- C12[resolve] --- C7[publish] --- C8[dashboard] --- C9[horas] --- C10[goal] --- C11[platforms]
-        C14[outliers · investigar · evergreen · studio-import]
+        C14[outliers · investigar · evergreen · studio-import · pares]
     end
 
     subgraph CORE["Módulos"]
@@ -231,13 +241,15 @@ flowchart TB
         RS[research.py<br/>búsquedas, vacíos, audiencia]
         EV[evergreen.py<br/>criterios y mezcla]
         ST[studio.py<br/>copia de Investigación]
+        ID[idiomas.py<br/>pares, traducción, validación]
+        CA[cache.py<br/>caché de consultas]
         PL[platforms/<br/>plug-ins]
         CF[config.py<br/>carga y valida]
         ER[errors.py<br/>UserError]
         TP[templates/<br/>config y proyecto de ejemplo]
     end
 
-    DB[("data/raxcs.db<br/>ideas, snapshots, metrics")]
+    DB[("data/raxcs.db<br/>ideas, snapshots, metrics,<br/>cache, pares, audiencia_es")]
     OUT[/"output/ y projects/<video>/<br/>Markdown, HTML, JSON, SRT"/]
 
     CLI --> CORE
@@ -252,6 +264,12 @@ flowchart TB
     EV --> OL
     EV --> SG
     ST --> EV
+    RS --> ID
+    ID --> DB
+    RS --> CA
+    SG --> CA
+    CA --> DB
+    EXT7[["Argos Translate (opcional, sin internet)"]] --> ID
     CORE --> OUT
 
     EXT1[["RSS YouTube · HN · GitHub · Wikimedia"]] --> I
@@ -295,8 +313,22 @@ classDiagram
         +validate_project(p) list
         +check_authenticity(p) list
         +brief_markdown(p) str
-        +llm_prompt(p, niche) str
-        +draft_with_ollama(p, model, niche) str
+        +llm_prompt(p, niche, lang) str
+        +draft_with_ollama(p, model, niche) dict
+        +measure_prompts(p, model, host, niche) dict
+    }
+    class idiomas {
+        +all_pairs(cfg, con) list
+        +add_pair(con, en, es, source, confirmed)
+        +translate(term, src, dst, cfg, con, online) dict
+        +validate(term, lang, lookup, source_term, audience) dict
+        +import_audience(path, con, cfg, online) int
+        +cross_market(pairs, supply, summarize) list
+    }
+    class cache {
+        +enable(con, fresh)
+        +fetch(url, kind, getter) tuple
+        +summary() str
     }
     class media {
         +transcribe(media, model, lang) list
@@ -376,6 +408,8 @@ classDiagram
     Platform ..> analytics : YouTube usa load_studio_csv
     resolve ..> media : capítulos, Shorts y SRT
     config ..> UserError : config inválido
+    idiomas ..> db : pares y búsquedas de tu audiencia
+    cache ..> db : respuestas con su fecha real
     media ..> UserError : archivo o ffmpeg ausente
 ```
 
@@ -407,7 +441,7 @@ Versiones: "probada" es la que corrió las pruebas de este repositorio; "PyPI" e
 | Tecnología | Versión | Licencia | Costo | Para qué | Por qué se eligió |
 |---|---|---|---|---|---|
 | Python | 3.11 o más nuevo; probada 3.13.18 | PSF | Gratis | Todo el sistema | Trae `tomllib`, `sqlite3`, `csv`, `statistics` y `urllib`: el núcleo no necesita paquetes externos |
-| SQLite (módulo `sqlite3`) | La que trae Python; probada 3.45.1 | Dominio público | Gratis | Ideas, lecturas y métricas con procedencia | Un solo archivo, sin servidor, consultas SQL; fácil de respaldar |
+| SQLite (módulo `sqlite3`) | La que trae Python; probada 3.45.1 | Dominio público | Gratis | Ideas, lecturas y métricas con procedencia; caché de consultas y pares de términos | Un solo archivo, sin servidor, consultas SQL; fácil de respaldar |
 | ffmpeg | probada 6.1.1 | LGPL/GPL | Gratis | Detectar silencios (`silencedetect`), renderizar cortes y Shorts, normalizar el volumen (`loudnorm`, EBU R128) y quemar subtítulos (`subtitles`, con libass) | El estándar para audio y video por línea de comandos. En Windows: `winget install --id Gyan.FFmpeg -e` |
 | Mermaid | La que use GitHub | MIT | Gratis | Diagramas de este README | GitHub lo dibuja dentro del Markdown, sin imágenes aparte |
 
@@ -422,6 +456,7 @@ Versiones: "probada" es la que corrió las pruebas de este repositorio; "PyPI" e
 | Ollama | La más reciente; no comprobada aquí | MIT | Borrador de guion local | Corre modelos abiertos en tu PC; `brief --llm ollama` usa `llama3.1:8b` por defecto y `--model` lo cambia por el que quepa en tu memoria |
 | Chatterbox (es-MX/LatAm) | No comprobada aquí | MIT | Voz sintética o clonada (de tu propia voz) | Síntesis de voz con clonación; mejor con GPU NVIDIA |
 | DaVinci Resolve (gratis) | 21.2, noviembre de 2026 ([Digital Production](https://digitalproduction.com/2026/11/05/davinci-resolve-21-2-new-touches-more-fixes-and-one-tired-news-writer/)) | Propietaria, gratis | Edición final | Ver [5.8](#58-edición-en-davinci-resolve-resolvepy) |
+| Argos Translate | PyPI 1.11.0; no instalada aquí | MIT | Traducción automática sin internet, como último recurso en `pares` e `investigar --idiomas es en` | Modelos de traducción OpenNMT; trae PyTorch, así que es pesada. Se instala con `pip install ".[traducir]"` |
 | Canva (plan gratis) u otro editor | Web | Propietaria, gratis | Miniaturas | Cualquier editor de imágenes sirve |
 
 **Fuentes de datos (sin clave, gratis):**
@@ -432,6 +467,7 @@ Versiones: "probada" es la que corrió las pruebas de este repositorio; "PyPI" e
 | Hacker News, API de Algolia (`hn.algolia.com/api/v1`) | Historias y puntos | Público tecnológico en inglés |
 | GitHub Search API (`api.github.com/search/repositories`) | Repositorios nuevos y estrellas | Límite de peticiones por hora sin token |
 | Wikimedia Pageviews API (`wikimedia.org/api/rest_v1/metrics/pageviews`) | Vistas diarias por artículo | Mide Wikipedia, no YouTube |
+| Enlaces entre idiomas de Wikipedia (`<idioma>.wikipedia.org/w/api.php`, `prop=langlinks`) | El mismo artículo en el otro idioma, enlazado por personas | Da el nombre del concepto, no siempre cómo se busca |
 | Autocompletar de YouTube (`suggestqueries.google.com`) | Lo que la gente escribe en el buscador | No es una API documentada; puede cambiar sin aviso. No da volumen |
 | Exportación CSV de YouTube Studio | Tus métricas reales | Se exporta a mano |
 | Exportación CSV de vidIQ | Palabras clave y volumen | Depende de tu plan de vidIQ |
@@ -516,7 +552,7 @@ Una serie con menos de 28 días sale como "sin dato". La aceleración necesita 1
 
 **Salidas:** `brief.md` (gancho, estructura por secciones, fuentes), `prompt.txt` para un modelo, y `draft.md` con `--llm ollama`.
 
-Exige `video.demo`, `video.own_take` y al menos una sección. Antes de nada valida el archivo: título de trabajo, `voice` y `kind` válidos, listas bien escritas, secciones con `start` en orden creciente y fuentes con URL `http(s)`. El prompt usa `niche.description` de tu config y el idioma del video. El borrador del modelo es un punto de partida: el guion final se dice con tus palabras.
+Exige `video.demo`, `video.own_take` y al menos una sección. Antes de nada valida el archivo: título de trabajo, `voice` y `kind` válidos, listas bien escritas, secciones con `start` en orden creciente y fuentes con URL `http(s)`. El prompt usa `niche.description` de tu config y el idioma del video. Las instrucciones del prompt van en inglés por defecto (`--prompt-lang en`) y piden la respuesta en el idioma del video; `--prompt-lang es` las deja en español. `--medir-prompts` compara los dos: en el proyecto del tutorial el español tiene 1,160 caracteres y el inglés 1,152, menos de 1 % de diferencia. Los tokens solo se pueden medir con Ollama, en tu computadora (`--llm ollama --medir-prompts`). El borrador del modelo es un punto de partida: el guion final se dice con tus palabras.
 
 ### 5.4 Producción (`media.py`)
 
@@ -644,6 +680,34 @@ No se eligió ningún plugin de pago ni de terceros. Si agregas uno a tu flujo, 
 
 **Tu mezcla:** medida por canal como evergreen (comprobado o probable) ÷ videos con la edad mínima; declarada como `kind = "evergreen"` ÷ proyectos con `kind`, sin contar `projects/ejemplo`. Las dos se comparan con `mix.evergreen_share`. Salida: `output/evergreen.md`.
 
+### 5.12 Dos idiomas (`idiomas.py`, `cache.py`)
+
+`raxcs investigar --idiomas es en` investiga cada tema en español y en inglés, uno al lado del otro, y `raxcs pares` guarda los pares de términos. Los reportes y los guiones siguen en español. Paso a paso en el [capítulo 5 del tutorial](docs/tutorial/05-investigacion.md#español-e-inglés-a-la-vez); con diagramas, en el [reporte de la 0.7.0](docs/reports/0.7.0.md).
+
+| Parte | Entrada | Cálculo | Salida |
+|---|---|---|---|
+| Traducción | `--tema` (español) y `--tema-en` (inglés) | Lo primero que encuentra, en orden: par confirmado (`[idiomas.pares]` o `raxcs pares --agregar`), búsqueda de tu audiencia, enlace entre idiomas de Wikipedia, par sin confirmar, traducción automática (Argos, si está instalada), sin traducción | Columna "Traducción" con el método usado |
+| Validación | El término en español | Se busca en el autocompletar en español tal cual, sin tildes, sin artículo y, si viene del inglés, también el original. **Validado** si alguna sugerencia contiene la frase; si sale otra forma, se investiga esa. Lo que buscó tu audiencia cuenta como validado | "validado" con la sugerencia, o "sin validar" con el motivo |
+| Cada mercado | Autocompletar, oferta (API con `relevanceLanguage`) e interés de Wikipedia de cada idioma | Las mismas reglas de 5.10, por separado. El inglés usa `idiomas.region_en` | Términos en inglés con `[en]` en la página |
+| Entre mercados | La oferta de los dos idiomas | **Fuerte en inglés:** "canales pequeños rompen" o "demanda que dura". **Poca oferta en español:** menos de 50 videos en `--dias`. **Oportunidad:** las dos. Falta un lado: "sin dato". Las cifras de los dos idiomas nunca se suman | Sección 5 de la página y `output/entre-mercados.md`, con una prueba con un Short para cada oportunidad |
+| Caché | Cada consulta a una fuente pública | Se guarda en la tabla `cache` con su fecha real y se reusa 7 días (autocompletar), 3 (API de YouTube), 1 (vistas de Wikipedia) o 30 (enlaces entre idiomas). Cuenta las consultas reusadas y la cuota que habrían costado (`search` 100 unidades, `videos` y `channels` 1) | Una línea al final de `investigar`, `topics` y `pares`; `--sin-cache` descarga todo de nuevo |
+
+**La advertencia.** La demanda en inglés no pasa igual al español, y una palabra clave traducida, sobre todo por una máquina, puede no coincidir con cómo la gente busca en español. Lo único que lo confirma es cómo rinde tu propio video.
+
+**Cómo se reduce cada problema:**
+
+| Problema | Qué hace el sistema | Lo que no resuelve |
+|---|---|---|
+| La demanda en inglés no pasa igual al español | Mide el español aparte (autocompletar, oferta e interés) y nunca suma los dos idiomas; el inglés solo dice qué mirar | Nadie publica el volumen de búsqueda en español, y el sistema no lo estima |
+| Una traducción no coincide con cómo se busca | Valida cada término en el autocompletar en español con variantes, investiga la forma que sale y marca "sin validar" las dudosas | El autocompletar dice que una frase se busca, no cuánto |
+| La traducción automática se equivoca | Va después de tus pares, tu audiencia y Wikipedia, y sale marcada | No se corrige sola: la confirmas tú con `pares --agregar` |
+| Los datos públicos no muestran a tu audiencia | `raxcs pares --importar` guarda lo que buscó tu audiencia en Studio, que cuenta como validado | Studio solo muestra algunas búsquedas |
+| Un video largo en un tema que solo es fuerte en inglés | Sugiere un Short primero | Un Short y un video largo no rinden igual |
+
+**Qué tener en cuenta:** lee cada idioma por separado; "sin validar" quiere decir "no comprobado", no "malo"; usa la traducción automática para entender un tema, no para el título; Wikipedia da el nombre del concepto, que no siempre es lo que se escribe; y revisa a las 48 horas cómo rinde tu video en español (capítulo 11).
+
+**Qué se ahorra, medido:** la caché cuenta lo que reusa en cada corrida, no lo supone. En la prueba automática (respuestas simuladas, un término con la API, corrido dos veces el mismo día) la segunda corrida reusó 6 de 6 consultas y no gastó 204 unidades de cuota. Las vistas de los videos atípicos y del RSS no se guardan, porque la velocidad necesita leerlas de nuevo. Un prompt en inglés casi no ahorra: menos de 1 % de caracteres en el proyecto del tutorial (5.3).
+
 ### 5.9 En qué se basa cada cálculo
 
 | Cálculo | Método | Referencia |
@@ -708,6 +772,24 @@ erDiagram
         text inputs "JSON: fórmula o supuestos"
     }
     IDEAS ||--o{ SNAPSHOTS : "lecturas de vistas"
+    CACHE {
+        text key PK "URL de la consulta, sin la clave de la API"
+        text kind "autocompletar, youtube_api, wikipedia, wikipedia_enlaces"
+        blob body "la respuesta tal como llegó"
+        text fetched_at "fecha real de descarga, UTC ISO"
+    }
+    PARES {
+        text en PK "término en inglés"
+        text es PK "término en español"
+        text source "tú, tu config, tu audiencia, Wikipedia, traducción automática"
+        int confirmed "1 = lo confirmaste tú"
+        text added_at
+    }
+    AUDIENCIA_ES {
+        text es PK "búsqueda de tu audiencia copiada de Studio"
+        text source
+        text added_at
+    }
 ```
 
 Consultas útiles:
@@ -853,6 +935,7 @@ rax-content-system/
 ├── .github/workflows/tests.yml  # pruebas en Python 3.11, 3.12 y 3.13
 ├── docs/
 │   ├── README.md                # índice de la documentación
+│   ├── reports/0.7.0.md         # reporte visual de la 0.7.0, en inglés
 │   └── tutorial/                # 14 capítulos y archivos de práctica INVENTADOS
 ├── raxcs/
 │   ├── __main__.py              # CLI: raxcs <comando> (o python -m raxcs)
@@ -871,13 +954,15 @@ rax-content-system/
 │   ├── research.py              # autocompletar, interés, oferta por término, audiencia y página HTML
 │   ├── evergreen.py             # criterios de evergreen, veredicto por video y mezcla medida
 │   ├── studio.py                # lee la Investigación copiada de Studio y la guarda con fecha
+│   ├── idiomas.py               # pares inglés-español, traducción, validación y lectura entre mercados
+│   ├── cache.py                 # caché de consultas con su fecha real y el ahorro contado
 │   ├── platforms/
 │   │   └── __init__.py          # Platform y REGISTRY (YouTube lista; otras pendientes)
 │   └── templates/
 │       ├── config.example.toml  # lo copia `raxcs init`
 │       └── proyecto/project.toml  # lo copian `raxcs init` y `raxcs new`
 └── tests/
-    ├── test_raxcs.py            # 147 pruebas
+    ├── test_raxcs.py            # 166 pruebas
     └── fixtures/                # CSV INVENTADOS, solo para pruebas
 ```
 
@@ -888,8 +973,8 @@ mi-canal/
 ├── config.toml                  # tu configuración
 ├── projects/
 │   └── <video>/project.toml     # un proyecto por video
-├── data/raxcs.db                # se crea al correr
-└── output/                      # ideas.md, topics.md, investigacion.html, dashboard.html
+├── data/raxcs.db                # se crea al correr; también guarda la caché y tus pares
+└── output/                      # ideas.md, topics.md, investigacion.html, entre-mercados.md, dashboard.html
 ```
 
 El repositorio trae su `.gitignore`. Deja fuera `config.toml`, `data/`, `output/`, `projects/`, las bases de datos, las grabaciones (mp4, mov, mkv, wav, mp3, m4a, flac, aac), las carpetas de voces y los `*.segments.json` y `*.cuts.json`. Así tus métricas, tus videos y tu voz no se suben por error.
@@ -935,6 +1020,7 @@ raxcs doctor                                  # revisa Python, config, base de d
 | `[niche]` | `description` y `own_titles` (tu perfil para TF-IDF), `keywords` con su peso, `exclude` |
 | `[sources]` | Canales de YouTube de referencia (la lista empieza vacía), búsquedas de HN y GitHub, tus CSV |
 | `[topics]` | Temas a vigilar: nombre = título exacto del artículo en Wikipedia en español |
+| `[idiomas]` | `principal = "es"` y `otros = ["en"]` (por ahora, solo esa pareja); `investigar` = idiomas por defecto de `investigar`; `region_en` = país de la oferta en inglés (vacío = sin país); `[idiomas.pares]` = tus pares confirmados, `"inglés" = "español"` |
 | `[mix]` | `evergreen_share = 0.8`, `slate_size` |
 | `[scoring]` | Pesos y vidas medias; `use_embeddings` |
 | `[shorts]` | `hook_words`, palabras extra que hacen buen gancho en tu nicho |
@@ -965,13 +1051,14 @@ Donde dice `<proyecto>` puedes poner el nombre de una carpeta en `projects/`, la
 | `new` | `<nombre> [--title "..."]` | Crea `projects/<nombre>/project.toml` desde la plantilla |
 | `doctor` | | Revisa Python, config, base de datos y herramientas opcionales |
 | `ideas` | `[--offline] [--csv a.csv b.csv] [--top 25] [--out archivo]` | Junta, puntúa y selecciona ideas según la mezcla evergreen/tendencia → `output/ideas.md` |
-| `topics` | `[--series serie.json] [--offline]` | Estable o pico por tema → `output/topics.md`. Con `--offline`, solo los temas de `--series`, sin internet |
+| `topics` | `[--series serie.json] [--offline] [--sin-cache]` | Estable o pico por tema → `output/topics.md`. Con `--offline`, solo los temas de `--series`, sin internet. Reusa lo descargado (caché); `--sin-cache` descarga todo de nuevo |
 | `outliers` | `[--channel @a @b] [--rss a.xml] [--subs s.csv] [--min-x 3] [--min-views 5000] [--min-age 7] [--evergreen-dias 90] [--biblioteca 200] [--orden mediana\|suscriptores] [--top 20] [--hoy AAAA-MM-DD] [--offline]` | Videos atípicos, recientes y evergreen → `output/outliers.md` y `outliers.csv` (para `ideas --csv`). Con `YOUTUBE_API_KEY`, lee la biblioteca y los suscriptores de cada canal |
-| `investigar` | `[--channel …] [--rss …] [--subs …] [--min-x …] [--min-views …] [--min-age …] [--evergreen-dias …] [--biblioteca …] [--orden …] [--top …] [--hoy …] [--offline]`, como `outliers`, más `[--tema t1 t2] [--sugerencias s.json] [--expandir] [--series s.json] [--busqueda b.json] [--dias 90] [--min-rompen 3] [--audiencia a.csv]` | Página de investigación: atípicos, búsquedas, vacíos y tu audiencia → `output/investigacion.html` |
+| `investigar` | `[--channel …] [--rss …] [--subs …] [--min-x …] [--min-views …] [--min-age …] [--evergreen-dias …] [--biblioteca …] [--orden …] [--top …] [--hoy …] [--offline]`, como `outliers`, más `[--tema t1 t2] [--sugerencias s.json] [--expandir] [--series s.json] [--busqueda b.json] [--dias 90] [--min-rompen 3] [--audiencia a.csv] [--idiomas es en] [--tema-en t1 t2] [--sin-cache]` | Página de investigación: atípicos, búsquedas, vacíos y tu audiencia → `output/investigacion.html`. Con `--idiomas es en`, investiga en los dos idiomas y suma la sección Entre mercados y `output/entre-mercados.md` |
+| `pares` | `[--agregar INGLES ESPANOL] [--quitar INGLES ESPANOL] [--importar audiencia.csv] [--probar TERMINO] [--de en\|es] [--offline] [--sin-cache]` | Sin opciones, lista los pares inglés-español y su origen. Agrega o quita uno, importa las búsquedas de tu audiencia o prueba cómo se traduce y valida un término |
 | `evergreen` | `[--channel …] [--rss …] [--subs …] [--min-x …] [--min-views …] [--min-age …] [--evergreen-dias …] [--biblioteca …] [--orden …] [--top …] [--hoy …] [--offline]`, como `outliers` (aquí `--evergreen-dias` sale de `evergreen.min_age_days` y `--top` es 200), más `[--titulos ideas.csv] [--tema t1 t2] [--series s.json] [--busqueda b.json]` | Criterios de evergreen, veredicto de cada video y de cada tema, y tu mezcla medida y declarada frente a `mix.evergreen_share` → `output/evergreen.md` |
 | `studio-import` | `<archivo.txt \| -> [--fecha AAAA-MM-DD] [--top 10]` | Guarda lo copiado de YouTube Studio > Investigación en `output/studio/investigacion-AAAA-MM-DD.csv` y un resumen `.md`; nunca pisa una copia anterior |
-| `brief` | `<proyecto> [--llm ollama] [--model nombre]` | Brief, prompt y borrador |
-| `transcribe` | `<video> [--model small] [--lang es] [--out base]` | Transcripción y subtítulos |
+| `brief` | `<proyecto> [--llm ollama] [--model nombre] [--prompt-lang en\|es] [--medir-prompts]` | Brief, prompt y borrador. El prompt va en inglés por defecto y pide la respuesta en el idioma del video; `--medir-prompts` compara caracteres y, con Ollama, tokens |
+| `transcribe` | `<video> [--model small] [--lang es\|en\|auto] [--out base]` | Transcripción y subtítulos; `--lang auto` deja que Whisper detecte el idioma |
 | `cut` | `<video> [--noise -35] [--min-silence 0.6] [--render]` | Lista de cortes y video cortado |
 | `chapters` | `<proyecto> <segments.json>` | Capítulos y candidatos a Shorts |
 | `shorts` | `<proyecto> [grabación] [--n 1 2] [--segments s.json] [--render] [--quemar] [--tamano 11]` | Subtítulos de cada Short y, con `--render`, video vertical 1080×1920; con `--quemar`, también `shortN.subs.mp4` con el texto en la imagen |
@@ -1080,7 +1167,7 @@ Usa solo tu propia voz, o una voz con permiso escrito de su dueño.
 python -m unittest discover -s tests -t .
 ```
 
-Hay 147 pruebas. No usan internet: trabajan con los datos inventados de `tests/fixtures/`. Las que usan ffmpeg se saltan si no está instalado. GitHub Actions las corre en Python 3.11, 3.12 y 3.13 en cada push.
+Hay 166 pruebas. No usan internet: trabajan con los datos inventados de `tests/fixtures/`. Las que usan ffmpeg se saltan si no está instalado. GitHub Actions las corre en Python 3.11, 3.12 y 3.13 en cada push.
 
 **Qué cubren:**
 - Puntaje y selección, con y sin fecha.
@@ -1095,9 +1182,11 @@ Hay 147 pruebas. No usan internet: trabajan con los datos inventados de `tests/f
 - Volumen: la meta se alcanza dentro de 1 LU y lo que se imprime es lo que mide ffmpeg; el silencio da "sin dato", no un número; nunca escribe sobre el original.
 - Subtítulos quemados con rutas que tienen espacios, en videos y en Shorts verticales.
 - Videos atípicos: mediana del canal, suscriptores, recientes y evergreen, "sin dato" con su motivo; oferta, señales y audiencia; la clave de la API nunca sale en pantalla.
+- Dos idiomas: el orden de la traducción, un par tuyo que nunca se rebaja, la validación con variantes, "sin validar" cuando el autocompletar no responde, las búsquedas de tu audiencia aunque no tengan traducción, y la regla entre mercados con "sin dato" cuando falta un lado.
+- Caché: reusa dentro del plazo, descarga de nuevo al vencer o con `--sin-cache`, cuenta la cuota ahorrada y nunca guarda la clave de la API.
 - Timecode, EDL de cortes, EDL de marcadores y subtítulos movidos para Resolve.
 - Modelo de la meta.
-- La CLI completa en una carpeta temporal: `init`, `doctor`, `new`, `ideas`, `outliers`, `investigar`, `brief`, `publish`, `horas`, `goal`, `platforms`.
+- La CLI completa en una carpeta temporal: `init`, `doctor`, `new`, `ideas`, `outliers`, `investigar` (también en dos idiomas), `pares`, `brief`, `publish`, `horas`, `goal`, `platforms`.
 - Los errores: archivo que falta, TOML inválido o columna desconocida terminan con código 2 y un mensaje claro.
 - La documentación: cada comando y cada opción aparecen en el tutorial y en la tabla de comandos, ningún enlace está roto, y los comandos del tutorial corren con los archivos de práctica y dan las salidas que muestra.
 
@@ -1129,6 +1218,10 @@ Hay 147 pruebas. No usan internet: trabajan con los datos inventados de `tests/f
 - **Sin scripts en Resolve gratis** desde la versión 21.1. Todo pasa por archivos importados a mano.
 - **Las reglas del título son señales, no pruebas.** Un título sin palabras de la lista puede ser evergreen, y uno con "cómo" puede no serlo. Por eso los datos del video deciden cuando existen.
 - **El porcentaje evergreen necesita videos de 90 días.** Con RSS solo llegan los últimos 15 videos de cada canal; para medir tu biblioteca hace falta la clave de la API.
+- **La demanda en inglés no pasa igual al español.** `investigar --idiomas es en` mide cada idioma aparte y nunca suma sus cifras, pero un tema fuerte en inglés solo dice qué mirar. Lo confirma tu propio video ([5.12](#512-dos-idiomas-idiomaspy-cachepy)).
+- **Una traducción puede no ser como se busca en español.** Por eso cada término se valida en el autocompletar, y lo dudoso sale "sin validar". El autocompletar dice que una frase se busca, no cuánto.
+- **La traducción automática no se probó instalada.** Argos Translate es opcional y pesado; las pruebas la simulan. Por ahora solo se admite la pareja español (principal) e inglés.
+- **La caché devuelve datos de hasta 7 días.** Cada fuente dice la fecha real de su descarga; si necesitas lo de hoy, usa `--sin-cache`.
 - **Pesos y umbrales iniciales.** Los pesos del puntaje, las vidas medias y los umbrales son decisiones de diseño hasta que se recalibren con tus resultados.
 
 ---
@@ -1148,8 +1241,10 @@ Hay 147 pruebas. No usan internet: trabajan con los datos inventados de `tests/f
 - [x] Investigación: videos atípicos recientes y evergreen, búsquedas, vacíos de contenido y audiencia
 - [x] Importar lo que copias de la pestaña Investigación de Studio a un CSV local con fecha
 - [x] Volumen parejo y subtítulos quemados con ffmpeg
+- [x] Investigación en español e inglés a la vez, con pares de términos validados y caché de consultas
 - [ ] Probar las fuentes de internet y la importación en Resolve con un video real
 - [ ] Confirmar los alias de columnas con exportaciones reales de Studio
+- [ ] Probar la traducción automática instalada y medir los tokens del prompt en inglés con Ollama
 
 **Después:**
 
@@ -1165,6 +1260,7 @@ Hay 147 pruebas. No usan internet: trabajan con los datos inventados de `tests/f
 ## 18. Privacidad y costos
 
 - **Todo corre en tu computadora.** `raxcs` no sube, no publica y no se conecta a ninguna cuenta: tú decides qué subes. La clave opcional de la YouTube Data API solo lee datos públicos y vive en tu variable de entorno.
+- **La caché y tus pares también son privados.** Viven en `data/raxcs.db`, en tu computadora.
 - **Tus datos no van al repositorio.** `config.toml`, `data/`, `output/`, `projects/`, tus grabaciones y tus voces están en el `.gitignore` que trae el repositorio.
 - **Costo: US$0** con tu voz, las fuentes públicas y DaVinci Resolve gratis. Los servicios de pago (voz sintética comercial, Resolve Studio) son opcionales.
 

@@ -1,6 +1,6 @@
 # 4. ¿Demanda estable o pico?
 
-[Tutorial](README.md) · Anterior: [Encontrar ideas](03-ideas.md) · Siguiente: [Investigación y evergreen](05-investigacion.md)
+[Tutorial](README.md) · Anterior: [Encontrar ideas](03-ideas.md) · Siguiente: [Investigación, evergreen y dos idiomas](05-investigacion.md)
 
 Un video evergreen necesita un tema con demanda estable. `raxcs topics` mira las vistas diarias de cada tema y lo clasifica como **evergreen** (estable), **trend** (pico o crecimiento fuerte) o **mixed** (ni lo uno ni lo otro).
 
@@ -38,6 +38,8 @@ raxcs topics
 ```
 
 El comando lee un año de vistas diarias de cada artículo desde la API pública de Wikimedia. Si un artículo no existe o no responde, su fila sale "sin dato" con el motivo.
+
+Lo leído se guarda un día en la caché (capítulo 5): si corres `topics` otra vez el mismo día, no vuelve a descargarlo, y la columna Fuente dice la fecha en que se leyó de verdad. `--sin-cache` descarga todo de nuevo.
 
 **Ojo:** Wikipedia mide el interés del público en general, no las búsquedas en YouTube. Úsalo para confirmar si un tema es estable, junto con tus datos de vidIQ y tus propios resultados.
 

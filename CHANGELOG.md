@@ -2,6 +2,43 @@
 
 Los cambios de cada versión de `raxcs`, la más nueva primero. Las versiones siguen el formato MAYOR.MENOR.PARCHE.
 
+## 0.7.0 (18 de diciembre de 2026)
+
+Lo nuevo de esta versión, explicado parte por parte con diagramas: [reporte visual de la 0.7.0](docs/reports/0.7.0.md) (en inglés).
+
+**Nuevo**
+
+- `raxcs investigar --idiomas es en`: investiga cada tema en español y en inglés a la vez. Lee el autocompletar, la oferta de videos y el interés de Wikipedia de cada idioma por separado, y suma una quinta sección a la página, **Entre mercados**, que también queda en `output/entre-mercados.md`. Marca como oportunidad un tema fuerte en inglés ("canales pequeños rompen" o "demanda que dura") con poca oferta en español (menos de 50 videos recientes), y sugiere probarlo primero con un Short. Las cifras de los dos idiomas nunca se suman. `--tema-en` recibe términos en inglés.
+- Traducción de términos en este orden: tus pares confirmados, las búsquedas de tu audiencia, el enlace entre idiomas de Wikipedia, pares sin confirmar y, si la instalas, la traducción automática de Argos Translate (gratis, sin internet). Cada traducción dice cómo se hizo. Si no hay ninguna, sale "sin traducción": no se inventa.
+- Validación de cada término en el autocompletar en español, con variantes (sin tildes, sin artículo y el original en inglés). Lo que no aparece sale "sin validar" con el motivo; si sale otra forma, se investiga esa.
+- `raxcs pares`: lista, agrega (`--agregar`), quita (`--quitar`), importa las búsquedas de tu audiencia (`--importar`) o prueba un término (`--probar`, `--de`). Sección `[idiomas]` en `config.toml`, con `[idiomas.pares]` para tus pares.
+- Caché de consultas en `data/raxcs.db`: el autocompletar se reusa 7 días, la API de YouTube 3, las vistas de Wikipedia 1 y los enlaces entre idiomas 30. Cada dato sale con su fecha real de descarga. Al final de `investigar`, `topics` y `pares` dice cuántas consultas reusó y cuánta cuota de la API no gastó, contadas. `--sin-cache` descarga todo de nuevo. La clave de la API nunca se guarda.
+- `raxcs brief --prompt-lang en|es` y `--medir-prompts`.
+- `raxcs transcribe --lang auto`.
+
+**La advertencia, y cómo se reduce**
+
+La demanda en inglés no pasa igual al español, y una palabra clave traducida, sobre todo por una máquina, puede no coincidir con cómo se busca en español. Lo único que lo confirma es cómo rinde tu propio video. El sistema lo reduce así:
+
+- Mide el español aparte y nunca suma los dos idiomas: la decisión se apoya en cifras del español, y el inglés solo dice qué mirar.
+- Valida cada traducción en el autocompletar en español y marca "sin validar" las dudosas.
+- Deja la traducción automática al final, marcada, para que la confirmes tú.
+- Toma las búsquedas reales de tu audiencia de Studio, que cuentan como validadas.
+- Sugiere un Short antes que un video largo, para que una mala lectura cueste poco.
+
+Qué tener en cuenta: lee cada idioma por separado; "sin validar" es "no comprobado", no "malo"; la traducción automática sirve para entender un tema, no para el título; nadie publica el volumen de búsqueda en español, y el sistema no lo estima.
+
+**Cambios**
+
+- El prompt de `brief` va en inglés por defecto y pide la respuesta en el idioma del video. **Medido:** en el proyecto del tutorial, 1,160 caracteres en español contra 1,152 en inglés, menos de 1 %. Los tokens solo se pueden medir con Ollama en tu computadora. El ahorro que sí se mide es el de la caché.
+- `topics` dice la fecha real de lectura de cada tema.
+- Las búsquedas de oferta usan días completos, para que la caché sirva entre corridas del mismo día.
+- `raxcs doctor` dice si Argos Translate está instalado; `pip install ".[traducir]"` lo instala.
+
+**Documentación**
+
+- El capítulo 5 explica los dos idiomas con archivos de práctica inventados: la regla, el orden de traducción, la validación, la advertencia, cómo se reduce cada problema, qué tener en cuenta y la caché. Los capítulos 1, 2, 4, 6, 7, 13 y 14 se pusieron al día. El README suma la sección [5.12](README.md#512-dos-idiomas-idiomaspy-cachepy).
+
 ## 0.6.0 (18 de diciembre de 2026)
 
 **Nuevo**

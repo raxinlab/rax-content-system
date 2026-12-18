@@ -1,6 +1,6 @@
 # 6. Del tema al guion
 
-[Tutorial](README.md) · Anterior: [Investigación y evergreen](05-investigacion.md) · Siguiente: [Grabar, transcribir y cortar silencios](07-grabar.md)
+[Tutorial](README.md) · Anterior: [Investigación, evergreen y dos idiomas](05-investigacion.md) · Siguiente: [Grabar, transcribir y cortar silencios](07-grabar.md)
 
 Cada video es un proyecto: una carpeta con un `project.toml` que describe qué vas a hacer. Con él, `raxcs brief` arma tu brief de grabación y un prompt para escribir el guion.
 
@@ -68,6 +68,8 @@ Cada pregunta descarta la mitad. Mostrarlo con una lista ordenada.
 
 `prompt.txt` es un texto para pegar en el modelo de lenguaje que prefieras. Le pide frases cortas para cada sección y que escriba `[DATO]` donde falte un número, en lugar de inventarlo.
 
+Las instrucciones del prompt van en inglés y le piden al modelo que responda en el idioma del video. Tu contenido (título, gancho, secciones, demo y opinión) va tal como lo escribiste, sin traducir. Para tener todo en español: `--prompt-lang es`.
+
 Si el proyecto tiene un error (una sección sin `start`, un `voice` que no existe), el comando lo dice y no genera nada.
 
 ## Borrador con un modelo local (opcional)
@@ -78,4 +80,20 @@ Con Ollama abierto:
 raxcs brief busqueda-binaria --llm ollama --model llama3.1:8b
 ```
 
-Guarda el borrador en `draft.md`. Es un punto de partida: corrígelo, comprueba cada dato y ponle tu voz antes de grabar.
+Guarda el borrador en `draft.md`. Es un punto de partida: corrígelo, comprueba cada dato y ponle tu voz antes de grabar. Al final dice cuántos tokens de entrada y de salida contó Ollama.
+
+### ¿Ahorra algo el prompt en inglés?
+
+Mídelo en vez de suponerlo:
+
+```bash
+raxcs brief busqueda-binaria --medir-prompts
+```
+
+```text
+Prompt en español: 1,160 caracteres; en inglés: 1,152. Son caracteres, no tokens: para contar tokens con el modelo que usas agrega --llm ollama.
+```
+
+Con el proyecto de práctica, la diferencia es de 8 caracteres, menos del 1 %. La razón: la mayor parte del prompt es tu contenido en español, y eso no cambia. Las instrucciones son solo unas pocas frases.
+
+Con `--medir-prompts --llm ollama`, el sistema le manda cada versión al modelo pidiéndole una sola palabra de respuesta, y te muestra los tokens que contó el propio modelo. Así ves el ahorro real con tu modelo y tu proyecto. Si es casi cero, `--prompt-lang es` no te cuesta nada. El ahorro grande de esta versión está en la caché de la investigación (capítulo 5), no en el prompt.

@@ -1,0 +1,147 @@
+{
+ "_nota": "[EJEMPLO] Resultados inventados con la forma que guarda raxcs investigar, en los dos idiomas. No son datos de YouTube.",
+ "búsqueda binaria": {
+  "reciente": [
+   {
+    "title": "[EJEMPLO] Búsqueda binaria en 5 minutos",
+    "channel": "[EJEMPLO] Código Rápido",
+    "url": null,
+    "published": "2026-11-20T12:00:00Z",
+    "views": 41000,
+    "subs": 3500
+   },
+   {
+    "title": "[EJEMPLO] Búsqueda binaria con cartas",
+    "channel": "[EJEMPLO] Profe Mate",
+    "url": null,
+    "published": "2026-10-25T12:00:00Z",
+    "views": 18000,
+    "subs": 1200
+   },
+   {
+    "title": "[EJEMPLO] Algoritmos de búsqueda",
+    "channel": "[EJEMPLO] Canal Grande",
+    "url": null,
+    "published": "2026-11-01T12:00:00Z",
+    "views": 9000,
+    "subs": 250000
+   }
+  ],
+  "evergreen": [
+   {
+    "title": "[EJEMPLO] Búsqueda binaria desde cero",
+    "channel": "[EJEMPLO] Aula Dev",
+    "url": null,
+    "published": "2024-03-01T12:00:00Z",
+    "views": 150000,
+    "subs": 9000
+   }
+  ]
+ },
+ "binary search [en]": {
+  "reciente": [
+   {
+    "title": "[EJEMPLO] Binary search in 4 minutes",
+    "channel": "[EJEMPLO] Small Coder",
+    "url": null,
+    "published": "2026-11-12T12:00:00Z",
+    "views": 120000,
+    "subs": 8000
+   },
+   {
+    "title": "[EJEMPLO] Binary search, visually",
+    "channel": "[EJEMPLO] Tiny Math",
+    "url": null,
+    "published": "2026-10-30T12:00:00Z",
+    "views": 64000,
+    "subs": 5000
+   },
+   {
+    "title": "[EJEMPLO] I finally get binary search",
+    "channel": "[EJEMPLO] New Dev",
+    "url": null,
+    "published": "2026-11-28T12:00:00Z",
+    "views": 33000,
+    "subs": 2100
+   },
+   {
+    "title": "[EJEMPLO] Binary search interview question",
+    "channel": "[EJEMPLO] Big Channel",
+    "url": null,
+    "published": "2026-11-05T12:00:00Z",
+    "views": 90000,
+    "subs": 900000
+   }
+  ],
+  "evergreen": [
+   {
+    "title": "[EJEMPLO] Binary search explained",
+    "channel": "[EJEMPLO] Old Teacher",
+    "url": null,
+    "published": "2023-05-01T12:00:00Z",
+    "views": 2100000,
+    "subs": 300000
+   }
+  ]
+ },
+ "notación big o": {
+  "reciente": [
+   {
+    "title": "[EJEMPLO] Notación Big O en 10 minutos",
+    "channel": "[EJEMPLO] Aula Dev",
+    "url": null,
+    "published": "2026-11-10T12:00:00Z",
+    "views": 6000,
+    "subs": 9000
+   }
+  ],
+  "evergreen": [
+   {
+    "title": "[EJEMPLO] Complejidad de algoritmos",
+    "channel": "[EJEMPLO] Profe Mate",
+    "url": null,
+    "published": "2024-02-01T12:00:00Z",
+    "views": 40000,
+    "subs": 30000
+   }
+  ]
+ },
+ "big o notation [en]": {
+  "reciente": [
+   {
+    "title": "[EJEMPLO] Big O in 100 seconds",
+    "channel": "[EJEMPLO] Big Channel",
+    "url": null,
+    "published": "2026-11-15T12:00:00Z",
+    "views": 300000,
+    "subs": 900000
+   }
+  ],
+  "evergreen": [
+   {
+    "title": "[EJEMPLO] Big O notation, a simple guide",
+    "channel": "[EJEMPLO] Small Coder",
+    "url": null,
+    "published": "2023-09-01T12:00:00Z",
+    "views": 450000,
+    "subs": 8000
+   },
+   {
+    "title": "[EJEMPLO] Big O for beginners",
+    "channel": "[EJEMPLO] Tiny Math",
+    "url": null,
+    "published": "2022-11-01T12:00:00Z",
+    "views": 210000,
+    "subs": 5000
+   },
+   {
+    "title": "[EJEMPLO] Why Big O matters",
+    "channel": "[EJEMPLO] New Dev",
+    "url": null,
+    "published": "2024-01-15T12:00:00Z",
+    "views": 80000,
+    "subs": 2100
+   }
+  ]
+ }
+}

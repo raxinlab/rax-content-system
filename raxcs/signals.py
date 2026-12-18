@@ -28,6 +28,8 @@ import urllib.request
 from collections import Counter
 from datetime import date, timedelta
 
+from . import cache
+
 STOP = set("""a al algo como con de del el en es esta este esto la las lo los mas me mi mis muy no o
 para pero por que se sin sobre su sus te tu un una uno y ya the a an and are as at be by for from how
 in is it of on or that this to with what why you your i my""".split())
@@ -147,10 +149,30 @@ def fetch_wikipedia_daily(article: str, lang: str = "es", days: int = 365) -> li
     url = ("https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/"
            f"{lang}.wikipedia/all-access/user/{urllib.parse.quote(article.replace(' ', '_'), safe='')}/daily/"
            f"{start:%Y%m%d}/{end:%Y%m%d}")
+    raw, _ = cache.fetch(url, "wikipedia", _wiki_get)
+    data = json.loads(raw)
+    return [float(it["views"]) for it in data.get("items", [])]
+
+
+def _wiki_get(url: str) -> bytes:
     req = urllib.request.Request(url, headers={"User-Agent": "raxcs-content-system/0.1 (personal research tool)"})
     with urllib.request.urlopen(req, timeout=20) as r:
-        data = json.loads(r.read())
-    return [float(it["views"]) for it in data.get("items", [])]
+        return r.read()
+
+
+def fetch_langlink(title: str, from_lang: str, to_lang: str) -> str | None:
+    """The title of the same Wikipedia article in another language, from Wikipedia's own
+    interlanguage links (a human-made link, not a machine translation). None if there is none."""
+    url = (f"https://{from_lang}.wikipedia.org/w/api.php?" + urllib.parse.urlencode(
+        {"action": "query", "titles": title, "prop": "langlinks", "lllang": to_lang, "redirects": 1,
+         "format": "json", "formatversion": 2}))
+    raw, _ = cache.fetch(url, "wikipedia_enlaces", _wiki_get)
+    pages = json.loads(raw).get("query", {}).get("pages", [])
+    for pg in pages:
+        for ll in pg.get("langlinks", []) or []:
+            if ll.get("lang") == to_lang and ll.get("title"):
+                return ll["title"]
+    return None
 
 
 # ---------- 4. velocity from snapshots ----------

@@ -10,7 +10,8 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import __version__, analytics, brief, evergreen, goal, ideas, media, outliers, publish, research, signals, studio
+from . import (__version__, analytics, brief, cache, evergreen, goal, idiomas, ideas, media, outliers, publish, research,
+               signals, studio)
 from .config import data_dir, load_config, out_dir, resolve_path, template_text, validate_config
 from .db import connect, file_ref, history, now_iso, record, snapshot, upsert_ideas
 from .errors import UserError
@@ -112,7 +113,8 @@ def cmd_doctor(a, cfg):
     else:
         opt(False, "ffmpeg", f"falta: lo necesitan cut, volumen, quemar y shorts --render. {media.FFMPEG_INSTALL}")
     for mod, pkg, use in (("faster_whisper", "faster-whisper", "transcribe"),
-                          ("sentence_transformers", "sentence-transformers", "use_embeddings = true")):
+                          ("sentence_transformers", "sentence-transformers", "use_embeddings = true"),
+                          ("argostranslate", "argostranslate", "la traducción automática de pares e investigar --idiomas")):
         try:
             __import__(mod)
             opt(True, pkg, use)
@@ -186,20 +188,22 @@ def cmd_topics(a, cfg):
     if not topics:
         raise UserError("No hay temas: agrega [topics] al config (nombre = \"Artículo de Wikipedia\") o usa --series")
     lines = ["# Temas: demanda estable o pico", "",
-             f"Leído {now_iso()[:10]}. Fuente por tema en la última columna. Evergreen = demanda estable; "
+             f"Generado {now_iso()[:10]}. Fuente y fecha de lectura por tema en la última columna. Evergreen = demanda estable; "
              "tendencia = pico o crecimiento fuerte; mixto = ni estable ni pico. Es interés público en Wikipedia "
              "(o tu serie), no búsquedas de YouTube.", "",
              "| Tema | Tipo | Vistas/día | Variación semanal (CV) | Crecimiento %/semana | Aceleración | Pico (z) | Fuente |",
              "|---|---|---|---|---|---|---|---|"]
     con = _db(cfg)
+    cache.enable(con, fresh=a.sin_cache)
     for name, article in topics.items():
+        cache.last_fetched_at = None
         try:
             if name in series:
                 daily = [float(x) for x in series[name]]
                 src = f"archivo {file_ref(a.series)}"
             else:
                 daily = signals.fetch_wikipedia_daily(article, lang)
-                src = f"Wikimedia Pageviews API, {lang}.wikipedia/{article}"
+                src = f"Wikimedia Pageviews API, {lang}.wikipedia/{article}, leído {(cache.last_fetched_at or now_iso())[:10]}"
         except (TypeError, ValueError) as exc:
             ideas.warn(f"{name}: la serie no son números ({exc})")
             lines.append(f"| {name} | sin dato | | | | | | serie inválida |")
@@ -214,7 +218,8 @@ def cmd_topics(a, cfg):
         f = signals.ts_features(daily)
         record(con, [{"platform": "wikipedia" if name not in series else "archivo", "entity": article,
                       "entity_title": name, "metric": "pageviews_dia", "value": f["level"], "unit": "vistas/día",
-                      "kind": "derived", "source": src, "period": f"últimos {len(daily)} días", "fetched_at": now_iso(),
+                      "kind": "derived", "source": src, "period": f"últimos {len(daily)} días",
+                      "fetched_at": cache.last_fetched_at or now_iso(),
                       "inputs": {"formula": "promedio diario del periodo; cv, pendiente y pico según signals.ts_features",
                                  **{k: (None if v is None else round(v, 4)) for k, v in f.items()}}}])
         kind = signals.classify_series(f)
@@ -226,6 +231,9 @@ def cmd_topics(a, cfg):
     out.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("\n".join(lines))
     print(f"\nGuardado en {out}")
+    if cache.summary():
+        print(cache.summary())
+    cache.disable()
 
 
 # ---------- research ----------
@@ -392,33 +400,110 @@ def cmd_studio_import(a, cfg):
 
 
 def cmd_investigar(a, cfg):
+    con = _db(cfg)
+    cache.enable(con, fresh=a.sin_cache)
+    try:
+        _investigar(a, cfg, con)
+    finally:
+        msg = cache.summary()
+        if msg:
+            print(msg)
+        cache.disable()
+
+
+def _bilingual_terms(a, cfg, con, terms, file_sug):
+    """Pairs every term with the other language, then validates each side in its own autocomplete.
+    Returns (pairs, keys) where keys maps each research key to (query, lang)."""
+    online = not a.offline
+    audience = idiomas.audience_terms(con)
+
+    def lookup(phrase, lang):
+        k = phrase if lang == "es" else f"{phrase} [en]"
+        if k in file_sug:
+            return file_sug[k]["suggestions"]
+        if not online:
+            return None
+        got = research.fetch_suggestions(phrase, lang)
+        return got["suggestions"] if got["read"] else None
+
+    pairs = []
+    for t in terms:
+        tr = idiomas.translate(t, "es", "en", cfg, con, online)
+        pairs.append({"es": t, "en": tr["term"], "origin": "es", "how": tr["how"], "detail": tr["detail"]})
+    for t in a.tema_en or []:
+        tr = idiomas.translate(t, "en", "es", cfg, con, online)
+        pairs.append({"es": tr["term"], "en": t, "origin": "en", "how": tr["how"], "detail": tr["detail"]})
+    keys = {}
+    for p in pairs:
+        p["es_label"] = p["es"] or f"sin traducción (de «{p['en']}»)"
+        p["en_label"] = p["en"]
+        p["es_check"] = idiomas.validate(p["es"], "es", lookup, p["en"] if p["origin"] == "en" else None, audience)
+        found = p["es_check"]["term"]
+        if p["es_check"]["status"] == "validado" and p["origin"] == "en" and found and ideas.norm(found) != ideas.norm(p["es"]):
+            p["es_label"] = f"{found} (así se busca; traducido: «{p['es']}»)"
+            p["es"] = found  # research the phrase people really type
+        if p["origin"] == "es" and p["en"]:
+            p["en_check"] = idiomas.validate(p["en"], "en", lookup)
+        if p["es"]:
+            keys.setdefault(p["es"], (p["es"], "es"))
+        if p["en"]:
+            p["en"] = f"{p['en']} [en]"
+            keys.setdefault(p["en"], (p["en_label"], "en"))
+    return pairs, keys
+
+
+def _investigar(a, cfg, con):
     rcfg = cfg.get("research", {})
     topics = {k: v for k, v in cfg.get("topics", {}).items() if not k.startswith("_")}
     terms = a.tema or rcfg.get("terms") or list(topics)
     lang = rcfg.get("lang", "es")
+    langs = a.idiomas or cfg.get("idiomas", {}).get("investigar") or [lang]
+    bilingual = len(set(langs)) > 1
+    if bilingual:
+        idiomas.setup(cfg)
+        if set(langs) != {"es", "en"}:
+            raise UserError("--idiomas admite por ahora es y en: raxcs investigar --idiomas es en")
+    elif a.tema_en:
+        raise UserError("--tema-en necesita los dos idiomas: agrega --idiomas es en")
     key = os.environ.get(outliers.API_KEY_ENV, "").strip()
     # 1
     items, subs = _outlier_items(a, cfg, required=False)
     rows = _outlier_rows(a, cfg, items, subs) if items else []
     note = "sin dato: no hay canales. Agrega sources.youtube_channels al config o usa --channel o --rss."
     # 2
-    suggestions = research.load_suggestions(a.sugerencias) if a.sugerencias else {}
+    file_sug = research.load_suggestions(a.sugerencias) if a.sugerencias else {}
+    pairs = []
+    if bilingual:
+        pairs, keys = _bilingual_terms(a, cfg, con, terms, file_sug)
+    else:
+        keys = {t: (t, lang) for t in terms}
+    terms = list(keys)
+    suggestions = dict(file_sug)
     if not a.offline:
-        for t in terms:
+        for t, (q, lg) in keys.items():
             if t not in suggestions:
-                suggestions[t] = research.fetch_suggestions(t, lang, expand=a.expandir)
+                suggestions[t] = research.fetch_suggestions(q, lg, expand=a.expandir)
     series = media.load_json(a.series, "series de temas") if a.series else {}
     if not isinstance(series, dict):
         raise UserError("--series debe ser un JSON {tema: [vistas diarias]}")
+    wiki_lang = cfg.get("topics", {}).get("_lang", "es")
     interests = {}
-    for t in terms:
+    for t, (q, lg) in keys.items():
+        art, art_lang = topics.get(t), wiki_lang
+        if not art and lg == "en" and bilingual:  # the English article of the Spanish topic it is paired with
+            es_t = next((p["es"] for p in pairs if p["en"] == t and p["es"] in topics), None)
+            if es_t and not a.offline:
+                try:
+                    art, art_lang = signals.fetch_langlink(topics[es_t], wiki_lang, "en"), "en"
+                except Exception as exc:
+                    ideas.warn(f"[wikipedia] {t}: {exc}")
         if t in series:
             interests[t] = research.interest([float(x) for x in series[t]], f"archivo {file_ref(a.series)}")
-        elif t in topics and not a.offline:
+        elif art and not a.offline:
             try:
-                art = topics[t]
-                interests[t] = research.interest(signals.fetch_wikipedia_daily(art, cfg["topics"].get("_lang", "es")),
-                                                 f"Wikimedia Pageviews API, artículo {art}, {now_iso()[:10]}")
+                daily = signals.fetch_wikipedia_daily(art, art_lang)
+                interests[t] = research.interest(daily, f"Wikimedia Pageviews API, {art_lang}.wikipedia, artículo {art}, "
+                                                        f"{(cache.last_fetched_at or now_iso())[:10]}")
             except Exception as exc:
                 ideas.warn(f"[wikipedia] {t}: {exc}")
                 interests[t] = {"text": "sin dato (Wikipedia no respondió)", "source": None}
@@ -428,10 +513,11 @@ def cmd_investigar(a, cfg):
     supply = research.load_supply(a.busqueda) if a.busqueda else {}
     fetched = {}
     if key and not a.offline:
-        for t in terms:
+        for t, (q, lg) in keys.items():
             if t not in supply:
+                region = rcfg.get("region", "") if lg == lang else cfg.get("idiomas", {}).get("region_en", "")
                 try:
-                    fetched[t] = supply[t] = research.fetch_supply(t, key, a.dias, lang, rcfg.get("region", ""))
+                    fetched[t] = supply[t] = research.fetch_supply(q, key, a.dias, lg, region)
                 except Exception as exc:
                     ideas.warn(f"[youtube api] {t}: {str(exc).replace(key, '***')}; sin oferta para este término")
     if fetched:  # saved so the next run can reuse it with --busqueda instead of spending quota again
@@ -443,23 +529,91 @@ def cmd_investigar(a, cfg):
     if a.audiencia:
         audience = research.cross_audience(research.load_audience(a.audiencia),
                                            cfg.get("niche", {}).get("own_titles", []), suggestions)
+    # 5
+    cross = cross_rows = None
+    if bilingual:
+        def summarize(videos, variant):
+            return research.supply_summary(videos, variant, a.min_x, a.min_views, a.min_rompen, a.dias)
+        cross_rows = idiomas.cross_market(pairs, supply, summarize)
+        cross = idiomas.cross_html(cross_rows, a.dias)
+    out = out_dir(cfg)
     title = f"{cfg.get('channel', {}).get('name', 'Mi canal')}: investigación"
     page = research.render_page(outlier_rows=rows, outlier_note=note, terms=terms, interests=interests,
                                 suggestions=suggestions, supply=supply, audience=audience, min_x=a.min_x,
                                 min_views=a.min_views, min_rompen=a.min_rompen, days=a.dias,
-                                evergreen_days=a.evergreen_dias, by=a.orden, top=a.top, title=title)
-    out = out_dir(cfg)
+                                evergreen_days=a.evergreen_dias, by=a.orden, top=a.top, title=title, cross=cross,
+                                cross_sources=[f"Traducción de «{p['es_label']}» / «{p['en_label']}»: {p['how']}"
+                                               + (f", {p['detail']}" if p['detail'] else "") for p in pairs])
     (out / "investigacion.html").write_text(page, encoding="utf-8")
     if rows:
         (out / "outliers.md").write_text(
             outliers.to_markdown(rows, a.min_x, a.min_views, a.top, a.orden, a.evergreen_dias), encoding="utf-8")
         outliers.write_ideas_csv(rows, a.min_x, a.min_views, out / "outliers.csv")
     parts = [f"{len(rows)} videos" if rows else "sin canales",
-             f"{sum(1 for t in terms if suggestions.get(t))} de {len(terms)} términos con sugerencias",
+             f"{sum(1 for t in terms if suggestions.get(t, {}).get('suggestions'))} de {len(terms)} términos con sugerencias",
              f"{len(supply)} con oferta" if supply else "oferta sin dato (falta la clave de la API)",
              f"{len(audience)} búsquedas de tu audiencia" if audience else "audiencia sin dato"]
     print("Investigación: " + "; ".join(parts) + ".")
+    if cross_rows is not None:
+        (out / "entre-mercados.md").write_text(idiomas.cross_markdown(cross_rows, a.dias), encoding="utf-8")
+        unval = sum(1 for p in cross_rows if p["es_check"]["status"] != "validado")
+        print(f"Entre mercados: {sum(1 for r in cross_rows if r['short_test'])} oportunidades de {len(cross_rows)} temas; "
+              f"{unval} sin validar en español. Detalle en {out / 'entre-mercados.md'}")
     print(f"Página en {out / 'investigacion.html'}. Ábrela en el navegador.")
+
+
+def cmd_pares(a, cfg):
+    con = _db(cfg)
+    cache.enable(con, fresh=a.sin_cache)
+    try:
+        _pares(a, cfg, con)
+    finally:
+        if cache.summary():
+            print(cache.summary())
+        cache.disable()
+
+
+def _pares(a, cfg, con):
+    online = not a.offline
+    if a.agregar:
+        idiomas.add_pair(con, a.agregar[0], a.agregar[1], "tú, con raxcs pares --agregar", confirmed=True)
+        print(f"Par confirmado: «{a.agregar[0].strip()}» (inglés) = «{a.agregar[1].strip()}» (español)")
+        return
+    if a.quitar:
+        ok = idiomas.remove_pair(con, a.quitar[0], a.quitar[1])
+        print("Par quitado." if ok else "Ese par no estaba guardado (los de [idiomas.pares] se quitan del config).")
+        return
+    if a.importar:
+        got = idiomas.import_audience(a.importar, con, cfg, online)
+        print(f"{len(got)} búsquedas de tu audiencia guardadas. El español es real (lo buscaron tus espectadores) y "
+              "cuenta como validado; el inglés queda sin confirmar hasta que lo confirmes con raxcs pares --agregar.")
+        for g in got:
+            print(f"  {g['es']} → " + (f"{g['en']} ({g['how']})" if g["en"] else "sin traducción al inglés"))
+        return
+    if a.probar:
+        src = a.de
+        dst = "en" if src == "es" else "es"
+        tr = idiomas.translate(a.probar, src, dst, cfg, con, online)
+
+        def lookup(phrase, lang):
+            if not online:
+                return None
+            got = research.fetch_suggestions(phrase, lang)
+            return got["suggestions"] if got["read"] else None
+        print(f"«{a.probar}» ({idiomas.NAMES[src]}) → {tr['term'] or 'sin traducción'} ({idiomas.NAMES[dst]})")
+        print(f"  Cómo: {tr['how']}" + (f", {tr['detail']}" if tr["detail"] else ""))
+        if tr["term"]:
+            chk = idiomas.validate(tr["term"], dst, lookup, a.probar, idiomas.audience_terms(con))
+            print(f"  Validación: {chk['status']}: {chk['evidence']}")
+            print(f"  Variantes probadas: {', '.join(chk['tried']) or 'ninguna'}")
+        return
+    pairs = idiomas.all_pairs(cfg, con)
+    if not pairs:
+        print("No hay pares. Agrega uno con: raxcs pares --agregar \"en inglés\" \"en español\"")
+        return
+    print("| Inglés | Español | Estado | De dónde |\n|---|---|---|---|")
+    for p in pairs:
+        print(f"| {p['en']} | {p['es']} | {'confirmado' if p['confirmed'] else 'sin confirmar'} | {p['source']} |")
 
 
 # ---------- one video ----------
@@ -469,18 +623,36 @@ def cmd_brief(a, cfg):
     d = Path(p["_dir"])
     niche = cfg.get("niche", {}).get("description", "")
     (d / "brief.md").write_text(brief.brief_markdown(p), encoding="utf-8")
-    (d / "prompt.txt").write_text(brief.llm_prompt(p, niche), encoding="utf-8")
-    print(f"Brief en {d / 'brief.md'}; prompt para un modelo en {d / 'prompt.txt'}")
+    (d / "prompt.txt").write_text(brief.llm_prompt(p, niche, a.prompt_lang), encoding="utf-8")
+    print(f"Brief en {d / 'brief.md'}; prompt para un modelo en {d / 'prompt.txt'} "
+          f"(instrucciones en {'inglés' if a.prompt_lang == 'en' else 'español'}, respuesta en el idioma del video)")
     for prob in brief.check_authenticity(p):
         print("  ⚠", prob)
+    if a.medir_prompts:
+        if a.llm != "ollama":
+            es, en = (len(brief.llm_prompt(p, niche, x)) for x in ("es", "en"))
+            print(f"Prompt en español: {es:,} caracteres; en inglés: {en:,}. Son caracteres, no tokens: para contar tokens "
+                  "con el modelo que usas agrega --llm ollama.")
+        else:
+            m = brief.measure_prompts(p, a.model, niche=niche)
+            for lg, name in (("es", "español"), ("en", "inglés")):
+                print(f"Prompt en {name}: {m[lg]['chars']:,} caracteres, "
+                      f"{m[lg]['tokens'] if m[lg]['tokens'] is not None else 'sin dato'} tokens según Ollama ({a.model})")
+            if m["es"]["tokens"] and m["en"]["tokens"]:
+                diff = m["es"]["tokens"] - m["en"]["tokens"]
+                print(f"Diferencia medida: {diff:+d} tokens por llamada ({diff / m['es']['tokens']:+.0%}). Tu contenido va "
+                      "igual en los dos; solo cambian las instrucciones.")
     if a.llm == "ollama":
-        draft = brief.draft_with_ollama(p, model=a.model, niche=niche)
-        (d / "draft.md").write_text(draft, encoding="utf-8")
+        draft = brief.draft_with_ollama(p, model=a.model, niche=niche, lang=a.prompt_lang)
+        (d / "draft.md").write_text(draft["text"], encoding="utf-8")
         print(f"Borrador del modelo local en {d / 'draft.md'}. Corrígelo antes de grabar.")
+        if draft["prompt_tokens"] is not None:
+            print(f"Tokens según Ollama: {draft['prompt_tokens']} de entrada, "
+                  f"{draft['output_tokens'] if draft['output_tokens'] is not None else 'sin dato'} de salida.")
 
 
 def cmd_transcribe(a, cfg):
-    segs = media.transcribe(a.media, a.model, a.lang)
+    segs = media.transcribe(a.media, a.model, None if a.lang == "auto" else a.lang)
     base = Path(a.out) if a.out else Path(a.media).with_suffix("")
     media.save_json(segs, base.with_name(base.name + ".segments.json"))
     base.with_name(base.name + ".srt").write_text(media.to_srt(segs), encoding="utf-8")
@@ -783,6 +955,7 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("topics", help="¿demanda estable o pico? series de Wikipedia por tema")
     s.add_argument("--series", help="JSON {tema: [vistas diarias]} para trabajar sin internet")
     s.add_argument("--offline", action="store_true", help="solo los temas de --series, sin consultar Wikipedia")
+    s.add_argument("--sin-cache", action="store_true", help="descarga todo de nuevo en lugar de reusar la caché")
     s.set_defaults(fn=cmd_topics)
 
     def outlier_args(s):
@@ -827,18 +1000,36 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--dias", type=float, default=90, help="ventana de los videos recientes en Vacíos")
     s.add_argument("--min-rompen", type=int, default=3, help="videos que rompen para marcar una señal")
     s.add_argument("--audiencia", help="CSV busqueda[,volumen,vacio,fecha] copiado de Studio")
+    s.add_argument("--idiomas", nargs="+", choices=["es", "en"], help="es en = investiga en los dos idiomas y "
+                   "compara los mercados (por defecto [idiomas] investigar o research.lang)")
+    s.add_argument("--tema-en", nargs="*", help="términos en inglés, se traducen al español y se validan")
+    s.add_argument("--sin-cache", action="store_true", help="descarga todo de nuevo en lugar de reusar la caché")
     s.set_defaults(fn=cmd_investigar)
+
+    s = sub.add_parser("pares", help="pares de términos inglés-español: lista, agrega, importa de tu audiencia o prueba")
+    s.add_argument("--agregar", nargs=2, metavar=("INGLES", "ESPANOL"), help="guarda un par confirmado por ti")
+    s.add_argument("--quitar", nargs=2, metavar=("INGLES", "ESPANOL"), help="borra un par guardado")
+    s.add_argument("--importar", metavar="CSV", help="búsquedas de tu audiencia (columna busqueda) como pares")
+    s.add_argument("--probar", metavar="TERMINO", help="traduce un término, dice cómo y lo valida en el autocompletar")
+    s.add_argument("--de", choices=["es", "en"], default="en", help="idioma del término de --probar (por defecto en)")
+    s.add_argument("--offline", action="store_true", help="sin internet: solo tus pares y la traducción automática")
+    s.add_argument("--sin-cache", action="store_true", help="descarga todo de nuevo en lugar de reusar la caché")
+    s.set_defaults(fn=cmd_pares)
 
     s = sub.add_parser("brief", help="brief y prompt de guion desde project.toml")
     s.add_argument("project", help="ruta al project.toml, su carpeta o el nombre en projects/")
     s.add_argument("--llm", choices=["none", "ollama"], default="none")
     s.add_argument("--model", default="llama3.1:8b")
+    s.add_argument("--prompt-lang", choices=["en", "es"], default="en",
+                   help="idioma de las instrucciones del prompt; la respuesta sale en el idioma del video")
+    s.add_argument("--medir-prompts", action="store_true",
+                   help="compara el prompt en español y en inglés: caracteres, y tokens si usas --llm ollama")
     s.set_defaults(fn=cmd_brief)
 
     s = sub.add_parser("transcribe", help="transcripción + .srt con faster-whisper")
     s.add_argument("media")
     s.add_argument("--model", default="small")
-    s.add_argument("--lang", default="es")
+    s.add_argument("--lang", default="es", help="es, en, … o auto para que Whisper detecte el idioma")
     s.add_argument("--out", help="ruta base de salida, sin extensión")
     s.set_defaults(fn=cmd_transcribe)
 

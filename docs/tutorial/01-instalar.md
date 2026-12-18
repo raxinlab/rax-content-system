@@ -24,6 +24,7 @@ Opcionales, todos gratis:
 ```bash
 pip install ".[transcribe]"     # faster-whisper, para transcribir (capítulo 7)
 pip install ".[embeddings]"     # sentence-transformers, relevancia por significado (capítulo 3)
+pip install ".[traducir]"       # Argos Translate, traducción automática sin internet (capítulo 5)
 ```
 
 Para un borrador de guion con un modelo local, instala [Ollama](https://ollama.com) y descarga un modelo: `ollama pull llama3.1:8b` (capítulo 6).
@@ -84,7 +85,7 @@ raxcs doctor
 ```
 
 ```
-raxcs 0.6.0
+raxcs 0.7.0
   ✓ Python 3.13.18
   ✓ Configuración: /ruta/mi-canal/config.toml
   ✓ Base de datos: /ruta/mi-canal/data/raxcs.db
@@ -94,6 +95,7 @@ Opcional (solo para los comandos que lo usan):
   ✓   filtro subtitles: quemar, shorts --quemar
   · faster-whisper: no instalado; lo usa transcribe
   · sentence-transformers: no instalado; lo usa use_embeddings = true
+  · argostranslate: no instalado; lo usa la traducción automática de pares e investigar --idiomas
   · Ollama: no responde en localhost:11434; lo usa brief --llm ollama
 ```
 

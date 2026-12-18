@@ -22,7 +22,8 @@ dependencies = []
 [project.optional-dependencies]
 transcribe = ["faster-whisper"]
 embeddings = ["sentence-transformers"]
-all = ["faster-whisper", "sentence-transformers"]
+traducir = ["argostranslate"]
+all = ["faster-whisper", "sentence-transformers", "argostranslate"]
 
 [project.scripts]
 raxcs = "raxcs.__main__:entry"
