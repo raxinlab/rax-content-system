@@ -79,6 +79,15 @@ region_en = ""                          # país para la búsqueda en inglés, po
 
 Por ahora solo admite español como idioma principal e inglés como segundo. Los pares que pones aquí cuentan como confirmados por ti.
 
+**`[radar]`** dice qué vigila el radar de tendencias (capítulo 16): tus términos en español y en inglés, qué fuentes leer y cada cuántas horas correrlo. Todo es opcional; sin esta sección usa los términos de `[research]` y tus pares:
+
+```toml
+[radar]
+temas = ["búsqueda binaria"]
+temas_en = ["binary search"]
+cada_horas = 4
+```
+
 **`[conocimiento]`** dice qué base de conocimiento usar. Vacío = la que trae raxcs. Si haces tu propia copia (capítulo 15), pon aquí su ruta:
 
 ```toml

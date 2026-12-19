@@ -4,6 +4,10 @@
 
 Este capítulo junta todo en una semana de trabajo, para un video largo por semana y sus Shorts. Es una guía, no una regla: el sistema no supone cuánto tardas en cada etapa. Eso lo mides con `raxcs horas`.
 
+## Cada pocas horas, solo: el radar
+
+Si programaste `raxcs radar` (capítulo 16), cada revisión deja `output/radar-resumen.txt`. Míralo una o dos veces al día. Un video que despega en tu nicho y un tema que sale en varias fuentes a la vez son candidatos para el 20 % de tendencia, y una tendencia rinde más mientras es nueva: si te sirve, adelántala a esta semana.
+
 ## La semana
 
 ### 1. Elegir el tema

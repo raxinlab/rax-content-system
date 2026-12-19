@@ -2,11 +2,48 @@
 
 Los cambios de cada versión de `raxcs`, la más nueva primero. Las versiones siguen el formato MAYOR.MENOR.PARCHE.
 
-## Sin publicar
+## 0.9.0 (19 de diciembre de 2026)
+
+Lo nuevo de esta versión, explicado parte por parte con diagramas: [reporte visual de la 0.9.0](docs/reports/0.9.0.md) (en inglés).
+
+**Por qué.** El sistema ya detectaba tendencias, pero tarde: `topics` mira el pico de la última semana y `outliers` solo puntúa videos de 7 días o más. Una tendencia se veía cuando ya tenía una semana, y una tendencia vale más mientras es nueva. Esta versión busca lo que empieza a moverse, cada pocas horas, en varias fuentes a la vez, como las "tendencias" de Feedly pero con fuentes gratis y cada número explicado.
+
+**Nuevo**
+
+- `raxcs radar`: lee en una pasada el RSS de tus canales de YouTube, Hacker News, arXiv, Google Noticias (en español y en inglés), GitHub y Wikipedia, guarda lo leído en `data/raxcs.db` y compara cada revisión con las anteriores. Escribe `output/radar.md` con cuatro partes, `output/radar-resumen.txt` con lo más fuerte y `output/radar-items.json` con lo leído. *Por qué:* una sola revisión que junta las fuentes es lo que hace falta para ver una coincidencia entre ellas.
+- **Videos que despegan.** Para cada video de menos de 48 horas: veces la mediana de los videos de 7 días o más de su canal (funciona desde la primera revisión y nunca infla a un video joven), veces su inicio normal (las vistas que tenían los videos anteriores del canal a la misma edad, interpoladas entre dos lecturas reales del radar) y vistas por hora. *Por qué:* comparar con su propio canal a la misma edad es lo que permite ver un despegue el primer día, no el séptimo.
+- **Tus temas en varias fuentes.** Cuántos elementos de cada fuente hablan de cada término, con su par en inglés de `[idiomas.pares]`, y el ritmo: menciones de 24 horas ÷ mediana por día de los 7 días anteriores, contando solo los días que el radar revisó. *Por qué:* un tema que sale en varias fuentes a la vez es más que ruido de una sola, y un día con la computadora apagada no debe parecer un día sin menciones.
+- **Temas emergentes.** Palabras y frases de dos palabras que aparecen en títulos de 2 fuentes o más sin que las hayas buscado; "Nuevo" dice si no estaban en la revisión anterior. *Por qué:* lo más valioso de un radar es lo que no sabías que tenías que buscar.
+- **Pico de un día en Wikipedia.** El último día publicado contra los 90 anteriores, con el mismo z robusto de `topics`. *Por qué:* con un día en vez de una semana, un pico se ve al día siguiente.
+- `raxcs radar --programar`: imprime la línea de `schtasks` (Windows) y de `cron` para correrlo cada `cada_horas`. No programa nada. *Por qué:* el ritmo y el inicio normal necesitan revisiones seguidas; programarlo en tu computadora es decisión tuya.
+- Sección `[radar]` en `config.toml`: términos en español y en inglés, fuentes, categorías de arXiv, país de las noticias, ventana y umbrales. Todo opcional.
+- Caché corta para las fuentes del radar: una hora para Hacker News, Google Noticias y GitHub; seis horas para arXiv y Wikipedia. Las vistas de YouTube nunca se guardan en caché, porque cada revisión es una medición.
 
 **Corregido**
 
-- Un `@handle` en `sources.youtube_channels` o en `--channel` podía leer los videos de otro canal. Para pasar del handle al id `UC...`, raxcs tomaba el primer `"channelId"` del HTML de la página del canal, y esa página también nombra otros canales (destacados, recomendados) antes que el suyo. Ahora usa primero el id propio de la página (`externalId`, el enlace canónico o `og:url`) y solo si no está usa la búsqueda anterior. *Por qué:* con `@Derivando` salían videos de un canal de curiosidades y con `@VisualEconomik` los de otro canal, y `outliers`, `investigar` y `evergreen` los medían como si fueran de esos canales. Los ids `UC...` escritos a mano no cambian.
+- Un `@handle` en `sources.youtube_channels` o en `--channel` podía leer los videos de otro canal. Para pasar del handle al id `UC...`, raxcs tomaba el primer `"channelId"` del HTML de la página del canal, y esa página también nombra otros canales (destacados, recomendados) antes que el suyo. Ahora usa primero el id propio de la página (`externalId`, el enlace canónico o `og:url`) y solo si no está usa la búsqueda anterior. *Por qué:* con `@Derivando` salían videos de un canal de curiosidades y con `@VisualEconomik` los de otro canal, y `outliers`, `investigar` y `evergreen` los medían como si fueran de esos canales. El radar lee los canales de la misma forma, así que también lo necesitaba. Los ids `UC...` escritos a mano no cambian. (Este arreglo ya estaba en el repositorio desde el 19 de diciembre, sin versión; ahora entra en la 0.9.0.)
+
+**Respetando cada fuente**
+
+- arXiv pide una consulta cada 3 segundos y una conexión a la vez: el radar espera 3.1 segundos entre descargas reales. GitHub sin cuenta permite unas 10 búsquedas por minuto: espera 6 segundos.
+- Un término que falla (por ejemplo, por demasiadas consultas) se salta con un aviso y el resto de la fuente sigue. La sección Fuentes del reporte dice qué falló. Nada se rellena.
+
+**Lo que no hace, a propósito**
+
+- **Reddit no es una fuente.** Reddit cerró sus feeds RSS en noviembre de 2026 y cierra su API a las aplicaciones no registradas en enero de 2027 y al público en marzo de 2027. Leerlo de otra forma iría contra sus condiciones.
+- **Google Trends tampoco.** No tiene API oficial.
+- **No hay un puntaje combinado.** Cada lista se ordena con una regla escrita (fuentes, luego ritmo, luego menciones). Juntar todo en un número sería inventar pesos.
+- **No es en vivo.** Las fuentes gratis se actualizan cada pocas horas y Wikipedia publica cada día el día anterior: el radar detecta en horas, no en minutos.
+
+**Documentación**
+
+- Capítulo nuevo del tutorial: [16. Radar de tendencias](docs/tutorial/16-radar.md), con una práctica de dos revisiones del mismo día (08:00 y 16:00) en la que un video despega entre una y otra, cómo leer cada parte, cómo configurarlo, cómo programarlo y cuánto tarda cada parte en servir. Archivos de práctica inventados en `practica/radar/`.
+- Los capítulos 1, 2, 13 y 14 se pusieron al día. El README suma la sección [5.14](README.md#514-radar-de-tendencias-radarpy), el caso de uso UC24, las cuatro tablas nuevas en el modelo de datos, la fila de `radar` en la referencia de comandos y los límites nuevos.
+
+**Pruebas**
+
+- 218 pruebas (antes 186, 187 con el arreglo de los handles): el formato de cada fuente; la espera de arXiv; un término que falla no detiene la fuente; la caché en horas; la interpolación que nunca extrapola; veces la mediana del canal y veces el inicio normal, con "sin dato" y su motivo; vistas por hora; el ritmo solo con días revisados; los pares español-inglés; temas emergentes de varias fuentes, sin tus términos ni palabras comunes, y frases que se juntan; el pico de un día; la validación de `[radar]`; dos revisiones de práctica de punta a punta; `--programar` que no ejecuta nada; y que el capítulo 16 muestre las salidas reales.
+- Las fuentes de internet del radar se probaron con respuestas guardadas, no en vivo.
 
 ## 0.8.0 (18 de diciembre de 2026)
 

@@ -16,6 +16,9 @@ Todo lo que hay aquí es inventado y lleva "[EJEMPLO]" en los títulos: no son m
 | `sugerencias-bilingue.json`, `busqueda-bilingue.json` | Investigación en dos idiomas: sugerencias y oferta en español y en inglés (las claves en inglés terminan en `[en]`) |
 | `fuentes-antes.json`, `fuentes-despues.json` | Copias inventadas de las páginas oficiales vigiladas y del blog de YouTube, antes y después de un cambio, para practicar `raxcs conocimiento --revisar-fuentes` sin internet (capítulo 15) |
 | `studio-investigacion.txt` | Investigación: la página de Investigación de Studio copiada y pegada, para `studio-import` |
+| `radar/fuentes.json` | Radar: Hacker News, arXiv, Google Noticias y GitHub guardados, sin internet (capítulo 16) |
+| `radar/manana/canal-ia.xml`, `radar/tarde/canal-ia.xml` | Radar: el RSS del mismo canal leído a las 08:00 y a las 16:00 |
+| `radar/wikipedia.json` | Radar: 95 días de vistas de dos artículos, la última cifra = el día anterior |
 | `grabacion.segments.json` | Capítulos, Resolve y Shorts: una transcripción como la que da `raxcs transcribe` |
 | `studio.csv` | Métricas y meta: una exportación de YouTube Studio |
 | `experimentos.csv` | Métricas: resultados de una prueba A/B de miniaturas |

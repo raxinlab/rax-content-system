@@ -65,6 +65,23 @@ region_en = ""                          # país para la búsqueda en inglés, p.
 # Pares que tú confirmas: "como se dice en inglés" = "como se busca en español".
 "binary search" = "búsqueda binaria"
 
+[radar]
+# Para `raxcs radar` (capítulo 16): qué empieza a moverse en tu nicho, en varias fuentes a la vez.
+# Todo es opcional. Sin `temas`, usa research.terms o los nombres de [topics]; sin `temas_en`, tus pares
+# de [idiomas.pares]. Hacker News, arXiv y GitHub se consultan solo con términos en inglés.
+temas = []                              # en español, p. ej. ["búsqueda binaria"]
+# temas_en = ["binary search"]          # en inglés; si no lo pones, salen de tus pares
+fuentes = ["youtube", "hackernews", "arxiv", "noticias", "github", "wikipedia"]
+arxiv_categorias = []                   # p. ej. ["cs.LG", "stat.ML"]; vacío = todas
+region = ""                             # país de Google Noticias en español, p. ej. "DO"; vacío = research.region o MX
+ventana_horas = 48                      # qué tan reciente tiene que ser algo para contar
+cada_horas = 4                          # para `raxcs radar --programar`
+min_fuentes = 2                         # un tema cuenta si sale en esta cantidad de fuentes o más
+min_vistas = 500                        # un video necesita esto para "despegar"
+min_x_inicio = 2.0                      # veces su inicio normal para "despegar"
+min_historial = 3                       # videos del canal medidos a la misma edad para el inicio normal
+min_z_dia = 3.0                         # pico de un día en Wikipedia
+
 [conocimiento]
 # Base de conocimiento: lo que YouTube publicó sobre sus recomendaciones y lo que midieron los estudios.
 # Vacío = la que viene con raxcs (raxcs/saber/youtube.toml). Pon aquí la ruta de tu copia si quieres

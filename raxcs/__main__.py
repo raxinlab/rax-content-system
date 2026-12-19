@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from . import (__version__, analytics, brief, cache, conocimiento, evergreen, goal, idiomas, ideas, media, outliers, publish,
-               research, signals, studio)
+               radar, research, signals, studio)
 from .config import data_dir, load_config, out_dir, resolve_path, template_text, validate_config
 from .db import connect, file_ref, history, now_iso, record, snapshot, upsert_ideas
 from .errors import UserError
@@ -231,6 +231,133 @@ def cmd_topics(a, cfg):
     out.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("\n".join(lines))
     print(f"\nGuardado en {out}")
+    if cache.summary():
+        print(cache.summary())
+    cache.disable()
+
+
+# ---------- radar ----------
+
+def cmd_radar(a, cfg):
+    rc = radar.config_section(cfg)
+    if a.programar:
+        cada = a.cada or rc["cada_horas"]
+        print("\n".join(radar.schedule_lines(cada, sys.executable, cfg.get("_base") or str(Path.cwd()),
+                                             None if cfg.get("_example") else cfg.get("_path"))))
+        return
+    now = _hoy(a) or datetime.now(timezone.utc).replace(microsecond=0)
+    horas = a.horas or rc["horas"]
+    fams = a.fuentes or rc["fuentes"]
+    temas = a.tema or rc["temas"]
+    temas_en = a.tema_en if a.tema_en is not None else rc["temas_en"]
+    con = _db(cfg)
+    radar.ensure_schema(con)
+    cache.enable(con, fresh=a.sin_cache)
+    radar.fallos.clear()
+    items, fuentes, ok = [], [], []
+    for g in a.guardado or []:
+        got = [i for i in radar.load_saved(g) if i["familia"] in fams]
+        items += got
+        ok += sorted({i["familia"] for i in got})
+        fuentes.append(f"Guardado: {got[0]['ref'] if got else g} ({len(got)} elementos)")
+    if "youtube" in fams:
+        yt = []
+        for f in a.rss or []:
+            yt += outliers.load_rss(resolve_path(cfg, f) if not Path(f).exists() else f)
+        chans = [] if a.offline else (a.channel or cfg.get("sources", {}).get("youtube_channels", []))
+        if chans:
+            print(f"Leyendo {len(chans)} canales por RSS…")
+            yt += outliers.fetch_channels(chans)
+        for v in yt:
+            it = radar._item("youtube", v["title"], v["url"], v["published"], "", "vistas", v["engagement"],
+                             fuente=f"YouTube RSS {v['channel']}", leido=v.get("fetched_at"))
+            it["canal"], it["ref"] = v["channel"], v.get("source_ref")
+            items.append(it)
+        if yt:
+            ok.append("youtube")
+            for ref in sorted({v.get("source_ref") or "" for v in yt}):
+                n = sum(1 for v in yt if (v.get("source_ref") or "") == ref)
+                fuentes.append(f"YouTube: {ref} ({n} videos; las vistas no se guardan en caché)")
+        elif chans or a.rss:
+            fuentes.append("YouTube: ningún canal respondió; no se rellena")
+    if not a.offline:
+        region = rc["region"]
+        plan = [("hackernews", temas_en, lambda: radar.fetch_hn(temas_en, now, horas)),
+                ("arxiv", temas_en, lambda: radar.fetch_arxiv(temas_en, rc["arxiv_categorias"])),
+                ("noticias", temas + temas_en,
+                 lambda: radar.fetch_news(temas, "es", region) + radar.fetch_news(temas_en, "en")),
+                ("github", temas_en, lambda: radar.fetch_github(temas_en, now))]
+        for fam, terms, read in plan:
+            if fam not in fams:
+                continue
+            if not terms:
+                fuentes.append(f"{radar.FAMILIAS[fam]}: sin términos en inglés (agrega radar.temas_en o [idiomas.pares])")
+                continue
+            print(f"Leyendo {radar.FAMILIAS[fam]}…")
+            got = read()
+            items += got
+            bad = radar.fallos.get(fam, [])
+            when = sorted({i["leido"][:16].replace("T", " ") for i in got})
+            fuentes.append(f"{radar.FAMILIAS[fam]}: {len(got)} elementos"
+                           + (f", leído {when[0]}" + (f" a {when[-1]}" if len(when) > 1 else "") + " UTC" if when else "")
+                           + (f"; no respondió para: {', '.join(bad)} (no se rellena)" if bad else ""))
+            if len(bad) < len(terms):
+                ok.append(fam)
+    spikes = {}
+    if "wikipedia" in fams:
+        series = {}
+        if a.series:
+            series = radar.load_series(a.series, now)
+            fuentes.append(f"Wikipedia: archivo {file_ref(a.series)} (la última cifra de cada serie = el día antes de --hoy)")
+        elif not a.offline:
+            topics = dict(cfg.get("topics", {}))
+            lang = topics.pop("_lang", "es")
+            for name, art in topics.items():
+                try:
+                    series[name] = radar.fetch_wikipedia_dated(art, lang, now)
+                except Exception as exc:
+                    ideas.warn(f"[wikipedia] {name}: {exc.__class__.__name__}; sigo")
+                    spikes[name] = {"fecha": None, "vistas": None, "mediana": None, "z": None, "x": None,
+                                    "why": "sin dato (no se pudo leer)"}
+            if topics:
+                fuentes.append(f"Wikipedia: Wikimedia Pageviews API, {lang}.wikipedia, {len(series)} de {len(topics)} artículos")
+        for k, v in series.items():
+            spikes[k] = radar.daily_spike(v)
+        if series:
+            ok.append("wikipedia")
+    if not items and not spikes:
+        cache.disable()
+        raise UserError("El radar no leyó nada: revisa la conexión, o usa --guardado, --rss o --series sin internet")
+    runs = radar.earlier_runs(con, now)
+    run_id = radar.store(con, items, now, sorted(set(ok)))
+    stored = radar.stored_items(con, now)
+    yt_items = [i for i in items if i["familia"] == "youtube"]
+    snaps = radar.snaps_for(con, {i["url"] for i in yt_items} | {h["url"] for hs in radar.channel_history(con).values() for h in hs})
+    videos = radar.early_speed(yt_items, snaps, radar.channel_history(con), now, horas, rc["min_x"], rc["min_vistas"],
+                               rc["min_historial"])
+    topics = radar.build_topics(temas, temas_en, rc["pares"])
+    temas_rows = radar.topic_rows(topics, items, now, horas, stored, runs + [now], spikes, rc["min_z"])
+    emer = radar.emergent(items, now, horas, temas + temas_en, rc["min_fuentes"], top=a.top * 2)
+    prev = radar.previous_clusters(con, run_id)
+    for c in emer:
+        c["nuevo"] = None if prev is None else c["clave"] not in prev
+    radar.save_clusters(con, run_id, emer)
+    out = out_dir(cfg)
+    fuentes.append(f"Revisiones anteriores guardadas: {len(runs)}")
+    md = radar.to_markdown(now=now, horas=horas, videos=videos, temas=temas_rows, emergentes=emer, spikes=spikes,
+                           fuentes=fuentes, min_fuentes=rc["min_fuentes"], min_x=rc["min_x"], min_vistas=rc["min_vistas"],
+                           min_z=rc["min_z"], top=a.top, primera=not runs)
+    (out / "radar.md").write_text(md, encoding="utf-8")
+    resumen = radar.summary_lines(videos, temas_rows, emer, spikes, rc["min_fuentes"], rc["min_z"], top=a.top)
+    head = f"Radar {radar.iso(now)[:16].replace('T', ' ')} UTC, últimas {horas:g} horas, {len(items)} elementos de {len(set(ok))} fuentes."
+    (out / "radar-resumen.txt").write_text(head + "\n" + "\n".join(resumen) + "\n", encoding="utf-8")
+    (out / "radar-items.json").write_text(json.dumps(
+        {"_nota": "Lo que leyó la última revisión del radar, menos YouTube (sus vistas se leen de nuevo en cada revisión). Sirve para repetirla sin internet: raxcs radar --offline --guardado este-archivo",
+         "items": [{k: v for k, v in i.items() if k not in ("ref",)} for i in items if i["familia"] != "youtube"]},
+        ensure_ascii=False, indent=1), encoding="utf-8")
+    print(head)
+    print("\n".join(resumen))
+    print(f"Reporte en {out / 'radar.md'}")
     if cache.summary():
         print(cache.summary())
     cache.disable()
@@ -1078,6 +1205,23 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--tema-en", nargs="*", help="términos en inglés, se traducen al español y se validan")
     s.add_argument("--sin-cache", action="store_true", help="descarga todo de nuevo en lugar de reusar la caché")
     s.set_defaults(fn=cmd_investigar)
+
+    s = sub.add_parser("radar", help="radar de tendencias: qué empieza a moverse en tu nicho, en varias fuentes a la vez")
+    s.add_argument("--fuentes", nargs="+", choices=list(radar.FAMILIAS), help="fuentes a leer (por defecto radar.fuentes)")
+    s.add_argument("--tema", nargs="+", help="términos en español (por defecto radar.temas)")
+    s.add_argument("--tema-en", nargs="*", help="términos en inglés (por defecto radar.temas_en o tus pares)")
+    s.add_argument("--horas", type=float, help="ventana en horas (por defecto radar.ventana_horas, 48)")
+    s.add_argument("--channel", nargs="+", help="canales a vigilar (por defecto sources.youtube_channels)")
+    s.add_argument("--rss", nargs="+", help="feeds RSS de YouTube guardados (videos.xml)")
+    s.add_argument("--guardado", nargs="+", help="elementos guardados (output/radar-items.json o un archivo de práctica)")
+    s.add_argument("--series", help="JSON {tema: [vistas diarias]} para el pico de Wikipedia sin internet")
+    s.add_argument("--offline", action="store_true", help="no lee internet: solo --guardado, --rss y --series")
+    s.add_argument("--hoy", help="fecha y hora de la revisión, AAAA-MM-DD o AAAA-MM-DDTHH:MM (UTC), para practicar")
+    s.add_argument("--top", type=int, default=5, help="cuántos elementos por lista en el resumen")
+    s.add_argument("--sin-cache", action="store_true", help="descarga todo de nuevo")
+    s.add_argument("--programar", action="store_true", help="muestra la línea para correrlo solo cada pocas horas (no programa nada)")
+    s.add_argument("--cada", type=int, help="con --programar: cada cuántas horas (por defecto radar.cada_horas, 4)")
+    s.set_defaults(fn=cmd_radar)
 
     s = sub.add_parser("pares", help="pares de términos inglés-español: lista, agrega, importa de tu audiencia o prueba")
     s.add_argument("--agregar", nargs=2, metavar=("INGLES", "ESPANOL"), help="guarda un par confirmado por ti")

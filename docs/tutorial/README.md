@@ -1,6 +1,6 @@
 # Tutorial de raxcs
 
-Este tutorial te lleva de cero a una rutina semanal: instalar, configurar tu nicho, elegir ideas con datos, investigar qué rinde en tu nicho, preparar el guion, editar, sacar Shorts, publicar, medir y ajustar tu meta.
+Este tutorial te lleva de cero a una rutina semanal: instalar, configurar tu nicho, elegir ideas con datos, investigar qué rinde en tu nicho, ver qué empieza a moverse cada pocas horas, preparar el guion, editar, sacar Shorts, publicar, medir y ajustar tu meta.
 
 Cada capítulo tiene dos partes:
 
@@ -24,6 +24,7 @@ Cada capítulo tiene dos partes:
 | 13 | [Tu rutina semanal](13-rutina-semanal.md) | todos | 5 min |
 | 14 | [Solución de problemas](14-problemas.md) | | consulta |
 | 15 | [Lo que se sabe de cómo recomienda YouTube](15-conocimiento.md) | `conocimiento` | 15 min |
+| 16 | [Radar de tendencias](16-radar.md) | `radar` | 20 min |
 
 **Antes de empezar:** el sistema no publica nada ni se conecta a tus cuentas. Todo lo que hace queda en archivos de tu computadora, y tú decides qué subes a YouTube.
 

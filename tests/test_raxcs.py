@@ -1779,7 +1779,8 @@ class TestDocs(unittest.TestCase):
     def test_practice_files_are_marked_invented(self):
         for name in ("ideas.csv", "studio.csv", "experimentos.csv", "canal-ciencia.xml", "canal-chico.xml",
                      "suscriptores.csv", "sugerencias.json", "interes.json", "busqueda.json", "audiencia.csv", "sugerencias-bilingue.json",
-                     "busqueda-bilingue.json", "fuentes-antes.json", "fuentes-despues.json"):
+                     "busqueda-bilingue.json", "fuentes-antes.json", "fuentes-despues.json", "radar/fuentes.json",
+                     "radar/manana/canal-ia.xml", "radar/tarde/canal-ia.xml", "radar/wikipedia.json"):
             self.assertIn("[EJEMPLO]", (PRACTICA / name).read_text(encoding="utf-8"), name)
 
     def test_version_matches_tutorial(self):
@@ -1936,3 +1937,315 @@ class TestTutorialFlow(Workspace):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# ---------------------------------------------------------------- radar (0.9)
+
+from raxcs import radar  # noqa: E402
+
+RNOW = datetime(2026, 12, 15, 16, 0, tzinfo=timezone.utc)
+RADAR = PRACTICA / "radar"
+
+
+def ritem(fam, title, hours_ago, url=None, **kw):
+    pub = (RNOW - __import__("datetime").timedelta(hours=hours_ago)).isoformat()
+    return {**radar._item(fam, title, url or f"https://ej.example/{fam}/{abs(hash(title))}", pub, "en"), **kw}
+
+
+class TestRadarSources(unittest.TestCase):
+    """The parsers read the real formats of each source (saved samples, invented content)."""
+
+    def test_hn(self):
+        raw = json.dumps({"hits": [{"title": "[EJEMPLO] Show HN: a thing", "objectID": "42", "points": 17,
+                                    "created_at": "2026-12-15T10:00:00Z"}, {"title": None, "objectID": "43"}]}).encode()
+        got = radar.parse_hn(raw)
+        self.assertEqual(len(got), 1, "un elemento sin título se salta")
+        self.assertEqual((got[0]["url"], got[0]["valor"], got[0]["metrica"]),
+                         ("https://news.ycombinator.com/item?id=42", 17.0, "puntos"))
+
+    def test_hn_without_points_is_sin_dato(self):
+        got = radar.parse_hn(json.dumps({"hits": [{"title": "x", "objectID": "1"}]}).encode())
+        self.assertIsNone(got[0]["valor"])
+
+    def test_arxiv(self):
+        xml = b"""<feed xmlns="http://www.w3.org/2005/Atom"><entry><id>http://arxiv.org/abs/2612.00001v1</id>
+        <published>2026-12-14T17:00:00Z</published><title>[EJEMPLO] Learned
+          indexes</title></entry></feed>"""
+        got = radar.parse_arxiv(xml)
+        self.assertEqual(got[0]["titulo"], "[EJEMPLO] Learned indexes", "los saltos de línea del título se juntan")
+        self.assertIsNone(got[0]["valor"], "arXiv no publica lecturas: no se inventan")
+
+    def test_news(self):
+        xml = """<rss><channel><item><title>[EJEMPLO] Llega Python 3.15 - Diario Tecnológico</title>
+        <link>https://news.google.com/rss/articles/x</link><pubDate>Mon, 15 Dec 2026 05:00:00 GMT</pubDate>
+        <source url="https://ej.example">Diario Tecnológico</source></item></channel></rss>""".encode()
+        it = radar.parse_news(xml, "es")[0]
+        self.assertEqual(it["titulo"], "[EJEMPLO] Llega Python 3.15", "el nombre del medio sale del título")
+        self.assertEqual(it["publicado"], "2026-12-15T05:00:00+00:00")
+        self.assertIn("Diario Tecnológico", it["fuente"])
+
+    def test_github(self):
+        raw = json.dumps({"items": [{"full_name": "ej/repo", "description": None, "html_url": "https://github.com/ej/repo",
+                                     "created_at": "2026-12-14T09:00:00Z", "stargazers_count": 5}]}).encode()
+        self.assertEqual(radar.parse_github(raw)[0]["titulo"], "ej/repo", "sin descripción no se agrega nada")
+
+    def test_wikipedia_keeps_the_api_dates(self):
+        raw = json.dumps({"items": [{"timestamp": "2026121300", "views": 5}, {"timestamp": "2026121400", "views": 9}]}).encode()
+        self.assertEqual(radar.parse_wikipedia(raw), [("2026-12-13", 5.0), ("2026-12-14", 9.0)])
+
+    def test_arxiv_waits_three_seconds_between_real_downloads(self):
+        con = sqlite3.connect(":memory:")
+        cache.enable(con)
+        waits, clock = [], [100.0]
+        radar._ultima.clear()
+        try:
+            with mock.patch.object(radar, "_get", return_value=b"<feed xmlns='http://www.w3.org/2005/Atom'/>"):
+                for q in ("a", "b", "a"):
+                    radar._bajar(f"https://export.arxiv.org/api/query?q={q}", "radar_arxiv", "arxiv",
+                                 sleep=waits.append, clock=lambda: clock[0])
+        finally:
+            cache.disable()
+            con.close()
+        self.assertEqual(len(waits), 1, "la tercera consulta sale de la caché: no espera ni descarga")
+        self.assertAlmostEqual(waits[0], 3.1)
+
+    def test_a_failing_term_does_not_stop_the_source(self):
+        radar.fallos.clear()
+
+        def get(url):
+            if "malo" in url:
+                raise OSError("429")
+            return json.dumps({"hits": [{"title": "ok", "objectID": "1"}]}).encode()
+        with mock.patch.object(radar, "_get", side_effect=get), \
+                contextlib.redirect_stderr(io.StringIO()) as err:
+            got = radar.fetch_hn(["bueno", "malo"], RNOW, 48)
+        self.assertEqual(len(got), 1)
+        self.assertEqual(radar.fallos["hackernews"], ["malo"])
+        self.assertIn("sigo sin este término", err.getvalue())
+
+    def test_cache_ttl_in_hours(self):
+        self.assertAlmostEqual(cache.TTL_DAYS["radar_hackernews"], 1 / 24)
+        self.assertAlmostEqual(cache.TTL_DAYS["radar_arxiv"], 6 / 24)
+
+
+class TestRadarMath(unittest.TestCase):
+    def test_views_at_age_interpolates_between_real_readings(self):
+        pub = datetime(2026, 12, 1, tzinfo=timezone.utc)
+        snaps = [(radar.jd(pub) + 10 / 24, 1000), (radar.jd(pub) + 20 / 24, 3000)]
+        self.assertAlmostEqual(radar.views_at_age(snaps, pub, 15), 2000)
+        self.assertIsNone(radar.views_at_age(snaps, pub, 30), "nunca extrapola")
+        far = [(radar.jd(pub) + 2 / 24, 100), (radar.jd(pub) + 30 / 24, 5000)]
+        self.assertIsNone(radar.views_at_age(far, pub, 10), "lecturas a más de 12 horas no se interpolan")
+
+    def test_per_hour(self):
+        t = radar.jd(RNOW)
+        self.assertIsNone(radar.per_hour([(t, 10)]))
+        self.assertAlmostEqual(radar.per_hour([(t - 4 / 24, 100), (t, 500)]), 100, places=3)
+        self.assertIsNone(radar.per_hour([(t - 0.2 / 24, 100), (t, 500)]), "menos de una hora no cuenta")
+
+    def _vids(self, young_views):
+        old = [radar._item("youtube", f"[EJEMPLO] viejo {i}", f"u{i}", (RNOW - __import__("datetime").timedelta(days=10 + i)).isoformat(),
+                           "", "vistas", v) for i, v in enumerate([4000, 5000, 6000])]
+        young = radar._item("youtube", "[EJEMPLO] nuevo", "nuevo", "2026-12-14T20:00:00+00:00", "", "vistas", young_views)
+        vids = old + [young]
+        for v in vids:
+            v["canal"] = "c"
+        return vids
+
+    def test_x_total_works_from_the_first_run(self):
+        rows = radar.early_speed(self._vids(7500), {}, {}, RNOW)
+        r = rows[0]
+        self.assertEqual(r["x_total"], 1.5)
+        self.assertTrue(r["despega"])
+        self.assertIn("sin dato (0 videos del canal medidos", r["why_inicio"])
+        self.assertIsNone(r["por_hora"])
+
+    def test_x_inicio_from_history(self):
+        hist = {"c": []}
+        snaps = {}
+        for i, at20 in enumerate([1000, 1200, 1500]):
+            pub = datetime(2026, 11, 1 + i, tzinfo=timezone.utc)
+            url = f"h{i}"
+            hist["c"].append({"url": url, "publicado": pub.isoformat()})
+            snaps[url] = [(radar.jd(pub) + 16 / 24, at20 * 0.8), (radar.jd(pub) + 24 / 24, at20 * 1.2)]
+        r = radar.early_speed(self._vids(3600), snaps, hist, RNOW)[0]
+        self.assertEqual(r["n_inicio"], 3)
+        self.assertAlmostEqual(r["base_inicio"], 1200, places=3)
+        self.assertEqual(r["x_inicio"], 3.0)
+        self.assertTrue(r["despega"], "3x su inicio normal, aunque no pase la mediana total")
+        self.assertLess(r["x_total"], 1)
+
+    def test_too_few_old_videos_is_sin_dato(self):
+        vids = self._vids(9000)[2:]
+        r = radar.early_speed(vids, {}, {}, RNOW)[0]
+        self.assertIsNone(r["x_total"])
+        self.assertIn("1 video de 7 días o más en el RSS; hacen falta 3", r["why_total"])
+        self.assertFalse(r["despega"])
+
+    def test_below_min_views_never_flags(self):
+        r = radar.early_speed(self._vids(400) [:0] + self._vids(400), {}, {}, RNOW, min_vistas=500)[0]
+        self.assertFalse(r["despega"])
+
+    def test_daily_spike(self):
+        base = [("2026-09-%02d" % (i % 28 + 1), 100.0 + (i % 5)) for i in range(60)]
+        s = radar.daily_spike(base + [("2026-12-14", 300.0)])
+        self.assertEqual(s["fecha"], "2026-12-14")
+        self.assertGreater(s["z"], 3)
+        self.assertEqual(s["x"], round(300 / s["mediana"], 2))
+        short = radar.daily_spike(base[:10] + [("2026-12-14", 300.0)])
+        self.assertIsNone(short["z"])
+        self.assertIn("solo 10 días de base", short["why"])
+
+    def test_pace(self):
+        self.assertIn("2 días anteriores revisados", radar.pace([(3, True), (2, True), (9, False)], 5)["why"])
+        self.assertEqual(radar.pace([(2, True), (2, True), (4, True), (0, False)], 6)["x"], 3.0)
+        self.assertEqual(radar.pace([(0, True)] * 3, 2)["why"], "nuevo (0 por día antes)")
+
+    def test_topics_pair_spanish_and_english(self):
+        tps = radar.build_topics(["búsqueda binaria", "python"], ["binary search", "python", "rust"],
+                                 {"binary search": "búsqueda binaria"})
+        self.assertEqual([t["variantes"] for t in tps], [["búsqueda binaria", "binary search"], ["python"], ["rust"]])
+        self.assertTrue(radar.matches("Binary search is broken", tps[0]["variantes"]))
+        self.assertTrue(radar.matches("La búsqueda binaria explicada", tps[0]["variantes"]))
+        self.assertFalse(radar.matches("Binary trees", tps[0]["variantes"]))
+
+    def test_topic_rows_count_families_and_coverage(self):
+        items = [ritem("hackernews", "Python 4 is out", 3), ritem("noticias", "Python 4 llega", 5),
+                 ritem("arxiv", "Old python paper", 60)]
+        stored = [(i["titulo"], i["publicado"]) for i in items]
+        rows = radar.topic_rows(radar.build_topics(["python"], [], {}), items, RNOW, 48, stored, [RNOW], {}, 3)
+        r = rows[0]
+        self.assertEqual((r["fuentes"], r["menciones"], r["por_familia"]["arxiv"]), (2, 2, 0),
+                         "lo de fuera de la ventana no cuenta")
+        self.assertIn("0 días anteriores revisados", r["ritmo"]["why"])
+
+    def test_emergent_needs_several_families(self):
+        items = [ritem("hackernews", "Gemma 4 runs offline", 2), ritem("noticias", "Google presenta Gemma 4", 3),
+                 ritem("youtube", "Probé Gemma 4", 4), ritem("arxiv", "Graph networks for chemistry", 5),
+                 ritem("arxiv", "Graph networks in physics", 6), ritem("hackernews", "Python news", 1)]
+        got = radar.emergent(items, RNOW, 48, ["python"], min_fuentes=2)
+        self.assertEqual(got[0]["tema"], "gemma")
+        self.assertEqual(got[0]["fuentes"], 3)
+        self.assertNotIn("graph", [c["tema"] for c in got], "una sola fuente no es un tema emergente")
+        self.assertNotIn("python", [c["tema"] for c in got], "tus términos de búsqueda no cuentan como emergentes")
+
+    def test_emergent_merges_overlapping_phrases(self):
+        items = [ritem("hackernews", "The Gemma leak", 2), ritem("noticias", "Gemma leak confirmado", 3),
+                 ritem("arxiv", "Graph networks for chemistry", 5), ritem("arxiv", "Protein folding at scale", 6)]
+        got = radar.emergent(items, RNOW, 48, [], min_fuentes=2)
+        self.assertEqual(len(got), 1, "gemma, leak y gemma leak son el mismo grupo de elementos")
+        self.assertIn("_", got[0]["clave"], "gana la frase de dos palabras")
+
+    def test_common_words_are_not_clusters(self):
+        items = [ritem("hackernews", f"Rust thing {i}", 1) for i in range(3)] + [ritem("noticias", "Rust cosa", 2)]
+        self.assertEqual(radar.emergent(items, RNOW, 48, []), [], "rust está en más de la mitad de los títulos")
+
+    def test_schedule_lines_are_printed_never_run(self):
+        lines = "\n".join(radar.schedule_lines(4, r"C:\Python\python.exe", r"C:\raxlab", r"C:\raxlab\config.toml"))
+        self.assertIn("schtasks /Create /SC HOURLY /MO 4", lines)
+        self.assertIn("0 */4 * * *", lines)
+        self.assertIn("No se programó nada", lines)
+
+    def test_config_validation(self):
+        errs = config.validate_config({"radar": {"fuentes": ["reddit"], "cada_horas": 0, "temas": "python",
+                                                 "min_vistas": -1}})
+        text = "; ".join(errs)
+        for part in ("radar.fuentes", "radar.cada_horas", "radar.temas", "radar.min_vistas"):
+            self.assertIn(part, text)
+        self.assertEqual(radar.validate({"radar": {"fuentes": ["youtube", "arxiv"], "cada_horas": 4}}), [])
+
+    def test_saved_file_is_checked(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "x.json"
+            p.write_text(json.dumps({"items": [{"familia": "reddit", "titulo": "x", "url": "u"}]}), encoding="utf-8")
+            with self.assertRaises(UserError):
+                radar.load_saved(p)
+
+
+class TestCLIRadar(Workspace):
+    def radar(self, when, feed, *extra):
+        return self.cli("radar", "--offline", "--guardado", RADAR / "fuentes.json", "--rss", RADAR / feed / "canal-ia.xml",
+                        "--series", RADAR / "wikipedia.json", "--tema", "búsqueda binaria", "python", "--hoy", when, *extra)
+
+    def test_two_runs(self):
+        rc, out, err = self.radar("2026-12-15T08:00", "manana")
+        self.assertEqual(rc, 0, err)
+        md = (self.d / "output" / "radar.md").read_text(encoding="utf-8")
+        self.assertIn("Primera revisión", md)
+        self.assertIn("sin dato (primera revisión)", md)
+        self.assertIn("sin dato (hace falta una revisión anterior)", md)
+        self.assertNotIn("video despega", out, "a las 08:00 el video todavía no pasó la mediana de su canal")
+        rc, out, err = self.radar("2026-12-15T16:00", "tarde")
+        self.assertEqual(rc, 0, err)
+        self.assertIn("1 video despega", out)
+        md = (self.d / "output" / "radar.md").read_text(encoding="utf-8")
+        self.assertIn("| 7,400 | 538 |", md, "(7,400 - 3,100) ÷ 8 horas = 537.5 vistas por hora")
+        self.assertIn("| gemma | 4 (YouTube, Hacker News, Google Noticias, GitHub) | 5 | no |", md)
+        self.assertNotIn("Quantum", md, "lo de más de 48 horas no entra")
+        resumen = (self.d / "output" / "radar-resumen.txt").read_text(encoding="utf-8")
+        self.assertTrue(resumen.startswith("Radar 2026-12-15 16:00 UTC"))
+        saved = json.loads((self.d / "output" / "radar-items.json").read_text(encoding="utf-8"))
+        self.assertTrue(saved["items"] and all(i["familia"] != "youtube" for i in saved["items"]))
+        con = sqlite3.connect(self.d / "data" / "raxcs.db")
+        try:
+            self.assertEqual(con.execute("SELECT COUNT(*) FROM radar_runs").fetchone()[0], 2)
+        finally:
+            con.close()
+
+    def test_replay_saved_items(self):
+        self.radar("2026-12-15T08:00", "manana")
+        rc, out, err = self.cli("radar", "--offline", "--guardado", self.d / "output" / "radar-items.json",
+                                "--tema", "python", "--hoy", "2026-12-15T09:00")
+        self.assertEqual(rc, 0, err)
+        self.assertIn("python", out)
+
+    def test_nothing_read_is_an_error(self):
+        rc, _, err = self.cli("radar", "--offline")
+        self.assertEqual(rc, 2)
+        self.assertIn("El radar no leyó nada", err)
+
+    def test_programar_only_prints(self):
+        with mock.patch("subprocess.run") as sp, mock.patch("os.system") as osys:
+            rc, out, _ = self.cli("radar", "--programar", "--cada", "3")
+        self.assertEqual(rc, 0)
+        self.assertIn("/MO 3", out)
+        sp.assert_not_called()
+        osys.assert_not_called()
+
+    def test_wikipedia_only(self):
+        rc, out, err = self.cli("radar", "--offline", "--fuentes", "wikipedia", "--series", RADAR / "wikipedia.json",
+                                "--tema", "python", "--hoy", "2026-12-15")
+        self.assertEqual(rc, 0, err)
+        self.assertIn("1 pico en Wikipedia", out)
+
+
+class TestRadarChapter(Workspace):
+    """Chapter 16 shows the real outputs of the practice runs."""
+
+    def test_chapter_matches(self):
+        ch = (TUTORIAL / "16-radar.md").read_text(encoding="utf-8")
+        P = "../rax-content-system/docs/tutorial/practica/radar/"
+        for when, feed in (("2026-12-15T08:00", "manana"), ("2026-12-15T16:00", "tarde")):
+            cmd = (f'raxcs radar --offline --guardado {P}fuentes.json --rss {P}{feed}/canal-ia.xml '
+                   f'--series {P}wikipedia.json --tema "búsqueda binaria" python --hoy {when}')
+            self.assertIn(cmd, ch, "el capítulo muestra el comando que se prueba")
+            rc, out, err = self.cli("radar", "--offline", "--guardado", RADAR / "fuentes.json", "--rss",
+                                    RADAR / feed / "canal-ia.xml", "--series", RADAR / "wikipedia.json",
+                                    "--tema", "búsqueda binaria", "python", "--hoy", when)
+            self.assertEqual(rc, 0, err)
+            shown = out.split("Reporte en")[0].strip().splitlines()
+            for ln in shown[:3]:
+                self.assertIn(ln, ch, f"la salida de las {when[-5:]} no coincide con el capítulo 16")
+            md = (self.d / "output" / "radar.md").read_text(encoding="utf-8")
+            if feed == "manana":
+                for ln in md.splitlines():
+                    if ln.startswith(("| python |", "| búsqueda binaria", "| no | [(EJEMPLO) Gemma")):
+                        self.assertIn(ln, ch)
+                self.assertEqual(out.split("Reporte en")[0].strip(), ch.split("--hoy 2026-12-15T08:00\n```\n\n```\n")[1].split("\n```")[0])
+            else:
+                for ln in md.splitlines():
+                    if ln.startswith(("| **sí** | [(EJEMPLO) Gemma", "| no | [(EJEMPLO) Big O")):
+                        self.assertIn(ln, ch)
+        rc, out, _ = self.cli("radar", "--programar")
+        self.assertIn("No se programó nada", ch)
+        self.assertIn("schtasks /Create /SC HOURLY /MO 4", out)

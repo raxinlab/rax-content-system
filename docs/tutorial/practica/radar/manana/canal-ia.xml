@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- [EJEMPLO] Feed inventado para el tutorial de raxcs (capítulo 16), leído a las 08:00 UTC del 15 de diciembre de 2026. No es un canal real. -->
+<feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns:media="http://search.yahoo.com/mrss/" xmlns="http://www.w3.org/2005/Atom">
+  <yt:channelId>UCEJEMPLOradarxxxxxxxxx3</yt:channelId>
+  <title>[EJEMPLO] Canal de IA</title>
+  <entry>
+    <id>yt:video:EJEMPLOrad0006</id>
+    <yt:videoId>EJEMPLOrad0006</yt:videoId>
+    <yt:channelId>UCEJEMPLOradarxxxxxxxxx3</yt:channelId>
+    <title>[EJEMPLO] Gemma 4 corre en tu laptop: lo probé con Python</title>
+    <link rel="alternate" href="https://www.youtube.com/watch?v=EJEMPLOrad0006"/>
+    <published>2026-12-14T20:00:00+00:00</published>
+    <media:group>
+      <media:title>[EJEMPLO] Gemma 4 corre en tu laptop: lo probé con Python</media:title>
+      <media:community>
+        <media:statistics views="3100"/>
+      </media:community>
+    </media:group>
+  </entry>
+  <entry>
+    <id>yt:video:EJEMPLOrad0007</id>
+    <yt:videoId>EJEMPLOrad0007</yt:videoId>
+    <yt:channelId>UCEJEMPLOradarxxxxxxxxx3</yt:channelId>
+    <title>[EJEMPLO] Big O sin miedo: la notación que todos preguntan</title>
+    <link rel="alternate" href="https://www.youtube.com/watch?v=EJEMPLOrad0007"/>
+    <published>2026-12-15T02:00:00+00:00</published>
+    <media:group>
+      <media:title>[EJEMPLO] Big O sin miedo: la notación que todos preguntan</media:title>
+      <media:community>
+        <media:statistics views="400"/>
+      </media:community>
+    </media:group>
+  </entry>
+  <entry>
+    <id>yt:video:EJEMPLOrad0000</id>
+    <yt:videoId>EJEMPLOrad0000</yt:videoId>
+    <yt:channelId>UCEJEMPLOradarxxxxxxxxx3</yt:channelId>
+    <title>[EJEMPLO] Qué es una red neuronal, explicado con dibujos</title>
+    <link rel="alternate" href="https://www.youtube.com/watch?v=EJEMPLOrad0000"/>
+    <published>2026-11-12T15:00:00+00:00</published>
+    <media:group>
+      <media:title>[EJEMPLO] Qué es una red neuronal, explicado con dibujos</media:title>
+      <media:community>
+        <media:statistics views="8800"/>
+      </media:community>
+    </media:group>
+  </entry>
+  <entry>
+    <id>yt:video:EJEMPLOrad0001</id>
+    <yt:videoId>EJEMPLOrad0001</yt:videoId>
+    <yt:channelId>UCEJEMPLOradarxxxxxxxxx3</yt:channelId>
+    <title>[EJEMPLO] Python en 10 minutos: listas y diccionarios</title>
+    <link rel="alternate" href="https://www.youtube.com/watch?v=EJEMPLOrad0001"/>
+    <published>2026-11-18T15:00:00+00:00</published>
+    <media:group>
+      <media:title>[EJEMPLO] Python en 10 minutos: listas y diccionarios</media:title>
+      <media:community>
+        <media:statistics views="6100"/>
+      </media:community>
+    </media:group>
+  </entry>
+  <entry>
+    <id>yt:video:EJEMPLOrad0002</id>
+    <yt:videoId>EJEMPLOrad0002</yt:videoId>
+    <yt:channelId>UCEJEMPLOradarxxxxxxxxx3</yt:channelId>
+    <title>[EJEMPLO] Cómo funciona la búsqueda binaria</title>
+    <link rel="alternate" href="https://www.youtube.com/watch?v=EJEMPLOrad0002"/>
+    <published>2026-11-24T15:00:00+00:00</published>
+    <media:group>
+      <media:title>[EJEMPLO] Cómo funciona la búsqueda binaria</media:title>
+      <media:community>
+        <media:statistics views="5900"/>
+      </media:community>
+    </media:group>
+  </entry>
+  <entry>
+    <id>yt:video:EJEMPLOrad0003</id>
+    <yt:videoId>EJEMPLOrad0003</yt:videoId>
+    <yt:channelId>UCEJEMPLOradarxxxxxxxxx3</yt:channelId>
+    <title>[EJEMPLO] Probabilidad para programadores</title>
+    <link rel="alternate" href="https://www.youtube.com/watch?v=EJEMPLOrad0003"/>
+    <published>2026-11-30T15:00:00+00:00</published>
+    <media:group>
+      <media:title>[EJEMPLO] Probabilidad para programadores</media:title>
+      <media:community>
+        <media:statistics views="4300"/>
+      </media:community>
+    </media:group>
+  </entry>
+  <entry>
+    <id>yt:video:EJEMPLOrad0004</id>
+    <yt:videoId>EJEMPLOrad0004</yt:videoId>
+    <yt:channelId>UCEJEMPLOradarxxxxxxxxx3</yt:channelId>
+    <title>[EJEMPLO] Mi primer modelo de regresión en Python</title>
+    <link rel="alternate" href="https://www.youtube.com/watch?v=EJEMPLOrad0004"/>
+    <published>2026-12-06T15:00:00+00:00</published>
+    <media:group>
+      <media:title>[EJEMPLO] Mi primer modelo de regresión en Python</media:title>
+      <media:community>
+        <media:statistics views="4700"/>
+      </media:community>
+    </media:group>
+  </entry>
+</feed>

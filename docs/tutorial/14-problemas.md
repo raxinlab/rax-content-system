@@ -134,6 +134,17 @@ Si una columna de `topics` dice `sin dato (hacen falta 12 semanas)` o `sin dato 
 | `Etapa desconocida …` | La etapa no existe | El mensaje lista las válidas |
 | `Las horas deben estar entre 0 y 24 por registro` | Un registro fuera de rango | Registra cada etapa por separado |
 
+## Radar
+
+| Mensaje | Qué pasa | Cómo arreglarlo |
+|---|---|---|
+| `El radar no leyó nada …` | Ninguna fuente respondió, o usaste `--offline` sin archivos | Revisa la conexión. Sin internet, pasa `--guardado`, `--rss` o `--series` |
+| `aviso: [arxiv] …: HTTPError; sigo sin este término` | Una fuente no respondió para ese término (por ejemplo, demasiadas consultas) | Nada: el resto sigue. Si se repite, deja más horas entre revisiones o quita términos |
+| `… sin términos en inglés (agrega radar.temas_en o [idiomas.pares])` | Hacker News, arXiv y GitHub solo se consultan en inglés | Agrega `temas_en` en `[radar]` o pares en `[idiomas.pares]` |
+| `… necesita familia (youtube, hackernews, …), titulo y url` | Un elemento de `--guardado` está incompleto | Usa el `output/radar-items.json` que deja el radar, o completa ese elemento |
+| `radar.fuentes debe ser una lista con algunas de: …` | Escribiste una fuente que no existe, como `reddit` | Usa `youtube`, `hackernews`, `arxiv`, `noticias`, `github` o `wikipedia` |
+| `Veces su inicio normal` siempre "sin dato" | El radar todavía no midió 3 videos del canal a esa edad | Déjalo correr cada pocas horas unas semanas (capítulo 16); mientras, mira "Veces la mediana del canal" |
+
 ## Otros
 
 - **`usage: raxcs …` y `error: the following arguments are required`:** faltan argumentos del comando. Corre `raxcs <comando> --help` para ver cuáles.

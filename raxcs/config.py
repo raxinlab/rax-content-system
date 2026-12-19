@@ -149,6 +149,8 @@ def validate_config(cfg: dict) -> list[str]:
     if not isinstance(pares, dict) or any(not isinstance(v, str) or not v.strip() or not k.strip()
                                           for k, v in pares.items()):
         errs.append("idiomas.pares debe ser una tabla \"en inglés\" = \"en español\", sin lados vacíos")
+    from .radar import validate as validate_radar
+    errs += validate_radar(cfg)
     topics = cfg.get("topics", {})
     if not isinstance(topics, dict) or any(not isinstance(v, str) for v in topics.values()):
         errs.append("topics debe ser una tabla nombre = \"Artículo de Wikipedia\"")

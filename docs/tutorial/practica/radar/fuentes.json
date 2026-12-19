@@ -1,0 +1,114 @@
+{
+ "_nota": "[EJEMPLO] Elementos inventados para el capítulo 16 del tutorial: Hacker News, arXiv, Google Noticias y GitHub. Ningún título, enlace ni número es real.",
+ "items": [
+  {
+   "familia": "hackernews",
+   "titulo": "[EJEMPLO] Gemma 4 runs fully offline on a 16 GB laptop",
+   "url": "https://news.ycombinator.com/item?id=900000001",
+   "publicado": "2026-12-14T22:10:00+00:00",
+   "idioma": "en",
+   "metrica": "puntos",
+   "valor": 412
+  },
+  {
+   "familia": "hackernews",
+   "titulo": "[EJEMPLO] Benchmarks: Gemma 4 vs other open models on Python tasks",
+   "url": "https://news.ycombinator.com/item?id=900000002",
+   "publicado": "2026-12-15T03:40:00+00:00",
+   "idioma": "en",
+   "metrica": "puntos",
+   "valor": 96
+  },
+  {
+   "familia": "noticias",
+   "titulo": "[EJEMPLO] Google presenta Gemma 4, su modelo abierto más pequeño",
+   "url": "https://example.com/noticias/gemma-4",
+   "publicado": "2026-12-14T18:05:00+00:00",
+   "idioma": "es",
+   "fuente": "Google Noticias ([EJEMPLO] Diario Tecnológico)"
+  },
+  {
+   "familia": "github",
+   "titulo": "[EJEMPLO] ejemplo/gemma4-local: run Gemma 4 on CPU with Python",
+   "url": "https://github.com/ejemplo/gemma4-local",
+   "publicado": "2026-12-14T23:30:00+00:00",
+   "idioma": "en",
+   "metrica": "estrellas",
+   "valor": 1850
+  },
+  {
+   "familia": "hackernews",
+   "titulo": "[EJEMPLO] Binary search is still broken in most codebases",
+   "url": "https://news.ycombinator.com/item?id=900000003",
+   "publicado": "2026-12-14T12:00:00+00:00",
+   "idioma": "en",
+   "metrica": "puntos",
+   "valor": 58
+  },
+  {
+   "familia": "arxiv",
+   "titulo": "[EJEMPLO] Learned indexes beat binary search on sorted arrays",
+   "url": "http://arxiv.org/abs/2612.00001v1",
+   "publicado": "2026-12-14T17:00:00+00:00",
+   "idioma": "en"
+  },
+  {
+   "familia": "noticias",
+   "titulo": "[EJEMPLO] Por qué la búsqueda binaria sale en todas las entrevistas",
+   "url": "https://example.com/noticias/busqueda-binaria",
+   "publicado": "2026-12-13T16:00:00+00:00",
+   "idioma": "es",
+   "fuente": "Google Noticias ([EJEMPLO] Revista Dev)"
+  },
+  {
+   "familia": "hackernews",
+   "titulo": "[EJEMPLO] Python 3.15 makes the free-threaded build the default",
+   "url": "https://news.ycombinator.com/item?id=900000004",
+   "publicado": "2026-12-15T01:20:00+00:00",
+   "idioma": "en",
+   "metrica": "puntos",
+   "valor": 233
+  },
+  {
+   "familia": "noticias",
+   "titulo": "[EJEMPLO] Python 3.15 llega sin el candado global",
+   "url": "https://example.com/noticias/python-315",
+   "publicado": "2026-12-15T05:00:00+00:00",
+   "idioma": "es",
+   "fuente": "Google Noticias ([EJEMPLO] Diario Tecnológico)"
+  },
+  {
+   "familia": "github",
+   "titulo": "[EJEMPLO] ejemplo/free-threaded-bench: measure Python 3.15 without the GIL",
+   "url": "https://github.com/ejemplo/free-threaded-bench",
+   "publicado": "2026-12-14T09:00:00+00:00",
+   "idioma": "en",
+   "metrica": "estrellas",
+   "valor": 420
+  },
+  {
+   "familia": "arxiv",
+   "titulo": "[EJEMPLO] A survey of graph neural networks for chemistry",
+   "url": "http://arxiv.org/abs/2612.00002v1",
+   "publicado": "2026-12-14T17:00:00+00:00",
+   "idioma": "en"
+  },
+  {
+   "familia": "noticias",
+   "titulo": "[EJEMPLO] Bancos dominicanos prueban pagos con código QR",
+   "url": "https://example.com/noticias/pagos-qr",
+   "publicado": "2026-12-14T11:00:00+00:00",
+   "idioma": "es",
+   "fuente": "Google Noticias ([EJEMPLO] Economía Hoy)"
+  },
+  {
+   "familia": "hackernews",
+   "titulo": "[EJEMPLO] Quantum error correction milestone",
+   "url": "https://news.ycombinator.com/item?id=900000005",
+   "publicado": "2026-12-12T10:00:00+00:00",
+   "idioma": "en",
+   "metrica": "puntos",
+   "valor": 700
+  }
+ ]
+}

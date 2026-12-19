@@ -1,6 +1,6 @@
 # 15. Lo que se sabe de cómo recomienda YouTube
 
-[Tutorial](README.md) · Anterior: [Solución de problemas](14-problemas.md)
+[Tutorial](README.md) · Anterior: [Solución de problemas](14-problemas.md) · Siguiente: [Radar de tendencias](16-radar.md)
 
 `raxcs conocimiento` guarda lo que YouTube ha publicado sobre su sistema de recomendaciones y lo que han medido estudios serios, cada cosa con su fuente, su fecha y qué tanto confiar en ella. El brief, el paquete de subida y la lista de evergreen muestran lo que aplica a cada uno.
 
