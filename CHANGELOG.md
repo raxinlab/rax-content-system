@@ -2,6 +2,12 @@
 
 Los cambios de cada versión de `raxcs`, la más nueva primero. Las versiones siguen el formato MAYOR.MENOR.PARCHE.
 
+## Sin publicar
+
+**Corregido**
+
+- Un `@handle` en `sources.youtube_channels` o en `--channel` podía leer los videos de otro canal. Para pasar del handle al id `UC...`, raxcs tomaba el primer `"channelId"` del HTML de la página del canal, y esa página también nombra otros canales (destacados, recomendados) antes que el suyo. Ahora usa primero el id propio de la página (`externalId`, el enlace canónico o `og:url`) y solo si no está usa la búsqueda anterior. *Por qué:* con `@Derivando` salían videos de un canal de curiosidades y con `@VisualEconomik` los de otro canal, y `outliers`, `investigar` y `evergreen` los medían como si fueran de esos canales. Los ids `UC...` escritos a mano no cambian.
+
 ## 0.8.0 (18 de diciembre de 2026)
 
 Lo nuevo de esta versión, explicado parte por parte con diagramas: [reporte visual de la 0.8.0](docs/reports/0.8.0.md) (en inglés).

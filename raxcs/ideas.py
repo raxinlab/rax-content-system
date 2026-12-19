@@ -82,8 +82,16 @@ def resolve_channel_id(handle_or_id: str) -> str | None:
         return handle_or_id
     handle = handle_or_id if handle_or_id.startswith("@") else "@" + handle_or_id
     html = _get(f"https://www.youtube.com/{urllib.parse.quote(handle)}").decode("utf-8", "ignore")
-    m = re.search(r'"channelId":"(UC[\w-]{22})"', html) or re.search(r'channel/(UC[\w-]{22})', html)
-    return m.group(1) if m else None
+    # The page's own id comes first: the page also lists other channels (featured, recommended),
+    # and the first "channelId" in the HTML can be one of them.
+    for pattern in (r'"externalId":"(UC[\w-]{22})"',
+                    r'<link rel="canonical" href="https://www\.youtube\.com/channel/(UC[\w-]{22})"',
+                    r'<meta property="og:url" content="https://www\.youtube\.com/channel/(UC[\w-]{22})"',
+                    r'"channelId":"(UC[\w-]{22})"', r'channel/(UC[\w-]{22})'):
+        m = re.search(pattern, html)
+        if m:
+            return m.group(1)
+    return None
 
 
 def parse_youtube_rss(xml_bytes: bytes, channel_label: str = "") -> list[dict]:
