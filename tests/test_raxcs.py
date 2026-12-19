@@ -87,6 +87,17 @@ class TestIdeas(unittest.TestCase):
             {"source": "csv", "title": "qué es un buró de crédito", "url": "u5", "engagement": 8100, "competition": 0.42, "kind": "evergreen"},
         ]
 
+    def test_resolve_handle_uses_page_own_channel(self):
+        # A channel page lists other channels before its own id: the handle must resolve to the page's channel.
+        page = ('<script>{"channelId":"UCriEZRMA_gLwgrD0cwwAagA"}</script>'
+                '<link rel="canonical" href="https://www.youtube.com/channel/UCH-Z8ya93m7_RD02WsCSZYA">'
+                '<script>{"externalId":"UCH-Z8ya93m7_RD02WsCSZYA"}</script>').encode()
+        with mock.patch.object(ideas, "_get", return_value=page):
+            self.assertEqual(ideas.resolve_channel_id("@Derivando"), "UCH-Z8ya93m7_RD02WsCSZYA")
+        with mock.patch.object(ideas, "_get", return_value=b'<a href="/channel/UCH-Z8ya93m7_RD02WsCSZYA">'):
+            self.assertEqual(ideas.resolve_channel_id("Derivando"), "UCH-Z8ya93m7_RD02WsCSZYA")
+        self.assertEqual(ideas.resolve_channel_id("UCH-Z8ya93m7_RD02WsCSZYA"), "UCH-Z8ya93m7_RD02WsCSZYA")
+
     def test_fit_ignores_accents(self):
         self.assertGreater(ideas.fit_score("Cómo funciona el CRÉDITO", {"credito": 1}), 0)
 
