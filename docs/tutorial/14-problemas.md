@@ -143,6 +143,13 @@ Si una columna de `topics` dice `sin dato (hacen falta 12 semanas)` o `sin dato 
 | `… sin términos en inglés (agrega radar.temas_en o [idiomas.pares])` | Hacker News, arXiv y GitHub solo se consultan en inglés | Agrega `temas_en` en `[radar]` o pares en `[idiomas.pares]` |
 | `… necesita familia (youtube, hackernews, …), titulo y url` | Un elemento de `--guardado` está incompleto | Usa el `output/radar-items.json` que deja el radar, o completa ese elemento |
 | `radar.fuentes debe ser una lista con algunas de: …` | Escribiste una fuente que no existe, como `reddit` | Usa `youtube`, `hackernews`, `arxiv`, `noticias`, `github` o `wikipedia` |
+| `… no está en lo que leyó el radar …` | `--marcar` recibió una dirección que el radar no leyó | Copia la dirección de `output/radar.md` o de `output/radar-relevancia.csv` |
+| `No hay nada leído en los últimos 7 días …` | `--calibrar` no tiene con qué calibrar | Corre `raxcs radar` primero, o usa `--calibrar 14` |
+| `La relevancia está apagada …` | `radar.relevancia.activar = false` | Ponlo en `true` para usar `--probar` y `--calibrar` |
+| `radar.relevancia.lexicos: '…' no existe …` | Ese vocabulario no viene con raxcs | Usa `programacion` o `fintech`, y pon tus palabras en `nicho_en` |
+| `aviso: usar_embeddings = true, pero sentence-transformers no está instalado …` | Pediste embeddings y no están | `pip install ".[embeddings]"`, o déjalo en `false`; mientras, usa las pistas del título |
+| `Aviso: tu perfil de nicho no cambia desde …` | Tu descripción, palabras clave y sentidos son los mismos desde hace 90 días | Si tu canal cambió, ponlos al día; si no, sigue igual |
+| Algo de tu nicho queda fuera | No tiene ninguna pista en el título | `raxcs radar --probar "título"` dice por qué. Agrega la palabra a `nicho_en`, o a `si` del término en `[radar.sentidos]`, o márcalo con `--marcar URL si` (capítulo 17) |
 | `Veces su inicio normal` siempre "sin dato" | El radar todavía no midió 3 videos del canal a esa edad | Déjalo correr cada pocas horas unas semanas (capítulo 16); mientras, mira "Veces la mediana del canal" |
 
 ## Otros

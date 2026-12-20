@@ -49,6 +49,7 @@ A value that cannot be computed is None with its reason, shown as "sin dato (...
 from __future__ import annotations
 
 import email.utils
+import html
 import json
 import re
 import shlex
@@ -86,9 +87,12 @@ ejemplo""".split())  # "ejemplo": the [EJEMPLO] marker of the practice files
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS radar_runs (id INTEGER PRIMARY KEY, hecho_en TEXT NOT NULL, familias TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS radar_items (url TEXT PRIMARY KEY, familia TEXT NOT NULL, titulo TEXT NOT NULL,
-    publicado TEXT, visto_primero TEXT NOT NULL, visto_ultimo TEXT NOT NULL);
+    publicado TEXT, visto_primero TEXT NOT NULL, visto_ultimo TEXT NOT NULL, contexto TEXT);
+CREATE TABLE IF NOT EXISTS radar_perfil (huella TEXT PRIMARY KEY, desde TEXT NOT NULL, ultimo TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS radar_videos (url TEXT PRIMARY KEY, canal TEXT NOT NULL, titulo TEXT, publicado TEXT);
 CREATE TABLE IF NOT EXISTS radar_clusters (run_id INTEGER NOT NULL, clave TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS radar_marcas (url TEXT PRIMARY KEY, titulo TEXT NOT NULL, marca TEXT NOT NULL CHECK (marca IN ('si','no')),
+    fecha TEXT NOT NULL);
 """
 
 
@@ -140,10 +144,16 @@ def _bajar(url: str, kind: str, familia: str, sleep=time.sleep, clock=time.monot
 
 # ---------- sources: parse (pure) ----------
 
-def _item(familia, titulo, url, publicado, idioma, metrica=None, valor=None, fuente=None, leido=None):
+def _item(familia, titulo, url, publicado, idioma, metrica=None, valor=None, fuente=None, leido=None, contexto=None):
+    """contexto: extra text the source gives (description, abstract, the linked site), used only by the
+    relevance score when the title alone says too little."""
     return {"familia": familia, "fuente": fuente or FAMILIAS[familia], "titulo": " ".join((titulo or "").split()),
             "url": url, "publicado": publicado, "idioma": idioma, "metrica": metrica, "valor": valor,
-            "leido": leido or now_iso()}
+            "leido": leido or now_iso(), "contexto": " ".join((contexto or "").split())[:600] or None}
+
+
+def _strip_html(text: str) -> str:
+    return re.sub(r"<[^>]+>", " ", text or "").replace("&nbsp;", " ")
 
 
 def parse_hn(raw: bytes, leido: str | None = None) -> list[dict]:
@@ -151,9 +161,11 @@ def parse_hn(raw: bytes, leido: str | None = None) -> list[dict]:
     for h in json.loads(raw).get("hits", []):
         if not h.get("title"):
             continue
+        site = urllib.parse.urlsplit(h.get("url") or "").netloc.lower().removeprefix("www.")
+        text = " ".join(x for x in (f"sitio {site}" if site else "", _strip_html(h.get("story_text") or "")) if x)
         out.append(_item("hackernews", h["title"], f"https://news.ycombinator.com/item?id={h.get('objectID')}",
                          h.get("created_at"), "en", "puntos",
-                         float(h["points"]) if h.get("points") is not None else None, leido=leido))
+                         float(h["points"]) if h.get("points") is not None else None, leido=leido, contexto=text))
     return out
 
 
@@ -164,7 +176,8 @@ def parse_arxiv(raw: bytes, leido: str | None = None) -> list[dict]:
         title = e.findtext("a:title", "", ARXIV_NS)
         link = e.findtext("a:id", "", ARXIV_NS).strip()
         if title and link:
-            out.append(_item("arxiv", title, link, e.findtext("a:published", None, ARXIV_NS), "en", leido=leido))
+            out.append(_item("arxiv", title, link, e.findtext("a:published", None, ARXIV_NS), "en", leido=leido,
+                             contexto=e.findtext("a:summary", "", ARXIV_NS)))
     return out
 
 
@@ -185,8 +198,10 @@ def parse_news(raw: bytes, lang: str, leido: str | None = None) -> list[dict]:
         if not title or not link:
             continue
         medio = it.findtext("source") or medio
+        desc = _strip_html(html.unescape(it.findtext("description") or ""))
+        desc = "" if norm(title) in norm(desc) and len(desc) < len(title) + len(medio or "") + 20 else desc
         out.append(_item("noticias", title, link, iso(parse_when(it.findtext("pubDate"))), lang,
-                         fuente=f"Google Noticias ({medio})" if medio else None, leido=leido))
+                         fuente=f"Google Noticias ({medio})" if medio else None, leido=leido, contexto=desc))
     return out
 
 
@@ -302,7 +317,7 @@ def load_saved(path: str | Path) -> list[dict]:
         if not isinstance(r, dict) or r.get("familia") not in FAMILIAS or not r.get("titulo") or not r.get("url"):
             raise UserError(f"{p.name}, elemento {n}: necesita familia ({', '.join(ORDEN)}), titulo y url")
         it = _item(r["familia"], r["titulo"], r["url"], r.get("publicado"), r.get("idioma") or "es",
-                   r.get("metrica"), r.get("valor"), r.get("fuente"), r.get("leido"))
+                   r.get("metrica"), r.get("valor"), r.get("fuente"), r.get("leido"), r.get("contexto"))
         it["ref"] = f"archivo {ref}"
         out.append(it)
     return out
@@ -575,14 +590,19 @@ def emergent(items: list[dict], now: datetime, horas: float, exclude_terms: list
 
 def ensure_schema(con) -> None:
     con.executescript(SCHEMA)
+    cols = {r[1] for r in con.execute("PRAGMA table_info(radar_items)")}
+    if "contexto" not in cols:  # a database made by 0.9
+        con.execute("ALTER TABLE radar_items ADD COLUMN contexto TEXT")
+        con.commit()
 
 
 def store(con, items: list[dict], now: datetime, familias_ok: list[str]) -> int:
     seen = iso(now)
     for it in items:
-        con.execute("INSERT INTO radar_items(url,familia,titulo,publicado,visto_primero,visto_ultimo) VALUES(?,?,?,?,?,?) "
-                    "ON CONFLICT(url) DO UPDATE SET visto_ultimo=excluded.visto_ultimo, titulo=excluded.titulo",
-                    (it["url"], it["familia"], it["titulo"], it.get("publicado"), seen, seen))
+        con.execute("INSERT INTO radar_items(url,familia,titulo,publicado,visto_primero,visto_ultimo,contexto) "
+                    "VALUES(?,?,?,?,?,?,?) ON CONFLICT(url) DO UPDATE SET visto_ultimo=excluded.visto_ultimo, "
+                    "titulo=excluded.titulo, contexto=COALESCE(excluded.contexto, radar_items.contexto)",
+                    (it["url"], it["familia"], it["titulo"], it.get("publicado"), seen, seen, it.get("contexto")))
         if it["familia"] == "youtube":
             con.execute("INSERT INTO radar_videos(url,canal,titulo,publicado) VALUES(?,?,?,?) ON CONFLICT(url) DO NOTHING",
                         (it["url"], it["canal"], it["titulo"], it.get("publicado")))
@@ -597,9 +617,62 @@ def earlier_runs(con, now: datetime) -> list[datetime]:
     return [d for d in (parse_when(r[0]) for r in con.execute("SELECT hecho_en FROM radar_runs")) if d and d < now]
 
 
-def stored_items(con, now: datetime) -> list[tuple[str, str]]:
+def stored_items(con, now: datetime, keep=None) -> list[tuple[str, str]]:
+    """(titulo, publicado) of the last 9 days; `keep(titulo, familia)` drops what is not of your niche."""
     since = iso(now - timedelta(days=9))
-    return [(r[0], r[1]) for r in con.execute("SELECT titulo, publicado FROM radar_items WHERE publicado >= ?", (since,))]
+    rows = con.execute("SELECT titulo, publicado, familia, contexto FROM radar_items WHERE publicado >= ?", (since,))
+    return [(r[0], r[1]) for r in rows if keep is None or keep(r[0], r[2], r[3] or "")]
+
+
+def stored_for_calibration(con, now: datetime, days: int = 7) -> list[tuple[str, str, str]]:
+    since = iso(now - timedelta(days=days))
+    return [(r[0], r[1], r[2] or "") for r in con.execute(
+        "SELECT titulo, familia, contexto FROM radar_items WHERE visto_ultimo >= ?", (since,))]
+
+
+def profile_since(con, huella: str, now: datetime) -> str:
+    """When this exact niche profile was first used (it changes when you edit the niche settings)."""
+    row = con.execute("SELECT desde FROM radar_perfil WHERE huella=?", (huella,)).fetchone()
+    if row:
+        con.execute("UPDATE radar_perfil SET ultimo=? WHERE huella=?", (iso(now), huella))
+        con.commit()
+        return row[0]
+    con.execute("INSERT INTO radar_perfil(huella, desde, ultimo) VALUES(?,?,?)", (huella, iso(now), iso(now)))
+    con.commit()
+    return iso(now)
+
+
+def reference_titles(con, now: datetime, trusted: list[str], days: int = 30) -> list[str]:
+    """Titles that teach the niche profile: your watched channels' videos and trusted sources."""
+    since = iso(now - timedelta(days=days))
+    out = [r[0] for r in con.execute("SELECT titulo FROM radar_videos WHERE titulo IS NOT NULL")]
+    if trusted:
+        q = ",".join("?" * len(trusted))
+        out += [r[0] for r in con.execute(
+            f"SELECT titulo FROM radar_items WHERE familia IN ({q}) AND visto_ultimo >= ?", (*trusted, since))]
+    return out
+
+
+def corpus_titles(con, now: datetime, days: int = 30) -> list[str]:
+    since = iso(now - timedelta(days=days))
+    return [r[0] for r in con.execute("SELECT titulo FROM radar_items WHERE visto_ultimo >= ?", (since,))]
+
+
+def marks(con) -> list[tuple[str, str]]:
+    return [(r[0], r[1]) for r in con.execute("SELECT titulo, marca FROM radar_marcas")]
+
+
+def mark(con, url: str, marca: str, now: datetime) -> str:
+    if marca not in ("si", "no"):
+        raise UserError(f"--marcar URL si|no: '{marca}' no es si ni no")
+    row = (con.execute("SELECT titulo FROM radar_items WHERE url=?", (url,)).fetchone()
+           or con.execute("SELECT titulo FROM radar_videos WHERE url=?", (url,)).fetchone())
+    if not row:
+        raise UserError(f"{url} no está en lo que leyó el radar: copia la dirección del reporte o de radar-relevancia.csv")
+    con.execute("INSERT INTO radar_marcas(url,titulo,marca,fecha) VALUES(?,?,?,?) ON CONFLICT(url) DO UPDATE SET "
+                "marca=excluded.marca, fecha=excluded.fecha", (url, row[0], marca, iso(now)))
+    con.commit()
+    return row[0]
 
 
 def snaps_for(con, urls) -> dict[str, list[tuple[float, float]]]:
@@ -639,7 +712,7 @@ def _link(it):
     return f"[{t}]({it['url']})" if str(it.get("url", "")).startswith("http") else t
 
 
-def summary_lines(videos, temas, emergentes, spikes, min_fuentes, min_z, top=5) -> list[str]:
+def summary_lines(videos, temas, emergentes, spikes, min_fuentes, min_z, top=5, novel=None) -> list[str]:
     hot_v = [v for v in videos if v["despega"]]
     hot_t = [t for t in temas if t["fuentes"] >= min_fuentes]
     hot_w = [(k, s) for k, s in spikes.items() if s.get("z") is not None and s["z"] >= min_z]
@@ -664,11 +737,15 @@ def summary_lines(videos, temas, emergentes, spikes, min_fuentes, min_z, top=5) 
         lines.append(f"{len(hot_w)} pico{'s' if len(hot_w) != 1 else ''} en Wikipedia:")
         for k, s in hot_w[:top]:
             lines.append(f"- {k} ({s['fecha']}: {s['vistas']:,.0f} vistas, {s['x']:g}x su mediana)")
+    if novel:
+        lines.append(f"{len(novel)} tema{'s' if len(novel) != 1 else ''} en varias fuentes fuera de tu perfil (revísalo, puede ser nuevo):")
+        for c in novel[:top]:
+            lines.append(f"- {c['tema']} ({c['fuentes']} fuentes, {c['menciones']} menciones)")
     return lines or ["Nada se mueve fuera de lo normal en esta revisión."]
 
 
 def to_markdown(*, now, horas, videos, temas, emergentes, spikes, fuentes, min_fuentes, min_x, min_vistas, min_z,
-                top, primera: bool) -> str:
+                top, primera: bool, extra: list[str] | None = None) -> str:
     L = ["# Radar de tendencias", "",
          f"Revisado {iso(now)[:16].replace('T', ' ')} UTC. Ventana: las últimas {horas:g} horas. "
          "Las fuentes gratis se actualizan cada pocas horas: esto detecta en horas, no en minutos.", ""]
@@ -704,7 +781,7 @@ def to_markdown(*, now, horas, videos, temas, emergentes, spikes, fuentes, min_f
               "|" + "---|" * (len(fams) + 5)]
         for t in temas:
             sp = t["wiki"]
-            w = "no está en [topics]" if sp is None else (sp["why"] or f"z {sp['z']:+.1f}{' (pico)' if t['wiki_pico'] else ''}")
+            w = "sin dato (sin serie de Wikipedia)" if sp is None else (sp["why"] or f"z {sp['z']:+.1f}{' (pico)' if t['wiki_pico'] else ''}")
             r = t["ritmo"]
             rt = f"{r['x']:g}x" if r["x"] is not None else r["why"]
             ej = _link(t["ejemplos"][0]) if t["ejemplos"] else "—"
@@ -738,7 +815,7 @@ def to_markdown(*, now, horas, videos, temas, emergentes, spikes, fuentes, min_f
                          f"{_n(s['x'], 2) if s['x'] is not None else 'sin dato'} | {s['z']:+.1f} | {'**sí**' if s['z'] >= min_z else 'no'} |")
     else:
         L.append("Sin series: agrega [topics] al config o usa --series.")
-    L += ["", "## Fuentes", ""] + [f"- {s}" for s in fuentes]
+    L += (extra or []) + ["", "## Fuentes", ""] + [f"- {s}" for s in fuentes]
     return "\n".join(L) + "\n"
 
 

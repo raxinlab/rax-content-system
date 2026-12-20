@@ -1,0 +1,48 @@
+# Starter vocabularies for niche relevance (`[radar.relevancia] lexicos`).
+# Words and short phrases, in Spanish and English, that point to a niche on their own. Accents do
+# not matter and a plural matches its singular. They are a starting point written for raxcs, not
+# measured data: add your own words in [radar.relevancia] nicho_en, [niche] keywords or
+# [radar.sentidos], and the radar also learns words from your watched channels and trusted sources.
+# Leave out words that are common in other fields ("modelo", "código" alone, "red" alone).
+
+[programacion]
+descripcion = "Programación, ciencia de datos, IA y matemáticas aplicadas"
+palabras = [
+  # programming
+  "programming", "programacion", "programar", "programador", "developer", "desarrollador", "software", "code",
+  "codigo fuente", "codebase", "open source", "codigo abierto", "library", "libreria", "framework", "api", "sdk",
+  "cli", "compiler", "compilador", "interpreter", "interprete", "runtime", "jit", "gil", "free threaded",
+  "debug", "debugging", "bug", "refactor", "unit test", "pruebas unitarias", "script", "notebook", "jupyter",
+  "github", "git", "pip", "pypi", "package", "paquete", "dependencia", "dependency", "repositorio", "repository",
+  "backend", "frontend", "full stack", "web", "servidor", "server", "database", "base de datos", "sql",
+  "linux", "windows", "docker", "kubernetes", "cloud", "nube", "cpu", "gpu", "threads", "hilos", "async",
+  "concurrency", "concurrencia", "lenguaje de programacion", "programming language", "instalar", "install",
+  # languages and tools
+  "javascript", "typescript", "java", "rust", "golang", "c++", "c#", ".net", "dotnet", "react", "node",
+  "django", "flask", "fastapi", "pandas", "numpy", "pytorch", "tensorflow", "scikit", "matplotlib",
+  # computer science
+  "algorithm", "algoritmo", "data structure", "estructura de datos", "array", "arreglo", "lista", "diccionario",
+  "dictionary", "hash", "recursion", "recursividad", "sorting", "ordenamiento", "busqueda binaria", "binary search",
+  "index", "indice", "cache", "complejidad", "complexity", "notacion",
+  # data and AI
+  "data science", "ciencia de datos", "datos", "dataset", "machine learning", "aprendizaje automatico",
+  "deep learning", "aprendizaje profundo", "neural network", "neural networks", "red neuronal", "redes neuronales",
+  "llm", "ia", "ai", "inteligencia artificial", "artificial intelligence", "open model", "open models",
+  "modelo abierto", "modelo de lenguaje", "language model", "inference", "inferencia", "fine tuning",
+  "benchmark", "benchmarks", "embedding", "embeddings", "transformer", "transformers", "gpt", "chatbot",
+  # math
+  "matematicas", "math", "mathematics", "estadistica", "statistics", "probabilidad", "probability",
+  "regresion", "regression", "algebra", "calculo", "calculus",
+]
+# Sites: an item that links to one of these (Hacker News gives the link) is about code.
+dominios = ["github.com", "gitlab.com", "pypi.org", "python.org", "stackoverflow.com", "readthedocs.io", "arxiv.org",
+  "huggingface.co", "npmjs.com", "crates.io", "kaggle.com", "dev.to", "rust-lang.org", "go.dev", "learn.microsoft.com"]
+
+[fintech]
+descripcion = "Finanzas, crédito, pagos y banca con tecnología"
+palabras = [
+  "fintech", "credito", "credit", "credit score", "score de credito", "puntuacion de credito", "prestamo", "loan",
+  "banco", "bank", "banca", "banking", "pagos", "payments", "billetera", "wallet", "tarjeta de credito",
+  "credit card", "finanzas", "finance", "trading", "inversion", "investing", "riesgo crediticio", "credit risk",
+  "buro de credito", "credit bureau", "tasa de interes", "interest rate", "contabilidad", "accounting",
+]

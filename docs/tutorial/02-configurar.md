@@ -88,6 +88,13 @@ temas_en = ["binary search"]
 cada_horas = 4
 ```
 
+**`[radar.relevancia]` y `[radar.sentidos]`** deciden qué cuenta como de tu nicho en el radar (capítulo 17): el umbral, los vocabularios de inicio y, para cada término con más de un sentido, las palabras que confirman el tuyo y las de otro sentido:
+
+```toml
+[radar.sentidos]
+python = { si = ["code", "library"], no = ["serpiente", "snake"] }
+```
+
 **`[conocimiento]`** dice qué base de conocimiento usar. Vacío = la que trae raxcs. Si haces tu propia copia (capítulo 15), pon aquí su ruta:
 
 ```toml

@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from . import (__version__, analytics, brief, cache, conocimiento, evergreen, goal, idiomas, ideas, media, outliers, publish,
-               radar, research, signals, studio)
+               radar, relevancia, research, signals, studio)
 from .config import data_dir, load_config, out_dir, resolve_path, template_text, validate_config
 from .db import connect, file_ref, history, now_iso, record, snapshot, upsert_ideas
 from .errors import UserError
@@ -246,6 +246,9 @@ def cmd_radar(a, cfg):
                                              None if cfg.get("_example") else cfg.get("_path"))))
         return
     now = _hoy(a) or datetime.now(timezone.utc).replace(microsecond=0)
+    if a.marcar or a.probar or a.calibrar:
+        _radar_tools(a, cfg, rc, now)
+        return
     horas = a.horas or rc["horas"]
     fams = a.fuentes or rc["fuentes"]
     temas = a.tema or rc["temas"]
@@ -270,7 +273,7 @@ def cmd_radar(a, cfg):
             yt += outliers.fetch_channels(chans)
         for v in yt:
             it = radar._item("youtube", v["title"], v["url"], v["published"], "", "vistas", v["engagement"],
-                             fuente=f"YouTube RSS {v['channel']}", leido=v.get("fetched_at"))
+                             fuente=f"YouTube RSS {v['channel']}", leido=v.get("fetched_at"), contexto=v.get("description"))
             it["canal"], it["ref"] = v["channel"], v.get("source_ref")
             items.append(it)
         if yt:
@@ -330,37 +333,134 @@ def cmd_radar(a, cfg):
         raise UserError("El radar no leyó nada: revisa la conexión, o usa --guardado, --rss o --series sin internet")
     runs = radar.earlier_runs(con, now)
     run_id = radar.store(con, items, now, sorted(set(ok)))
-    stored = radar.stored_items(con, now)
+    juez = None if a.sin_relevancia else _juez(cfg, con, now, temas + temas_en, a.umbral)
+    if juez:
+        cuentan, fuera = relevancia.apply(juez, items)
+        keep = lambda t, f, c: juez.judge(t, f, c)["cuenta"]  # noqa: E731
+    else:
+        cuentan, fuera, keep = items, [], None
+    stored = radar.stored_items(con, now, keep)
     yt_items = [i for i in items if i["familia"] == "youtube"]
     snaps = radar.snaps_for(con, {i["url"] for i in yt_items} | {h["url"] for hs in radar.channel_history(con).values() for h in hs})
     videos = radar.early_speed(yt_items, snaps, radar.channel_history(con), now, horas, rc["min_x"], rc["min_vistas"],
                                rc["min_historial"])
     topics = radar.build_topics(temas, temas_en, rc["pares"])
-    temas_rows = radar.topic_rows(topics, items, now, horas, stored, runs + [now], spikes, rc["min_z"])
-    emer = radar.emergent(items, now, horas, temas + temas_en, rc["min_fuentes"], top=a.top * 2)
+    ventana = [i for i in items if radar.in_window(i, now, horas)]
+    out_urls = {i["url"] for i in fuera}
+    videos = [v for v in videos if v["url"] not in out_urls]
+    temas_rows = radar.topic_rows(topics, cuentan, now, horas, stored, runs + [now], spikes, rc["min_z"])
+    emer = radar.emergent(cuentan, now, horas, temas + temas_en, rc["min_fuentes"], top=a.top * 2)
     prev = radar.previous_clusters(con, run_id)
     for c in emer:
         c["nuevo"] = None if prev is None else c["clave"] not in prev
     radar.save_clusters(con, run_id, emer)
+    novel, avisos = [], []
+    if juez:
+        loose = [i for i in ventana if not i["relevancia"]["cuenta"] and not i["relevancia"]["veto"]]
+        novel = radar.emergent(loose, now, horas, temas + temas_en, rc["min_fuentes"], max_share=1.0, top=a.top)
+        for c in novel:
+            c["nuevo"] = None if prev is None else ("fuera:" + c["clave"]) not in prev
+        radar.save_clusters(con, run_id, [{**c, "clave": "fuera:" + c["clave"]} for c in novel])
+        rel = relevancia.config(cfg)
+        desde = radar.profile_since(con, relevancia.huella(juez), now)
+        avisos = relevancia.warnings(juez, ventana, desde, now, rel["aviso_dudosos"], rel["perfil_viejo_dias"])
     out = out_dir(cfg)
     fuentes.append(f"Revisiones anteriores guardadas: {len(runs)}")
     md = radar.to_markdown(now=now, horas=horas, videos=videos, temas=temas_rows, emergentes=emer, spikes=spikes,
                            fuentes=fuentes, min_fuentes=rc["min_fuentes"], min_x=rc["min_x"], min_vistas=rc["min_vistas"],
-                           min_z=rc["min_z"], top=a.top, primera=not runs)
+                           min_z=rc["min_z"], top=a.top, primera=not runs,
+                           extra=relevancia.section(juez, ventana, novel, avisos) if juez else None)
     (out / "radar.md").write_text(md, encoding="utf-8")
-    resumen = radar.summary_lines(videos, temas_rows, emer, spikes, rc["min_fuentes"], rc["min_z"], top=a.top)
+    resumen = radar.summary_lines(videos, temas_rows, emer, spikes, rc["min_fuentes"], rc["min_z"], top=a.top, novel=novel)
     head = f"Radar {radar.iso(now)[:16].replace('T', ' ')} UTC, últimas {horas:g} horas, {len(items)} elementos de {len(set(ok))} fuentes."
     (out / "radar-resumen.txt").write_text(head + "\n" + "\n".join(resumen) + "\n", encoding="utf-8")
     (out / "radar-items.json").write_text(json.dumps(
         {"_nota": "Lo que leyó la última revisión del radar, menos YouTube (sus vistas se leen de nuevo en cada revisión). Sirve para repetirla sin internet: raxcs radar --offline --guardado este-archivo",
-         "items": [{k: v for k, v in i.items() if k not in ("ref",)} for i in items if i["familia"] != "youtube"]},
+         "items": [{k: v for k, v in i.items() if k not in ("ref", "relevancia")} for i in items if i["familia"] != "youtube"]},
         ensure_ascii=False, indent=1), encoding="utf-8")
     print(head)
     print("\n".join(resumen))
     print(f"Reporte en {out / 'radar.md'}")
+    if juez:
+        _relevance_csv(ventana, out / "radar-relevancia.csv")
+        st = {e: sum(1 for i in ventana if i["relevancia"]["estado"] == e) for e in ("cuenta", "dudoso", "fuera")}
+        print(f"Relevancia ({juez.metodo}, umbral {juez.umbral:g}): {st['cuenta']} de {len(ventana)} elementos "
+              f"de la ventana cuentan para tu nicho, {st['dudoso']} dudoso{'' if st['dudoso'] == 1 else 's'} y {st['fuera']} fuera. "
+              f"Lista en {out / 'radar-relevancia.csv'}")
+        for av in avisos:
+            print(f"Aviso: {av}")
     if cache.summary():
         print(cache.summary())
     cache.disable()
+
+
+def _juez(cfg, con, now, terms, umbral=None, with_marks=True):
+    rel = relevancia.config(cfg)
+    if not rel["activar"]:
+        return None
+    refs = radar.reference_titles(con, now, rel["confiar_en"])
+    corpus = radar.corpus_titles(con, now)  # this run's items are already stored
+    embed = None
+    if rel["usar_embeddings"]:
+        text = " ".join(x for x in (rel["descripcion"], rel["nicho_en"], " ".join(rel["keywords"])) if x)
+        embed = relevancia.embedder(text)
+        if embed is None:
+            ideas.warn("usar_embeddings = true, pero sentence-transformers no está instalado; uso el perfil de palabras")
+    return relevancia.Juez(rel, terms, refs, corpus, radar.marks(con) if with_marks else None, embed, umbral)
+
+
+def _relevance_csv(items, path):
+    import csv
+    with open(path, "w", newline="", encoding="utf-8") as fh:
+        w = csv.writer(fh)
+        w.writerow(["estado", "puntaje", "pistas", "tus_marcas", "fuente", "titulo", "url", "motivo"])
+        order = {"fuera": 0, "dudoso": 1, "cuenta": 2}
+        for i in sorted(items, key=lambda i: (order[i["relevancia"]["estado"]], i["relevancia"]["valor"] or 0)):
+            r = i["relevancia"]
+            f = lambda x: "" if x is None else f"{x:.2f}"  # noqa: E731
+            w.writerow([r["estado"], f(r["valor"]) if r["valor"] is not None else "sin contexto",
+                        f(r["perfil"]), f(r["marcas"]), i.get("fuente") or i["familia"], i["titulo"], i["url"], r["motivo"]])
+
+
+def _radar_tools(a, cfg, rc, now):
+    con = _db(cfg)
+    radar.ensure_schema(con)
+    for url, marca in a.marcar or []:
+        title = radar.mark(con, url, marca.lower().replace("í", "i"), now)
+        print(f"Marcado {'de tu nicho' if marca.lower().startswith('s') else 'fuera de tu nicho'}: {title}")
+    if a.marcar:
+        n = {m: c for m, c in con.execute("SELECT marca, COUNT(*) FROM radar_marcas GROUP BY marca")}
+        need = relevancia.config(cfg)["min_marcas"]
+        print(f"Tus marcas: {n.get('si', 0)} sí y {n.get('no', 0)} no. Se usan desde {need} de cada tipo.")
+    terms = (a.tema or rc["temas"]) + (a.tema_en if a.tema_en is not None else rc["temas_en"])
+    if (a.probar or a.calibrar) and not relevancia.config(cfg)["activar"]:
+        raise UserError("La relevancia está apagada: radar.relevancia.activar = false")
+    for title in a.probar or []:
+        juez = _juez(cfg, con, now, terms, a.umbral)
+        r = juez.judge(title)
+        val = "sin contexto" if r["valor"] is None else f"{r['valor']:.2f}"
+        print(f"{ {'cuenta': 'Cuenta', 'dudoso': 'Dudoso', 'fuera': 'Fuera'}[r['estado']]} ({val}, umbral {juez.umbral:g}): {title}")
+        print(f"  {r['motivo']}")
+    if a.calibrar:
+        rows = radar.stored_for_calibration(con, now, a.calibrar)
+        if not rows:
+            raise UserError(f"No hay nada leído en los últimos {a.calibrar} días: corre raxcs radar primero")
+        marks = radar.marks(con)
+        base = _juez(cfg, con, now, terms, a.umbral)
+        umbrales = sorted({0.2, 0.3, 0.4, 0.5, 0.6, 0.7, round(base.umbral, 2)})
+        table = relevancia.calibrate(lambda u: _juez(cfg, con, now, terms, u, with_marks=False), rows, marks, umbrales)
+        print(f"Calibración con {len(rows)} elementos leídos en los últimos {a.calibrar} días ({base.metodo}, "
+              f"banda de dudosos {base.banda:g}). Tu umbral: {base.umbral:g}.")
+        print("")
+        print("| Umbral | Cuentan | Dudosos | Fuera | Marcados sí que cuentan | Marcados no que quedan fuera |")
+        print("|---|---|---|---|---|---|")
+        for r in table:
+            si = f"{r['si_cuentan'][0]} de {r['si_cuentan'][1]}" if r["si_cuentan"][1] else "sin marcas"
+            no = f"{r['no_fuera'][0]} de {r['no_fuera'][1]}" if r["no_fuera"][1] else "sin marcas"
+            mark = " ←" if abs(r["umbral"] - base.umbral) < 1e-9 else ""
+            print(f"| {r['umbral']:g}{mark} | {r['cuenta']} | {r['dudoso']} | {r['fuera']} | {si} | {no} |")
+        print("")
+        print("Tus marcas se juzgan aquí sin el modelo que aprende de ellas, para que una marca no se califique a sí misma.")
 
 
 # ---------- research ----------
@@ -1221,6 +1321,13 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--sin-cache", action="store_true", help="descarga todo de nuevo")
     s.add_argument("--programar", action="store_true", help="muestra la línea para correrlo solo cada pocas horas (no programa nada)")
     s.add_argument("--cada", type=int, help="con --programar: cada cuántas horas (por defecto radar.cada_horas, 4)")
+    s.add_argument("--sin-relevancia", action="store_true", help="cuenta todo, sin el puntaje de relevancia para tu nicho")
+    s.add_argument("--marcar", nargs=2, action="append", metavar=("URL", "si|no"),
+                   help="marca un elemento como de tu nicho (si) o no (no); el radar aprende de tus marcas")
+    s.add_argument("--probar", nargs="+", help="muestra el puntaje de relevancia de uno o más títulos, sin revisar nada")
+    s.add_argument("--umbral", type=float, help="otro umbral de relevancia para esta vez (por defecto radar.relevancia.umbral)")
+    s.add_argument("--calibrar", type=int, nargs="?", const=7, metavar="DIAS",
+                   help="cuántos elementos contarían con cada umbral, con lo leído en los últimos DIAS días (7)")
     s.set_defaults(fn=cmd_radar)
 
     s = sub.add_parser("pares", help="pares de términos inglés-español: lista, agrega, importa de tu audiencia o prueba")

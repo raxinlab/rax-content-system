@@ -2,6 +2,51 @@
 
 Los cambios de cada versión de `raxcs`, la más nueva primero. Las versiones siguen el formato MAYOR.MENOR.PARCHE.
 
+## 0.10.0 (20 de diciembre de 2026)
+
+Lo nuevo de esta versión, explicado parte por parte con diagramas: [reporte visual de la 0.10.0](docs/reports/0.10.0.md) (en inglés).
+
+**Por qué.** El radar busca por palabras, y una palabra puede tener varios sentidos. Al buscar "python" también llegaban noticias de una pitón en Florida o de Monty Python, y esas noticias inflaban las menciones, los temas en varias fuentes y los temas emergentes. Esta versión le da a cada elemento un puntaje de relevancia para tu nicho, para que un término cuente solo en el sentido que tu canal le da, y deja a la vista lo que quedó fuera para que lo puedas revisar.
+
+**Nuevo**
+
+- **Puntaje de relevancia (0 a 1) para cada elemento del radar**, con su estado (cuenta, dudoso o fuera) y su motivo escrito. Solo lo que cuenta suma en las secciones 1 a 3 del reporte. *Por qué:* un número que mezcla dos sentidos de una palabra no dice nada de tu nicho.
+- **Pistas del título.** Un término tuyo claro, una palabra declarada (tus palabras clave, `nicho_en` y los vocabularios de inicio), un número de versión o un sitio de tu nicho valen 0.6; una palabra aprendida de tus canales y de GitHub vale 0.3 (0.15 si salió una sola vez). Las pistas se combinan como indicios independientes, y las palabras neutras no restan. *Por qué:* así lo lees tú: no importa el término, importa el resto de la frase.
+- **Sentidos de un término** (`[radar.sentidos]`): palabras que confirman el tuyo (`si`) y palabras de otro sentido (`no`). Un término de esa lista deja de contar como pista por sí solo. *Por qué:* todos los resultados de buscar "python" traen "python"; lo que dice cuál python es está alrededor.
+- **Vocabularios de inicio** en `raxcs/saber/lexicos.toml`: `programacion` y `fintech`, en español y en inglés, con una lista de sitios. Se eligen con `lexicos`. *Por qué:* un perfil sin palabras no puede reconocer nada el primer día; son un punto de partida escrito a mano, no datos medidos.
+- **Fuentes de confianza** (`confiar_en`): tus canales vigilados y GitHub cuentan siempre y enseñan palabras al perfil. *Por qué:* esos canales los elegiste tú, y en GitHub todo es código.
+- **Tus marcas:** `raxcs radar --marcar URL si|no`. Con 5 de cada tipo, un modelo de Bayes ingenuo aprende de tus decisiones y su probabilidad se promedia con las pistas. *Por qué:* nadie sabe mejor que tú qué es de tu nicho.
+- `raxcs radar --probar "título"`: el puntaje y el motivo de un título, sin revisar nada. *Por qué:* para entender una decisión y probar un cambio del config antes de la siguiente revisión.
+- **Embeddings opcionales** (`usar_embeddings`, con `pip install ".[embeddings]"`): el puntaje pasa a ser el coseno entre el título y la descripción de tu nicho, con su propio umbral. Lo básico del sistema sigue sin librerías de fuera. *Por qué:* entienden frases, pero pesan cientos de MB; tú decides si los instalas.
+- **Sección 5 del reporte y `output/radar-relevancia.csv`:** el puntaje de cada elemento de la ventana, lo que quedó fuera, los dudosos, lo que cuenta por poco y lo nuevo fuera de tu perfil. `--sin-relevancia` cuenta todo, como en la 0.9.
+
+**Pendiente antes del lanzamiento**
+
+Esta lista, en [docs/PENDIENTES.md](docs/PENDIENTES.md), se pone al día en cada versión. Ninguno de los cinco puntos está cerrado: la 0.10 los reduce y deja escrito lo que falta.
+
+1. **Los títulos cortos** (reducido). *Problema:* con pocas palabras, algunos buenos quedan fuera y algunos malos cuentan. *Hecho:* se lee la descripción de YouTube, el resumen de arXiv, el sitio enlazado de Hacker News y la descripción de Google Noticias, a mitad de peso y solo si el título no alcanza; las versiones cuentan como pista; una franja de dudosos (`banda`, 0.15) entre lo que cuenta y lo que queda fuera. *Queda:* Google Noticias y Hacker News traen poco texto, y las palabras sueltas no ven el sentido de la frase. *Previsto:* medir los embeddings con datos reales.
+2. **El umbral hay que afinarlo** (reducido). *Problema:* muy estricto esconde tendencias; muy suelto deja entrar ruido. *Hecho:* 0.4 por defecto; `raxcs radar --calibrar [DIAS]` muestra con lo ya leído cuántos contarían con cada umbral y cómo coinciden con tus marcas (juzgadas sin el modelo de marcas, para que no se califiquen solas); `--umbral` prueba otro valor sin tocar el config. *Queda:* el 0.4 salió de datos inventados. *Previsto:* ajustarlo con dos semanas de revisiones reales y 20 marcas.
+3. **La versión buena pesa más** (reducido). *Problema:* los embeddings necesitan cientos de MB y son más lentos en una CPU. *Hecho:* son opcionales; si faltan, el radar avisa y usa las pistas, y el reporte dice qué método se usó. *Queda:* no se probaron con el modelo real. *Previsto:* probarlo en tu computadora y calibrar su umbral.
+4. **El perfil se puede quedar viejo** (reducido). *Problema:* si el canal cambia y el perfil no, el radar filtra para el canal de antes. *Hecho:* el perfil se arma de nuevo en cada revisión con tu config y tus canales; avisa si la parte que escribes no cambia en 90 días (`perfil_viejo_dias`) o si más del 20 % queda dudoso (`aviso_dudosos`). *Queda:* el aviso de 90 días no sabe si tu canal cambió. *Previsto:* comparar el perfil con los títulos de tus videos recientes.
+5. **El sesgo hacia lo conocido** (reducido). *Problema:* un perfil de lo que tu nicho es hoy puede esconder justo lo nuevo. *Hecho:* lo que queda fuera se lista con su motivo, y la sección "Nuevo y fuera de tu perfil" junta lo dudoso o fuera que aparece en varias fuentes a la vez; sale en el resumen. *Queda:* algo nuevo en una sola fuente no se ve. *Previsto:* avisar de las palabras nuevas que crecen de una revisión a otra.
+
+**Cambios**
+
+- La base de datos suma `radar_marcas`, `radar_perfil` y la columna `contexto` en `radar_items`. Una base de la 0.9 gana la columna sola, sin perder nada.
+- El RSS de YouTube guarda la descripción de cada video, para la relevancia.
+- En la tabla de temas, "Wikipedia ayer" dice "sin dato (sin serie de Wikipedia)" cuando no se leyó la serie, en vez de "no está en [topics]".
+
+**Documentación**
+
+- Capítulo nuevo del tutorial: [17. Relevancia para tu nicho](docs/tutorial/17-relevancia.md), con 19 resultados inventados de buscar "python", lo que cuenta, lo que queda fuera, los dudosos, lo nuevo, dónde se equivoca y cómo corregirlo, las marcas y la calibración. Archivo de práctica: `practica/radar/fuentes-python.json`.
+- [Pendientes antes del lanzamiento](docs/PENDIENTES.md): lista nueva que se pone al día en cada versión.
+- Los capítulos 1, 2, 13, 14 y 16 se pusieron al día. El README suma la sección [5.15](README.md#515-relevancia-para-tu-nicho-relevanciapy), el caso de uso UC25, las tablas nuevas del modelo de datos, las opciones nuevas en la referencia de comandos y los límites nuevos.
+
+**Pruebas**
+
+- 246 pruebas (antes 218): cada regla de la relevancia, cada arreglo de los cinco pendientes, la línea de comandos (`--probar`, `--marcar`, `--calibrar`, `--umbral`, `--sin-relevancia`), la base de la 0.9 que se actualiza sola y que el capítulo 17 muestre las salidas reales.
+- Medido en la práctica del capítulo 17 (datos inventados): de 11 elementos de programación con contexto, 7 cuentan, 1 queda dudoso y 3 quedan fuera (2 de ellos salen como nuevos fuera del perfil); de 7 de otros temas, 6 quedan fuera y 1 cuenta. Con datos reales los números van a ser otros.
+
 ## 0.9.0 (19 de diciembre de 2026)
 
 Lo nuevo de esta versión, explicado parte por parte con diagramas: [reporte visual de la 0.9.0](docs/reports/0.9.0.md) (en inglés).

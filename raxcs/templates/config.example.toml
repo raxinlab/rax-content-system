@@ -82,6 +82,29 @@ min_x_inicio = 2.0                      # veces su inicio normal para "despegar"
 min_historial = 3                       # videos del canal medidos a la misma edad para el inicio normal
 min_z_dia = 3.0                         # pico de un día en Wikipedia
 
+[radar.relevancia]
+# Puntaje de 0 a 1: qué tan de tu nicho es cada elemento, para que "python" cuente solo como lenguaje
+# y no como serpiente (capítulo 17). Usa las pistas del título: tus términos claros, tus palabras
+# clave de [niche], nicho_en, los vocabularios de `lexicos` y las palabras que aprende de tus canales.
+activar = true
+umbral = 0.4                            # cuenta con este puntaje o más
+banda = 0.15                            # dudosos: de umbral - banda a umbral; se muestran aparte
+dudosos = "aparte"                      # "contar" para que los dudosos cuenten
+lexicos = ["programacion"]              # vocabularios de raxcs/saber/lexicos.toml: "programacion", "fintech"
+nicho_en = "programming, software, developer, algorithms"   # palabras o frases tuyas, separadas por comas
+confiar_en = ["youtube", "github"]      # fuentes donde todo cuenta: tus canales vigilados y GitHub
+sin_contexto = "contar"                 # un título que es solo el término: "contar" o "descartar"
+min_marcas = 5                          # tus marcas (raxcs radar --marcar URL si|no) se usan desde 5 de cada tipo
+usar_embeddings = false                 # true necesita: pip install sentence-transformers
+umbral_embeddings = 0.35
+perfil_viejo_dias = 90                  # avisa si tu descripción, palabras clave y sentidos no cambian en tanto tiempo
+aviso_dudosos = 0.2                     # avisa si más de esta parte de los elementos queda dudosa
+
+[radar.sentidos]
+# Términos con más de un sentido. Un término de esta lista deja de contar como pista por sí solo.
+# si = palabras que confirman tu sentido; no = palabras de otro sentido.
+python = { si = ["code", "codigo", "programming", "programacion", "pip", "django", "pandas", "numpy", "library", "libreria"], no = ["serpiente", "snake", "boa", "pitón", "piton", "zoo", "monty"] }
+
 [conocimiento]
 # Base de conocimiento: lo que YouTube publicó sobre sus recomendaciones y lo que midieron los estudios.
 # Vacío = la que viene con raxcs (raxcs/saber/youtube.toml). Pon aquí la ruta de tu copia si quieres

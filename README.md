@@ -11,11 +11,11 @@ Empieza por YouTube y está pensado para sumar otras plataformas (TikTok, Reels,
 - Quien quiera decidir con métricas reales, con su fuente y su fecha, en lugar de corazonadas.
 - Canales que combinan contenido **evergreen** (útil por años) con contenido de **tendencia** (alcance rápido).
 
-> **Estado:** versión 0.9. Todos los comandos funcionan de punta a punta y tienen 218 pruebas automáticas; las fuentes de internet y la importación en DaVinci Resolve todavía se están probando en uso real. Lee los [límites conocidos](#16-límites-conocidos).
+> **Estado:** versión 0.10. Todos los comandos funcionan de punta a punta y tienen 246 pruebas automáticas; las fuentes de internet y la importación en DaVinci Resolve todavía se están probando en uso real. Lee los [límites conocidos](#16-límites-conocidos) y lo [pendiente antes del lanzamiento](docs/PENDIENTES.md).
 
 Creado por Raymond Paradell ([@raxinlab](https://github.com/raxinlab), [RaxLab.Tech](https://raxlab.tech)).
 
-**¿Primera vez?** Empieza por el [tutorial](docs/tutorial/README.md): te lleva de la instalación a la rutina semanal con archivos de práctica. Este README es la referencia completa. Los cambios de cada versión están en el [registro de cambios](CHANGELOG.md). Lo nuevo de cada versión, explicado parte por parte con diagramas, está en los reportes visuales (en inglés): [0.9.0](docs/reports/0.9.0.md), [0.8.0](docs/reports/0.8.0.md) y [0.7.0](docs/reports/0.7.0.md).
+**¿Primera vez?** Empieza por el [tutorial](docs/tutorial/README.md): te lleva de la instalación a la rutina semanal con archivos de práctica. Este README es la referencia completa. Los cambios de cada versión están en el [registro de cambios](CHANGELOG.md). Lo nuevo de cada versión, explicado parte por parte con diagramas, está en los reportes visuales (en inglés): [0.10.0](docs/reports/0.10.0.md), [0.9.0](docs/reports/0.9.0.md), [0.8.0](docs/reports/0.8.0.md) y [0.7.0](docs/reports/0.7.0.md).
 
 ---
 
@@ -60,6 +60,7 @@ Creado por Raymond Paradell ([@raxinlab](https://github.com/raxinlab), [RaxLab.T
 | Tu Investigación de Studio guardada | `raxcs studio-import` lee lo que copias de YouTube Studio > Investigación y lo guarda en un CSV local con fecha, con los números tal como los muestra Studio |
 | Lo que se sabe de cómo recomienda YouTube | `raxcs conocimiento` guarda lo que YouTube publicó y lo que midieron estudios, cada dato con fuente, fecha y una confianza calculada con una regla fija. Vigila las páginas oficiales y el blog, avisa de cambios y de fuentes viejas, y no se edita sola. El brief, el paquete de subida y evergreen muestran lo que aplica ([5.13](#513-lo-que-se-sabe-de-cómo-recomienda-youtube-conocimientopy)) |
 | Radar de tendencias | `raxcs radar` lee cada pocas horas el RSS de tus canales, Hacker News, arXiv, Google Noticias, GitHub y Wikipedia, y marca los videos que despegan en su primer día, tus temas que salen en varias fuentes y los temas que aparecen en varias a la vez sin que los busques. Horas, no minutos: las fuentes gratis no tienen un "en vivo" ([5.14](#514-radar-de-tendencias-radarpy)) |
+| Solo lo de tu nicho | Cada elemento del radar recibe un puntaje de relevancia para tu nicho con su motivo: "python" cuenta como lenguaje, no como serpiente. Usa las pistas del título y de la descripción, los sentidos de tus términos ambiguos, lo que publican tus canales y tus propias marcas; muestra lo que quedó fuera, lo dudoso y lo nuevo que no se parece a tu perfil, y calibra el umbral con lo ya leído ([5.15](#515-relevancia-para-tu-nicho-relevanciapy)) |
 | Mezcla evergreen / tendencia configurable | `mix.evergreen_share` (por defecto 0.8, es decir 80% evergreen); la selección semanal la respeta |
 | Evergreen definido y medido | `raxcs evergreen` escribe los criterios (tipo de video, datos del video y datos del tema), revisa cada video contra ellos y mide qué parte de tu biblioteca es evergreen de verdad |
 | Meta de vistas configurable | `goal.monthly_views_target`; `raxcs goal` proyecta solo con tus datos medidos |
@@ -146,9 +147,10 @@ flowchart LR
         UC22(["UC22 Mantener los pares de términos"])
         UC23(["UC23 Consultar y mantener lo que se sabe de YouTube"])
         UC24(["UC24 Vigilar qué empieza a moverse en el nicho"])
+        UC25(["UC25 Decidir qué es de tu nicho y afinarlo"])
     end
 
-    R --- UC1 & UC3 & UC4 & UC5 & UC6 & UC7 & UC8 & UC9 & UC10 & UC11 & UC12 & UC13 & UC14 & UC15 & UC16 & UC17 & UC18 & UC19 & UC20 & UC21 & UC22 & UC23 & UC24
+    R --- UC1 & UC3 & UC4 & UC5 & UC6 & UC7 & UC8 & UC9 & UC10 & UC11 & UC12 & UC13 & UC14 & UC15 & UC16 & UC17 & UC18 & UC19 & UC20 & UC21 & UC22 & UC23 & UC24 & UC25
     DR --- UC13
     PT --- UC1 & UC2
     FP --- UC1 & UC2
@@ -206,6 +208,7 @@ Grabar y publicar en la plataforma quedan **fuera** del sistema a propósito. Lo
 | UC22 | Mantener los pares de términos | Creador | Ninguna; el CSV de tu audiencia para `--importar` | `raxcs pares` lista, agrega, quita, importa o prueba pares inglés-español | Pares en `data/raxcs.db`, confirmados o no, con su origen |
 | UC23 | Consultar y mantener lo que se sabe de YouTube | Creador | La base que trae raxcs o tu copia (`[conocimiento] archivo`) | `raxcs conocimiento` lista datos con fuente, fecha y confianza; `--revisar-fuentes` compara las páginas oficiales y el blog con la copia anterior; `--marcar-revisado` cierra un cambio | `output/conocimiento.md` con datos, tensiones, cambios por revisar y fuentes para leer de nuevo; secciones en `brief.md`, `upload_pack.md` y `evergreen.md` |
 | UC24 | Vigilar qué empieza a moverse en el nicho | Creador; el Programador de tareas si lo programas | `[radar]`, tus canales, `[topics]` e `[idiomas.pares]` | `raxcs radar` lee seis fuentes gratis, guarda cada revisión y la compara con las anteriores; `--programar` muestra la línea para correrlo cada pocas horas | `output/radar.md`, `radar-resumen.txt` y `radar-items.json`; revisiones, elementos y vistas en `data/raxcs.db` |
+| UC25 | Decidir qué es de tu nicho y afinarlo | Creador | `[niche]`, `[radar.relevancia]`, `[radar.sentidos]`, tus canales y tus marcas | `raxcs radar` puntúa cada elemento; `--probar` explica un título; `--marcar` enseña con tus decisiones; `--calibrar` compara umbrales con lo ya leído | Sección 5 de `output/radar.md` y `output/radar-relevancia.csv`; marcas y huella del perfil en `data/raxcs.db` |
 | UC13 | Preparar la edición en Resolve | Creador | UC5 (y UC6 si cortaste silencios) | `raxcs resolve` pasa cortes, capítulos, candidatos a Shorts y subtítulos a la línea de tiempo cortada | Carpeta `resolve/` con `timeline.edl`, `marcadores.edl`, `subtitulos.srt` y `LEEME.txt` |
 
 **Flujos alternativos importantes:**
@@ -794,6 +797,24 @@ Reddit no está: cerró sus RSS en noviembre de 2026 y cierra su API a las aplic
 
 **Correrlo solo.** `raxcs radar --programar` imprime la línea de `schtasks` (Windows) y de `cron` (Linux, macOS) para correrlo cada `cada_horas`. No programa nada: lo haces tú, si quieres.
 
+### 5.15 Relevancia para tu nicho (`relevancia.py`)
+
+El radar busca por palabras, y una palabra puede tener varios sentidos: "python" es un lenguaje y una serpiente. Desde la 0.10, cada elemento recibe un puntaje de 0 a 1 y un estado (cuenta, dudoso o fuera) con su motivo, y solo lo que cuenta suma menciones, fuentes y temas emergentes. Paso a paso en el [capítulo 17 del tutorial](docs/tutorial/17-relevancia.md); con diagramas, en el [reporte de la 0.10.0](docs/reports/0.10.0.md).
+
+| Paso | Regla | Por qué así |
+|---|---|---|
+| Excluidas y sentidos | `niche.exclude` deja fuera. En `[radar.sentidos]`, una palabra `no` sin ninguna `si` deja fuera; una `si` hace contar | Tú sabes qué otros sentidos tiene tu término; una palabra `si` solo actúa junto a su término |
+| Fuentes de confianza | `confiar_en` (tus canales vigilados y GitHub) cuenta siempre y enseña palabras | Esos canales los elegiste tú; en GitHub todo es código |
+| Pistas | Término claro, palabra declarada (`[niche] keywords`, `nicho_en`, `lexicos`), versión o sitio de tu nicho: 0.6. Palabra aprendida de 2 o más títulos de referencia: 0.3; de uno: 0.15. En la descripción o el resumen: la mitad. Puntaje = 1 − Π(1 − pista) | Indicios independientes (noisy-OR): las palabras neutras no restan. Un término ambiguo no es pista. Un título de referencia no vota por sí mismo |
+| Tus marcas | Con 5 marcas `si` y 5 `no`: Bayes ingenuo con suavizado de Laplace y probabilidades previas iguales; puntaje = promedio de pistas y modelo | Aprende de tus decisiones, no de una regla fija |
+| Estado | Cuenta ≥ `umbral` (0.4); dudoso ≥ umbral − `banda` (0.25); fuera, menos. Sin otras palabras: "sin contexto" | Una franja de dudosos en vez de un corte seco; nada se inventa |
+| Nuevo y fuera de tu perfil | Temas emergentes calculados con lo dudoso o fuera (menos lo vetado por otro sentido) | Algo de verdad nuevo no se parece a tu perfil de hoy |
+| Calibrar | `--calibrar [DIAS]` aplica umbrales de 0.2 a 0.7 a lo ya leído y compara con tus marcas, juzgadas sin el modelo de marcas | Elegir el umbral con datos, no adivinando |
+| Avisos | Perfil escrito sin cambios en `perfil_viejo_dias` (90); más de `aviso_dudosos` (20 %) dudosos | Un perfil viejo filtra para el canal de antes |
+| Embeddings (opcional) | Coseno entre título y descripción del nicho, con `umbral_embeddings` | Entiende frases; pesa cientos de MB; lo básico sigue sin librerías de fuera |
+
+Lo que esto todavía no resuelve está en [Pendientes antes del lanzamiento](docs/PENDIENTES.md).
+
 ### 5.9 En qué se basa cada cálculo
 
 | Cálculo | Método | Referencia |
@@ -815,6 +836,8 @@ Reddit no está: cerró sus RSS en noviembre de 2026 y cierra su API a las aplic
 | Sigue vivo (evergreen) | vistas por día ahora ÷ vistas por día de toda su vida | Un video evergreen mantiene su ritmo; uno de tendencia cae muy por debajo de su promedio. El corte de 0.3 y la edad de 90 días son ajustes iniciales |
 | Inicio normal de un video | Interpolación lineal entre dos lecturas reales que encierran la edad, a 12 horas o menos | Cálculo numérico básico; con lecturas más separadas la curva de un video joven no es lineal, así que no se interpola |
 | Temas en varias fuentes | Conteo de fuentes distintas con el mismo término o palabra en la misma ventana | Idea afín a la detección de temas nuevos en flujos de noticias (Allan, ed., 2002, *Topic Detection and Tracking: Event-based Information Organization*); aquí es un conteo simple, no un modelo de esa literatura. Los cortes (2 fuentes, más de la mitad de los títulos) son ajustes iniciales |
+| Relevancia por pistas | 1 − Π(1 − pᵢ), pesos 0.6 / 0.3 / 0.15, mitad en la descripción | Combinación noisy-OR de indicios independientes (Pearl, 1988, *Probabilistic Reasoning in Intelligent Systems*). Los pesos y el umbral de 0.4 son ajustes iniciales, a recalibrar con `--calibrar` y tus marcas |
+| Tus marcas | Bayes ingenuo multinomial, suavizado de Laplace, previas iguales | Manning, Raghavan y Schütze (2008), *Introduction to Information Retrieval*, cap. 13 |
 | Shorts | densidad de palabras / 3 + 0.3 × palabras gancho + 0.05 × dígitos | Heurística inicial para ordenar candidatos; tú eliges. Las palabras gancho de tu nicho van en `[shorts] hook_words` |
 
 Todo lo marcado como "ajuste inicial" es una decisión de diseño, no un dato. Cuando tengas 10 o más videos con resultados, se pueden recalibrar comparando el puntaje que tuvo cada idea con las vistas que logró.
@@ -924,6 +947,7 @@ erDiagram
         text publicado "NULL si la fuente no la dio"
         text visto_primero
         text visto_ultimo
+        text contexto "descripción, resumen o sitio"
     }
     RADAR_VIDEOS {
         text url PK
@@ -934,6 +958,17 @@ erDiagram
     RADAR_CLUSTERS {
         int run_id FK
         text clave "tema emergente de esa revisión"
+    }
+    RADAR_MARCAS {
+        text url PK
+        text titulo
+        text marca "si o no"
+        text fecha
+    }
+    RADAR_PERFIL {
+        text huella PK "de tu perfil escrito"
+        text desde
+        text ultimo
     }
     RADAR_RUNS ||--o{ RADAR_CLUSTERS : "temas emergentes"
     RADAR_VIDEOS ||--o{ SNAPSHOTS : "vistas en cada revisión"
@@ -1104,15 +1139,17 @@ rax-content-system/
 │   ├── idiomas.py               # pares inglés-español, traducción, validación y lectura entre mercados
 │   ├── cache.py                 # caché de consultas con su fecha real y el ahorro contado
 │   ├── radar.py                 # radar de tendencias: seis fuentes, despegue temprano, temas en varias fuentes
+│   ├── relevancia.py            # relevancia para tu nicho: pistas, sentidos, marcas, calibración y avisos
 │   ├── conocimiento.py          # base de conocimiento: confianza, filtros, vigilancia de fuentes y secciones
 │   ├── saber/youtube.toml       # los datos, con fuente, fecha, transferencia y límites
+│   ├── saber/lexicos.toml       # vocabularios de inicio para la relevancia: programación y fintech
 │   ├── platforms/
 │   │   └── __init__.py          # Platform y REGISTRY (YouTube lista; otras pendientes)
 │   └── templates/
 │       ├── config.example.toml  # lo copia `raxcs init`
 │       └── proyecto/project.toml  # lo copian `raxcs init` y `raxcs new`
 └── tests/
-    ├── test_raxcs.py            # 218 pruebas
+    ├── test_raxcs.py            # 246 pruebas
     └── fixtures/                # CSV INVENTADOS, solo para pruebas
 ```
 
@@ -1221,7 +1258,7 @@ Donde dice `<proyecto>` puedes poner el nombre de una carpeta en `projects/`, la
 | `horas` | `[<proyecto> <etapa> <horas>] [--terminado]` | Registra horas reales; sin argumentos muestra el resumen. Etapas: `ideas, guion, grabacion, edicion, miniatura, publicacion, shorts, analisis` |
 | `goal` | `[--csv studio.csv [--period A..B]] [--target n] [--v ...] [--per-month ...] [--growth %] [--hours-week n] [--escenarios]` | Proyección declarada hacia la meta. `--period` dice qué rango exportaste, para medir `v` bien |
 | `conocimiento` | `[--tema texto] [--aplica brief\|publish\|evergreen\|…] [--plataforma youtube\|tiktok\|…] [--tipo oficial\|…] [--revisar-fuentes] [--marcar-revisado FUENTE] [--nota texto] [--guardadas paginas.json] [--offline] [--sin-cache] [--copiar archivo.toml] [--hoy AAAA-MM-DD]` | Lo que se sabe de cómo recomienda YouTube, con fuente, fecha y confianza → `output/conocimiento.md`. Filtra por tema, comando, plataforma o tipo. `--revisar-fuentes` compara las páginas oficiales y el blog con la copia anterior (con `--offline`, desde `--guardadas`); `--marcar-revisado` cierra los cambios de una fuente; `--copiar` hace tu copia editable |
-| `radar` | `[--fuentes youtube hackernews arxiv noticias github wikipedia] [--tema t1 t2] [--tema-en t1 t2] [--horas 48] [--channel @a @b] [--rss a.xml] [--guardado radar-items.json] [--series s.json] [--offline] [--hoy AAAA-MM-DDTHH:MM] [--top 5] [--sin-cache] [--programar] [--cada 4]` | Radar de tendencias → `output/radar.md`, `radar-resumen.txt` y `radar-items.json`: videos que despegan, tus temas en varias fuentes, temas emergentes y el pico de ayer en Wikipedia. Cada revisión se compara con las anteriores. `--programar` muestra la línea para correrlo cada `--cada` horas, sin programar nada |
+| `radar` | `[--fuentes youtube hackernews arxiv noticias github wikipedia] [--tema t1 t2] [--tema-en t1 t2] [--horas 48] [--channel @a @b] [--rss a.xml] [--guardado radar-items.json] [--series s.json] [--offline] [--hoy AAAA-MM-DDTHH:MM] [--top 5] [--sin-cache] [--programar] [--cada 4] [--sin-relevancia] [--umbral 0.4] [--probar "título"] [--marcar URL si\|no] [--calibrar [DIAS]]` | Radar de tendencias → `output/radar.md`, `radar-resumen.txt` y `radar-items.json`: videos que despegan, tus temas en varias fuentes, temas emergentes y el pico de ayer en Wikipedia. Cada revisión se compara con las anteriores. `--programar` muestra la línea para correrlo cada `--cada` horas, sin programar nada. Solo cuenta lo de tu nicho (sección 5 y `output/radar-relevancia.csv`); `--sin-relevancia` cuenta todo. `--probar` da el puntaje de un título, `--marcar` enseña con tus decisiones y `--calibrar` compara umbrales con lo ya leído |
 | `platforms` | | Estado de cada plataforma |
 
 **Códigos de salida:** `0` si todo salió bien, `2` si hay un error que puedes corregir (archivo que falta, TOML inválido, columna desconocida). El error sale en una sola línea, sin traza de Python.
@@ -1320,7 +1357,7 @@ Usa solo tu propia voz, o una voz con permiso escrito de su dueño.
 python -m unittest discover -s tests -t .
 ```
 
-Hay 218 pruebas. No usan internet: trabajan con los datos inventados de `tests/fixtures/`. Las que usan ffmpeg se saltan si no está instalado. GitHub Actions las corre en Python 3.11, 3.12 y 3.13 en cada push.
+Hay 246 pruebas. No usan internet: trabajan con los datos inventados de `tests/fixtures/`. Las que usan ffmpeg se saltan si no está instalado. GitHub Actions las corre en Python 3.11, 3.12 y 3.13 en cada push.
 
 **Qué cubren:**
 - Puntaje y selección, con y sin fecha.
@@ -1338,6 +1375,7 @@ Hay 218 pruebas. No usan internet: trabajan con los datos inventados de `tests/f
 - Dos idiomas: el orden de la traducción, un par tuyo que nunca se rebaja, la validación con variantes, "sin validar" cuando el autocompletar no responde, las búsquedas de tu audiencia aunque no tengan traducción, y la regla entre mercados con "sin dato" cuando falta un lado.
 - Base de conocimiento: el archivo valida; cada dato tiene fuente con fecha; las oficiales son solo de YouTube; otra plataforma nunca es transferencia directa; citas de 15 palabras o menos; la regla de confianza en cada caso; filtros; fuentes viejas por fecha; un script que cambia no cuenta como cambio; detección de un párrafo nuevo y de una entrada relevante del blog; `--marcar-revisado`; tu copia con `--copiar`; las secciones del brief y el paquete; el aviso de mayúsculas.
 - Radar: cada fuente se lee de su formato real (guardado); arXiv espera 3 segundos entre descargas reales; un término que falla no detiene la fuente; la interpolación nunca extrapola; veces la mediana del canal desde la primera revisión y veces el inicio normal desde el historial; "sin dato" con su motivo; el ritmo solo con días revisados; temas emergentes de varias fuentes, sin tus términos y sin palabras comunes; el pico de un día; `--programar` no ejecuta nada; dos revisiones de práctica de punta a punta y el capítulo 16 con sus salidas reales.
+- Relevancia: el lenguaje y la serpiente; términos ambiguos y claros; palabras de sentido que solo actúan junto a su término; indicios combinados; aprendizaje sin votar por sí mismo; palabras comunes que no se aprenden; versiones y sitios; sin contexto; fuentes de confianza; tus marcas desde 5 de cada tipo; embeddings opcionales; la descripción a mitad de peso; la franja de dudosos; `--umbral`; `--calibrar` sin que una marca se califique sola; la huella del perfil y los avisos; lo nuevo fuera del perfil a la vista; una base de la 0.9 que gana su columna nueva; y que el capítulo 17 muestre las salidas reales.
 - Caché: reusa dentro del plazo, descarga de nuevo al vencer o con `--sin-cache`, cuenta la cuota ahorrada y nunca guarda la clave de la API.
 - Timecode, EDL de cortes, EDL de marcadores y subtítulos movidos para Resolve.
 - Modelo de la meta.
@@ -1386,6 +1424,7 @@ Hay 218 pruebas. No usan internet: trabajan con los datos inventados de `tests/f
 - **"Veces su inicio normal" tarda semanas en salir.** Hacen falta 3 videos del canal medidos por el radar a la misma edad; depende de cuánto publique el canal. Mientras, sirve "veces la mediana del canal".
 - **Los temas emergentes son palabras, no significados.** "IA" e "inteligencia artificial" son temas distintos salvo que los pongas como par.
 - **Las fuentes del radar no se probaron en vivo.** Los formatos de Hacker News, arXiv, Google Noticias, GitHub y Wikimedia están probados con respuestas guardadas.
+- **La relevancia lee palabras, no significados.** "Python found in a server room" cuenta por "server", y "the most popular language" queda fuera hasta que agregues "language" como palabra de su sentido. Los vocabularios de inicio y los pesos son ajustes iniciales, elegidos con datos inventados. Los embeddings, que entienden frases, son opcionales y no se probaron con el modelo real. La lista completa, con lo que se planea, está en [Pendientes antes del lanzamiento](docs/PENDIENTES.md).
 - **Pesos y umbrales iniciales.** Los pesos del puntaje, las vidas medias y los umbrales son decisiones de diseño hasta que se recalibren con tus resultados.
 
 ---
@@ -1408,6 +1447,8 @@ Hay 218 pruebas. No usan internet: trabajan con los datos inventados de `tests/f
 - [x] Investigación en español e inglés a la vez, con pares de términos validados y caché de consultas
 - [x] Base de conocimiento de YouTube con fuente, fecha y confianza, vigilancia de las fuentes oficiales y secciones en brief, publish y evergreen
 - [x] Radar de tendencias cada pocas horas: seis fuentes, videos que despegan en su primer día, temas en varias fuentes y pico diario de Wikipedia
+- [x] Relevancia para tu nicho en el radar: pistas del título y la descripción, sentidos, tus marcas, calibración del umbral y lo nuevo fuera del perfil
+- [ ] Cerrar los [pendientes antes del lanzamiento](docs/PENDIENTES.md)
 - [ ] Probar las fuentes de internet y la importación en Resolve con un video real
 - [ ] Confirmar los alias de columnas con exportaciones reales de Studio
 - [ ] Probar la traducción automática instalada y medir los tokens del prompt en inglés con Ollama

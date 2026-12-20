@@ -1,0 +1,154 @@
+{
+ "_nota": "[EJEMPLO] Elementos inventados para el capítulo 17: resultados de buscar \"python\", del lenguaje y de la serpiente. Ningún título, enlace ni número es real.",
+ "items": [
+  {
+   "familia": "hackernews",
+   "titulo": "[EJEMPLO] Python 3.14 ships an experimental JIT compiler",
+   "url": "https://news.ycombinator.com/item?id=900000101",
+   "publicado": "2026-12-15T05:00:00+00:00",
+   "idioma": "en",
+   "metrica": "puntos",
+   "valor": 310
+  },
+  {
+   "familia": "noticias",
+   "titulo": "[EJEMPLO] Cómo instalar Python en Windows paso a paso",
+   "url": "https://example.com/noticias/instalar-python",
+   "publicado": "2026-12-15T03:00:00+00:00",
+   "idioma": "es"
+  },
+  {
+   "familia": "noticias",
+   "titulo": "[EJEMPLO] New Python library speeds up data work",
+   "url": "https://example.com/news/python-library",
+   "publicado": "2026-12-15T01:00:00+00:00",
+   "idioma": "en"
+  },
+  {
+   "familia": "hackernews",
+   "titulo": "[EJEMPLO] Python developers report faster builds with uv",
+   "url": "https://news.ycombinator.com/item?id=900000102",
+   "publicado": "2026-12-14T23:00:00+00:00",
+   "idioma": "en",
+   "metrica": "puntos",
+   "valor": 120
+  },
+  {
+   "familia": "github",
+   "titulo": "[EJEMPLO] ejemplo/py-credito: credit scoring in Python",
+   "url": "https://github.com/ejemplo/py-credito",
+   "publicado": "2026-12-14T21:00:00+00:00",
+   "idioma": "en",
+   "metrica": "estrellas",
+   "valor": 240
+  },
+  {
+   "familia": "noticias",
+   "titulo": "[EJEMPLO] Python: the most popular language of 2026",
+   "url": "https://example.com/news/python-popular",
+   "publicado": "2026-12-14T19:00:00+00:00",
+   "idioma": "en"
+  },
+  {
+   "familia": "noticias",
+   "titulo": "[EJEMPLO] Python swallows a deer whole in Florida",
+   "url": "https://example.com/news/python-deer",
+   "publicado": "2026-12-15T04:00:00+00:00",
+   "idioma": "en"
+  },
+  {
+   "familia": "noticias",
+   "titulo": "[EJEMPLO] Una serpiente python de cinco metros aparece en un garaje",
+   "url": "https://example.com/noticias/serpiente-garaje",
+   "publicado": "2026-12-15T02:00:00+00:00",
+   "idioma": "es"
+  },
+  {
+   "familia": "noticias",
+   "titulo": "[EJEMPLO] Monty Python reunion tickets sell out",
+   "url": "https://example.com/news/monty-python",
+   "publicado": "2026-12-15T00:00:00+00:00",
+   "idioma": "en"
+  },
+  {
+   "familia": "noticias",
+   "titulo": "[EJEMPLO] Florida python hunting challenge returns in July",
+   "url": "https://example.com/news/python-challenge",
+   "publicado": "2026-12-14T22:00:00+00:00",
+   "idioma": "en"
+  },
+  {
+   "familia": "hackernews",
+   "titulo": "[EJEMPLO] Python found inside a server room in Texas",
+   "url": "https://news.ycombinator.com/item?id=900000103",
+   "publicado": "2026-12-14T20:00:00+00:00",
+   "idioma": "en",
+   "metrica": "puntos",
+   "valor": 45
+  },
+  {
+   "familia": "noticias",
+   "titulo": "[EJEMPLO] Ball python care for new owners",
+   "url": "https://example.com/news/ball-python",
+   "publicado": "2026-12-14T18:00:00+00:00",
+   "idioma": "en"
+  },
+  {
+   "familia": "noticias",
+   "titulo": "[EJEMPLO] Python",
+   "url": "https://example.com/news/python",
+   "publicado": "2026-12-14T17:00:00+00:00",
+   "idioma": "en"
+  },
+  {
+   "familia": "hackernews",
+   "titulo": "[EJEMPLO] Python is everywhere now",
+   "url": "https://news.ycombinator.com/item?id=900000104",
+   "publicado": "2026-12-14T16:00:00+00:00",
+   "idioma": "en",
+   "metrica": "puntos",
+   "valor": 88,
+   "contexto": "Developers moved their web backends and data science notebooks to it"
+  },
+  {
+   "familia": "arxiv",
+   "titulo": "[EJEMPLO] Python in the wild: a field study",
+   "url": "http://arxiv.org/abs/2612.00101v1",
+   "publicado": "2026-12-14T15:00:00+00:00",
+   "idioma": "en",
+   "contexto": "We tracked invasive Burmese pythons in the Everglades with GPS collars over two seasons."
+  },
+  {
+   "familia": "github",
+   "titulo": "[EJEMPLO] ejemplo/scoring-api: credit scoring API in Python",
+   "url": "https://github.com/ejemplo/scoring-api",
+   "publicado": "2026-12-14T14:00:00+00:00",
+   "idioma": "en",
+   "metrica": "estrellas",
+   "valor": 95
+  },
+  {
+   "familia": "noticias",
+   "titulo": "[EJEMPLO] Python credit model for small shops",
+   "url": "https://example.com/news/python-credit",
+   "publicado": "2026-12-14T13:00:00+00:00",
+   "idioma": "en"
+  },
+  {
+   "familia": "hackernews",
+   "titulo": "[EJEMPLO] Python meets quantum: Qiskit runs on new chips",
+   "url": "https://news.ycombinator.com/item?id=900000105",
+   "publicado": "2026-12-14T12:00:00+00:00",
+   "idioma": "en",
+   "metrica": "puntos",
+   "valor": 150
+  },
+  {
+   "familia": "noticias",
+   "titulo": "[EJEMPLO] Qiskit trae la computación cuántica a Python",
+   "url": "https://example.com/noticias/qiskit",
+   "publicado": "2026-12-14T11:00:00+00:00",
+   "idioma": "es"
+  }
+ ]
+}

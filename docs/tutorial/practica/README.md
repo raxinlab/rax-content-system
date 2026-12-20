@@ -18,6 +18,7 @@ Todo lo que hay aquí es inventado y lleva "[EJEMPLO]" en los títulos: no son m
 | `studio-investigacion.txt` | Investigación: la página de Investigación de Studio copiada y pegada, para `studio-import` |
 | `radar/fuentes.json` | Radar: Hacker News, arXiv, Google Noticias y GitHub guardados, sin internet (capítulo 16) |
 | `radar/manana/canal-ia.xml`, `radar/tarde/canal-ia.xml` | Radar: el RSS del mismo canal leído a las 08:00 y a las 16:00 |
+| `radar/fuentes-python.json` | Relevancia: 19 resultados de buscar "python", del lenguaje y de la serpiente, con descripciones (capítulo 17) |
 | `radar/wikipedia.json` | Radar: 95 días de vistas de dos artículos, la última cifra = el día anterior |
 | `grabacion.segments.json` | Capítulos, Resolve y Shorts: una transcripción como la que da `raxcs transcribe` |
 | `studio.csv` | Métricas y meta: una exportación de YouTube Studio |

@@ -1780,7 +1780,8 @@ class TestDocs(unittest.TestCase):
         for name in ("ideas.csv", "studio.csv", "experimentos.csv", "canal-ciencia.xml", "canal-chico.xml",
                      "suscriptores.csv", "sugerencias.json", "interes.json", "busqueda.json", "audiencia.csv", "sugerencias-bilingue.json",
                      "busqueda-bilingue.json", "fuentes-antes.json", "fuentes-despues.json", "radar/fuentes.json",
-                     "radar/manana/canal-ia.xml", "radar/tarde/canal-ia.xml", "radar/wikipedia.json"):
+                     "radar/manana/canal-ia.xml", "radar/tarde/canal-ia.xml", "radar/wikipedia.json",
+                     "radar/fuentes-python.json"):
             self.assertIn("[EJEMPLO]", (PRACTICA / name).read_text(encoding="utf-8"), name)
 
     def test_version_matches_tutorial(self):
@@ -2249,3 +2250,272 @@ class TestRadarChapter(Workspace):
         rc, out, _ = self.cli("radar", "--programar")
         self.assertIn("No se programó nada", ch)
         self.assertIn("schtasks /Create /SC HOURLY /MO 4", out)
+
+
+
+# ---------------------------------------------------------------- relevancia (0.10)
+
+from raxcs import relevancia  # noqa: E402
+
+RCFG = {"niche": {"keywords": {"algoritmo": 2}, "description": "Programación y matemáticas", "exclude": ["casino"]},
+        "radar": {"sentidos": {"python": {"si": ["library", "language"], "no": ["snake", "serpiente", "monty"]}},
+                  "relevancia": {"lexicos": ["programacion"]}}}
+
+
+def juez(refs=(), corpus=(), marks=None, terms=("python", "búsqueda binaria"), cfg=None, embed=None):
+    return relevancia.Juez(relevancia.config(cfg or RCFG), list(terms), list(refs), list(corpus), marks, embed)
+
+
+class TestRelevancia(unittest.TestCase):
+    def test_python_the_language_and_the_snake(self):
+        j = juez()
+        self.assertTrue(j.judge("Python 3.14 ships an experimental JIT compiler")["cuenta"])
+        self.assertFalse(j.judge("Python swallows a deer whole in Florida")["cuenta"])
+        self.assertEqual(j.judge("Python swallows a deer whole in Florida")["motivo"], "ninguna pista de tu nicho")
+
+    def test_ambiguous_term_is_not_a_clue_but_a_clear_term_is(self):
+        j = juez()
+        r = j.judge("Por qué la búsqueda binaria sale en entrevistas")
+        self.assertTrue(r["cuenta"])
+        self.assertIn("búsqueda binaria (tu término)", r["pistas"])
+        self.assertEqual(j.judge("Python news roundup")["valor"], 0.0, "python solo no prueba nada: está en sentidos")
+
+    def test_sense_words(self):
+        j = juez()
+        r = j.judge("Una serpiente python en un garaje")
+        self.assertEqual((r["cuenta"], r["motivo"]), (False, "otro sentido del término: serpiente"))
+        r = j.judge("Python: the most popular language")
+        self.assertEqual((r["cuenta"], r["valor"]), (True, 1.0))
+        self.assertTrue(j.judge("Monty Python library for snake game")["cuenta"], "una palabra de tu sentido gana")
+        self.assertFalse(j.judge("Casino de Python")["cuenta"], "niche.exclude deja fuera")
+
+    def test_sense_words_only_act_next_to_their_term(self):
+        j = juez()
+        self.assertFalse(j.judge("Language exchange meetup in Madrid")["cuenta"])
+
+    def test_noisy_or_and_learned_words(self):
+        refs = ["Gemma 4 en tu laptop", "ej/gemma-local: Gemma CPU"]
+        j = juez(refs=refs)
+        r = j.judge("Gemma 4 runs offline")
+        self.assertIn("gemma (aprendida)", r["pistas"])
+        self.assertAlmostEqual(r["valor"], 0.3)
+        r = j.judge("Gemma runs on a laptop")
+        self.assertAlmostEqual(r["valor"], round(1 - 0.7 * 0.85, 2), msg="indicios independientes: 1 - (1-0.3)(1-0.15)")
+
+    def test_leave_one_out(self):
+        j = juez(refs=["Quaternions para animadores"])
+        self.assertEqual(j.judge("Quaternions para animadores")["valor"], 0.0, "un título no vota por sí mismo")
+        self.assertGreater(juez(refs=["Quaternions para animadores", "Quaternions otra vez"]).judge(
+            "Quaternions para animadores")["valor"], 0)
+
+    def test_common_words_are_not_learned(self):
+        corpus = [f"Today in news {i}" for i in range(40)]
+        j = juez(refs=["Today launch", "Today again"], corpus=corpus)
+        self.assertEqual(j.judge("Today is the day")["valor"], 0.0, "today está en casi todos los títulos")
+
+    def test_version_number(self):
+        self.assertTrue(juez().judge("Python 3.15 llega sin el candado global")["cuenta"])
+
+    def test_no_context(self):
+        r = juez().judge("Python")
+        self.assertIsNone(r["valor"])
+        self.assertTrue(r["cuenta"])
+        cfg = json.loads(json.dumps(RCFG))
+        cfg["radar"]["relevancia"]["sin_contexto"] = "descartar"
+        self.assertFalse(juez(cfg=cfg).judge("Python")["cuenta"])
+
+    def test_trusted_source(self):
+        self.assertTrue(juez().judge("ej/thing: Python snake", "github")["cuenta"] is False,
+                        "una palabra de otro sentido gana incluso en una fuente de confianza")
+        self.assertEqual(juez().judge("ej/thing: Python stuff", "github")["valor"], 1.0)
+
+    def test_marks_need_both_kinds_then_learn(self):
+        few = [("Python async tips", "si")] * 5
+        j = juez(marks=few)
+        self.assertIsNone(j.judge("Florida python hunting")["marcas"])
+        self.assertIn("hay 5 sí y 0 no", j.marcas.why_not())
+        marks = [(f"Python {w} tips", "si") for w in ("async", "typing", "testing", "packaging", "profiling")]
+        marks += [(f"Python {w} in Florida", "no") for w in ("hunting", "sighting", "capture", "removal", "bite")]
+        j = juez(marks=marks)
+        r = j.judge("Florida python hunting season")
+        self.assertIsNotNone(r["marcas"])
+        self.assertLess(r["marcas"], 0.5)
+        self.assertGreater(j.judge("Python typing and testing tips")["marcas"], 0.5)
+
+    def test_embeddings_replace_the_clues(self):
+        j = juez(embed=lambda t: 0.5)
+        r = j.judge("Anything at all")
+        self.assertEqual((r["valor"], r["cuenta"]), (0.5, True))
+        self.assertIn("embeddings", j.metodo)
+
+    def test_embedder_without_package_is_none(self):
+        with mock.patch.dict("sys.modules", {"sentence_transformers": None}):
+            self.assertIsNone(relevancia.embedder("x"))
+
+    def test_lexicons_load_and_validation(self):
+        self.assertIn("programacion", relevancia.lexicons())
+        errs = relevancia.validate({"radar": {"relevancia": {"umbral": 2, "lexicos": ["cocina"], "sin_contexto": "x"},
+                                              "sentidos": {"python": {"si": "code"}}}})
+        text = "; ".join(errs)
+        for part in ("umbral", "cocina", "sin_contexto", "radar.sentidos.python"):
+            self.assertIn(part, text)
+        self.assertEqual(relevancia.validate(RCFG), [])
+
+
+class TestCLIRelevancia(Workspace):
+    def run_python(self):
+        return self.cli("radar", "--offline", "--guardado", RADAR / "fuentes-python.json", "--tema", "python",
+                        "--hoy", "2026-12-15T08:00")
+
+    def test_filters_and_lists(self):
+        rc, out, err = self.run_python()
+        self.assertEqual(rc, 0, err)
+        self.assertIn("9 de 19 elementos de la ventana cuentan para tu nicho, 1 dudoso y 9 fuera", out)
+        md = (self.d / "output" / "radar.md").read_text(encoding="utf-8")
+        self.assertIn("| python | 0 | 4 | 0 | 3 | 2 |", md, "solo cuentan los de tu nicho")
+        self.assertIn("otro sentido del término: serpiente", md)
+        self.assertIn("| qiskit | 2 (hackernews, noticias) | 2 | sin dato (primera revisión) |", md,
+                      "lo nuevo fuera de tu perfil sigue a la vista")
+        self.assertIn("1 tema en varias fuentes fuera de tu perfil", out)
+        self.assertIn("(declarada, en la descripción)", md)
+        rows = (self.d / "output" / "radar-relevancia.csv").read_text(encoding="utf-8").splitlines()
+        self.assertEqual(len(rows), 20)
+        self.assertTrue(rows[1].startswith("fuera,"))
+        rc, out, _ = self.cli("radar", "--offline", "--guardado", RADAR / "fuentes-python.json", "--tema", "python",
+                              "--hoy", "2026-12-15T09:00", "--sin-relevancia")
+        self.assertNotIn("Relevancia", out)
+        self.assertIn("python (4 fuentes, 19 menciones)", out)
+
+    def test_mark_and_probe(self):
+        self.run_python()
+        rc, out, err = self.cli("radar", "--marcar", "https://news.ycombinator.com/item?id=900000103", "no")
+        self.assertEqual(rc, 0, err)
+        self.assertIn("Tus marcas: 0 sí y 1 no", out)
+        rc, _, err = self.cli("radar", "--marcar", "https://ej.example/nada", "si")
+        self.assertEqual(rc, 2)
+        rc, out, _ = self.cli("radar", "--probar", "Python swallows a deer whole in Florida")
+        self.assertTrue(out.startswith("Fuera (0.00, umbral 0.4)"))
+
+
+class TestRelevanciaChapter(Workspace):
+    def test_chapter_matches(self):
+        ch = (TUTORIAL / "17-relevancia.md").read_text(encoding="utf-8")
+        rc, out, err = self.cli("radar", "--offline", "--guardado", RADAR / "fuentes-python.json", "--tema", "python",
+                                "--hoy", "2026-12-15T08:00")
+        self.assertEqual(rc, 0, err)
+        for ln in out.splitlines():
+            if not ln.startswith("Reporte en") and "Lista en" not in ln:
+                self.assertIn(ln, ch)
+        self.assertIn(out.split("fuera.")[0].split("): ")[1], ch)
+        md = (self.d / "output" / "radar.md").read_text(encoding="utf-8")
+        shown = [ln for ln in ch.splitlines() if ln.startswith(("| 0.", "| 1.", "| qiskit")) and "(EJEMPLO)" in ln]
+        self.assertGreaterEqual(len(shown), 8)
+        for ln in shown:
+            self.assertIn(ln, md, "la tabla de relevancia no coincide con el capítulo 17")
+        for title in ("Python: the most popular language of 2026", "Python found inside a server room in Texas"):
+            rc, out, _ = self.cli("radar", "--probar", title)
+            self.assertIn(out.splitlines()[0], ch)
+        rc, out, _ = self.cli("radar", "--marcar", "https://example.com/news/python-credit", "si")
+        for ln in out.splitlines():
+            self.assertIn(ln, ch)
+        rc, out, _ = self.cli("radar", "--calibrar", "--hoy", "2026-12-15T09:00")
+        for ln in out.splitlines():
+            if ln.startswith("| 0."):
+                self.assertIn(ln, ch, "la calibración no coincide con el capítulo 17")
+        cfg = self.cfg.read_text(encoding="utf-8").replace('python = { si = ["code",', 'python = { si = ["language", "code",')
+        self.cfg.write_text(cfg, encoding="utf-8")
+        rc, out, _ = self.cli("radar", "--probar", "Python: the most popular language of 2026")
+        self.assertTrue(out.startswith("Cuenta (1.00, umbral 0.4)"))
+        self.assertIn("palabra de tu sentido: language", out)
+
+
+class TestRelevanciaFixes(unittest.TestCase):
+    """The five weak spots listed before launch, and what 0.10 does about each."""
+
+    def test_description_rescues_a_short_title_at_half_weight(self):
+        j = juez()
+        self.assertFalse(j.judge("Python is everywhere now")["cuenta"])
+        r = j.judge("Python is everywhere now", "hackernews", "Developers moved their web backends to it")
+        self.assertTrue(r["cuenta"])
+        self.assertIn("developer (declarada, en la descripción)", r["pistas"])
+        self.assertAlmostEqual(j.judge("Snake story", "", "a developer")["valor"], 0.3, msg="0.6 x 0.5")
+
+    def test_description_is_not_used_when_the_title_is_enough(self):
+        r = juez().judge("Python 3.14 ships a JIT compiler", "", "snake snake")
+        self.assertNotIn("en la descripción", " ".join(r["pistas"]))
+
+    def test_unsure_band(self):
+        j = juez(refs=["a credit thing", "credit again"])
+        r = j.judge("Python credit model")
+        self.assertEqual((r["valor"], r["estado"], r["cuenta"]), (0.3, "dudoso", False))
+        cfg = json.loads(json.dumps(RCFG))
+        cfg["radar"]["relevancia"]["dudosos"] = "contar"
+        self.assertTrue(juez(refs=["a credit thing", "credit again"], cfg=cfg).judge("Python credit model")["cuenta"])
+        self.assertEqual(juez(refs=["a credit thing", "credit again"], cfg=cfg).judge("Python credit model")["estado"], "dudoso")
+
+    def test_threshold_override(self):
+        j = relevancia.Juez(relevancia.config(RCFG), ["python"], [], [], None, None, 0.7)
+        self.assertEqual(j.judge("Python developers")["estado"], "dudoso")
+
+    def test_calibrate_grades_marks_without_the_marks_model(self):
+        rows = [("Python 3.14 JIT compiler", "hackernews", ""), ("Python swallows a deer", "noticias", "")]
+        marks = [("Python 3.14 JIT compiler", "si"), ("Python swallows a deer", "no")]
+        table = relevancia.calibrate(lambda u: relevancia.Juez(relevancia.config(RCFG), ["python"], [], [], None, None, u),
+                                     rows, marks, (0.4, 0.99))
+        self.assertEqual(table[0]["cuenta"], 1)
+        self.assertEqual(table[0]["si_cuentan"], (1, 1))
+        self.assertEqual(table[0]["no_fuera"], (1, 1))
+        self.assertEqual(table[1]["si_cuentan"], (0, 1), "con un umbral muy alto, lo bueno deja de contar")
+
+    def test_profile_fingerprint_changes_with_the_niche(self):
+        a = relevancia.huella(juez())
+        cfg = json.loads(json.dumps(RCFG))
+        cfg["niche"]["keywords"]["rust"] = 1
+        self.assertNotEqual(a, relevancia.huella(juez(cfg=cfg)))
+        self.assertEqual(a, relevancia.huella(juez(refs=["otra cosa"])), "lo aprendido de tus canales no cuenta como editar")
+
+    def test_warnings(self):
+        j = juez()
+        now = datetime(2026, 12, 20, tzinfo=timezone.utc)
+        old = relevancia.warnings(j, [], "2026-08-01T00:00:00+00:00", now, 0.2, 90)
+        self.assertIn("no cambia desde 2026-08-01", old[0])
+        self.assertEqual(relevancia.warnings(j, [], "2026-12-01T00:00:00+00:00", now, 0.2, 90), [])
+        items = [{"relevancia": {"valor": 0.3, "perfil": 0.3, "estado": "dudoso"}}] * 3 + \
+                [{"relevancia": {"valor": 0.9, "perfil": 0.9, "estado": "cuenta"}}]
+        self.assertIn("3 de 4 elementos puntuados quedaron dudosos", relevancia.warnings(j, items, None, now, 0.2, 90)[0])
+
+    def test_sources_give_context(self):
+        hn = radar.parse_hn(json.dumps({"hits": [{"title": "x", "objectID": "1", "url": "https://docs.python.org/3/x"}]}).encode())
+        self.assertEqual(hn[0]["contexto"], "sitio docs.python.org")
+        self.assertTrue(juez().judge("Python is out", "hackernews", hn[0]["contexto"])["estado"] != "fuera")
+        ax = radar.parse_arxiv(b"""<feed xmlns="http://www.w3.org/2005/Atom"><entry><id>http://arxiv.org/abs/1</id>
+            <title>T</title><summary>We train a neural network.</summary></entry></feed>""")
+        self.assertEqual(ax[0]["contexto"], "We train a neural network.")
+        yt = ideas.parse_youtube_rss((PRACTICA / "radar" / "manana" / "canal-ia.xml").read_bytes())
+        self.assertIn("description", yt[0])
+
+    def test_database_from_09_gets_the_new_column(self):
+        con = sqlite3.connect(":memory:")
+        con.execute("CREATE TABLE radar_items (url TEXT PRIMARY KEY, familia TEXT NOT NULL, titulo TEXT NOT NULL, "
+                    "publicado TEXT, visto_primero TEXT NOT NULL, visto_ultimo TEXT NOT NULL)")
+        radar.ensure_schema(con)
+        self.assertIn("contexto", {r[1] for r in con.execute("PRAGMA table_info(radar_items)")})
+        con.close()
+
+    def test_novel_items_are_not_silently_dropped(self):
+        items = [ritem("hackernews", "Qiskit runs on new chips", 2), ritem("noticias", "Qiskit llega", 3),
+                 ritem("noticias", "Otra cosa distinta", 4)]
+        got = radar.emergent(items, RNOW, 48, ["python"], 2, max_share=1.0)
+        self.assertEqual(got[0]["tema"], "qiskit")
+
+
+class TestCLICalibrar(Workspace):
+    def test_calibrar(self):
+        rc, _, err = self.cli("radar", "--calibrar")
+        self.assertEqual(rc, 2)
+        self.cli("radar", "--offline", "--guardado", RADAR / "fuentes-python.json", "--tema", "python", "--hoy", "2026-12-15T08:00")
+        rc, out, err = self.cli("radar", "--calibrar", "--hoy", "2026-12-15T09:00")
+        self.assertEqual(rc, 0, err)
+        self.assertIn("| 0.4 ← | 9 | 1 | 9 | sin marcas | sin marcas |", out)
+        rc, out, _ = self.cli("radar", "--probar", "Python developers", "--umbral", "0.7")
+        self.assertTrue(out.startswith("Dudoso (0.60, umbral 0.7)"))

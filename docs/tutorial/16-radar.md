@@ -1,6 +1,6 @@
 # 16. Radar de tendencias
 
-[Tutorial](README.md) · Anterior: [Lo que se sabe de cómo recomienda YouTube](15-conocimiento.md)
+[Tutorial](README.md) · Anterior: [Lo que se sabe de cómo recomienda YouTube](15-conocimiento.md) · Siguiente: [Relevancia para tu nicho](17-relevancia.md)
 
 `raxcs topics` y `raxcs outliers` te dicen qué funcionó la semana pasada. `raxcs radar` busca lo que **empieza** a moverse: lee varias fuentes en una pasada, cada pocas horas, y compara cada revisión con las anteriores. Es lo que hace Feedly con sus "tendencias", hecho con fuentes gratis y con cada número explicado.
 
@@ -130,6 +130,10 @@ Qué cambió:
 - **Temas emergentes:** la columna Nuevo ya dice "no" para gemma, porque salió en la revisión anterior. Un tema que aparece por primera vez sale "sí".
 
 Juntando las cuatro partes: un video de tu nicho sobre Gemma despega en su primer día, el mismo tema sale en Hacker News, en una noticia y en GitHub, y la gente busca más sobre Python en Wikipedia. Eso es lo que el radar te pone delante. Si vale un video tuyo lo decides tú: una tendencia es el 20 % de tu mezcla, y el video necesita tu demo y tu opinión (capítulo 6).
+
+## Solo lo de tu nicho
+
+Desde la 0.10, cada elemento recibe además un puntaje de relevancia para tu nicho, y solo cuenta lo que es de tu nicho: una noticia de una pitón en Florida ya no suma menciones a "python". En la práctica de este capítulo todo es de programación, así que las tablas no cambian; la sección 5 del reporte muestra el puntaje de cada elemento. Cómo funciona y cómo afinarlo está en el [capítulo 17](17-relevancia.md).
 
 ## Lo que deja cada revisión
 

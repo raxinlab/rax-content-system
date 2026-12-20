@@ -6,7 +6,7 @@ Este capítulo junta todo en una semana de trabajo, para un video largo por sema
 
 ## Cada pocas horas, solo: el radar
 
-Si programaste `raxcs radar` (capítulo 16), cada revisión deja `output/radar-resumen.txt`. Míralo una o dos veces al día. Un video que despega en tu nicho y un tema que sale en varias fuentes a la vez son candidatos para el 20 % de tendencia, y una tendencia rinde más mientras es nueva: si te sirve, adelántala a esta semana.
+Si programaste `raxcs radar` (capítulo 16), cada revisión deja `output/radar-resumen.txt`. Cuando abras el reporte, mira también "Dudosos" y "Nuevo y fuera de tu perfil", y marca lo que esté mal juzgado con `raxcs radar --marcar` (capítulo 17). Míralo una o dos veces al día. Un video que despega en tu nicho y un tema que sale en varias fuentes a la vez son candidatos para el 20 % de tendencia, y una tendencia rinde más mientras es nueva: si te sirve, adelántala a esta semana.
 
 ## La semana
 
@@ -96,6 +96,14 @@ raxcs conocimiento --revisar-fuentes
 ```
 
 Si dice "CAMBIÓ", lee el cambio en `output/conocimiento.md`, ajusta tu copia de la base si hace falta y ciérralo con `--marcar-revisado` (capítulo 15).
+
+## Una vez a la semana: el umbral del radar
+
+```bash
+raxcs radar --calibrar
+```
+
+Mira cuántos elementos contarían con cada umbral y cómo coincide con tus marcas. Si otro umbral acierta más, cámbialo en `[radar.relevancia]` (capítulo 17).
 
 ## Una vez al mes
 

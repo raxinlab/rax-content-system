@@ -107,6 +107,7 @@ def parse_youtube_rss(xml_bytes: bytes, channel_label: str = "") -> list[dict]:
             "engagement": float(views.get("views")) if views is not None and views.get("views") else None,
             "metric": "vistas", "fetched_at": now_iso(),
             "source_ref": f"YouTube RSS {channel_label}".strip(),
+            "description": e.findtext("media:group/media:description", None, ATOM),
         })
     return out
 
