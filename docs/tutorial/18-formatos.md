@@ -1,6 +1,6 @@
 # 18. Formatos y series
 
-[Tutorial](README.md) · Anterior: [Relevancia para tu nicho](17-relevancia.md)
+[Tutorial](README.md) · Anterior: [Relevancia para tu nicho](17-relevancia.md) · Siguiente: [Tu audiencia](19-audiencia.md)
 
 YouTube recomienda videos a cada espectador, no canales: elige candidatos según lo que esa persona ya vio y luego los ordena por el tiempo de visualización que espera (capítulo 15, datos `dos-etapas` y `objetivo-2016`). Por eso lo que puedes copiar de otros creadores no es un canal, que puede cambiar de tema, sino un **formato**: un tipo de video que funciona en varios canales a la vez.
 
@@ -49,7 +49,7 @@ En la práctica, "en minecraft" sale primero porque está en 7 de 20 títulos (3
 1. **Formatos de tu nicho:** encaje de 50 % o más (`encaje_min`).
 2. **Formatos de fuera que podrías adaptar:** encaje bajo, pero 4 canales o más (`fuera_min_canales`) y 2 veces lo habitual o más (`fuera_min_veces`). Un formato de otro nicho se puede llevar al tuyo.
 
-Cada lista se ordena por canales, luego por veces lo habitual y luego por recientes. No se juntan en un solo número, porque eso sería inventar pesos (como en el radar, capítulo 16).
+Cada lista se ordena por canales, luego por cuántos de esos canales ve tu audiencia (si guardaste tus tarjetas, capítulo 19), luego por veces lo habitual y luego por recientes. No se juntan en un solo número, porque eso sería inventar pesos (como en el radar, capítulo 16).
 
 Sin `--sin-relevancia`, el config de ejemplo es de programación y finanzas, así que los formatos de Minecraft no encajan:
 

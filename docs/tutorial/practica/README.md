@@ -21,6 +21,8 @@ Todo lo que hay aquí es inventado y lleva "[EJEMPLO]" en los títulos: no son m
 | `radar/fuentes-python.json` | Relevancia: 19 resultados de buscar "python", del lenguaje y de la serpiente, con descripciones (capítulo 17) |
 | `formatos/studio-formatos.csv` | Formatos: 20 videos de 16 canales, como los deja `studio-import` (capítulo 18) |
 | `formatos/canal-nueve.xml` | Series: el RSS de un canal con 5 episodios numerados (capítulo 18) |
+| `audiencia/paises.csv`, `audiencia/edad.csv`, `audiencia/dispositivo.csv` | Audiencia: tres exportaciones del modo avanzado de Studio, dos en español y una en inglés (capítulo 19) |
+| `audiencia/tarjetas.csv` | Audiencia: tarjetas de la pestaña Audiencia copiadas a mano (capítulo 19) |
 | `radar/wikipedia.json` | Radar: 95 días de vistas de dos artículos, la última cifra = el día anterior |
 | `grabacion.segments.json` | Capítulos, Resolve y Shorts: una transcripción como la que da `raxcs transcribe` |
 | `studio.csv` | Métricas y meta: una exportación de YouTube Studio |

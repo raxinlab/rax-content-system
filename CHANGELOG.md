@@ -2,6 +2,37 @@
 
 Los cambios de cada versión de `raxcs`, la más nueva primero. Las versiones siguen el formato MAYOR.MENOR.PARCHE.
 
+## 0.12.0 (24 de diciembre de 2026)
+
+Lo nuevo de esta versión, explicado parte por parte con diagramas: [reporte visual de la 0.12.0](docs/reports/0.12.0.md) (en inglés). El plan, con el porqué: [diseño, parte B](docs/diseno/0.11.0.md).
+
+**Por qué.** Para que tu canal encaje con quien de verdad lo ve, hace falta saber quién lo ve. Un "perfil de audiencia" suele ser una persona inventada; esta versión guarda solo lo que midió Studio, como partes de un total, y pone a prueba tus suposiciones con esos datos.
+
+**Nuevo**
+
+- `raxcs audiencia`: lee las exportaciones del modo avanzado de Studio (países, edad, género, dispositivo, suscritos o no, fuentes de tráfico, términos de búsqueda), en español o en inglés → `output/audiencia.md`, con una sección por campo, su fuente y su fecha. *Por qué:* la exportación no necesita conectar tu cuenta, y cada número queda con su origen.
+- **Tarjetas copiadas** (`--tarjetas`): canales y contenido que ve tu audiencia, formatos que ve (largo, Shorts, en vivo) y cuándo está en YouTube. *Por qué:* la pestaña Audiencia no las exporta; quedan marcadas como copiadas, no como medidas.
+- **Tus búsquedas** (`--busquedas`): las de Studio > Investigación, el mismo archivo de `investigar --audiencia`.
+- **Lecturas con fecha** en `data/raxcs.db`: el reporte dice cuánto cambió la parte más grande desde la lectura anterior. *Por qué:* una audiencia cambia, y el perfil también se puede quedar viejo.
+- **Tus supuestos contra los datos** (`--supuesto edad=18-24` o `[audiencia.supuestos]`): coincide, no coincide o sin dato. *Por qué:* lo que crees de tu audiencia es una hipótesis hasta que un dato la confirma.
+- **Resumen solo con lo medido:** una frase con lo más grande de países, edad, dispositivo y suscripción. Lo copiado no entra.
+- `raxcs formatos` suma la columna "Tu audiencia ve": cuántos canales de cada formato están en tu tarjeta de canales; desempata justo después de los canales. *Por qué:* un formato que usa un canal que tu audiencia ya ve está más cerca de ella.
+- `raxcs brief` agrega "Tu audiencia" a `brief.md`: lo medido, un aviso si más de la mitad mira en el teléfono, tus búsquedas y el contenido que ve tu audiencia.
+
+**Lo que no hace, a propósito**
+
+- No inventa una persona con nombre ni historia, ni guarda nada de un espectador.
+- No lee comentarios todavía: necesita una clave de la API y cuota (punto 16 de pendientes).
+
+**Pendiente antes del lanzamiento**
+
+En [docs/PENDIENTES.md](docs/PENDIENTES.md), puntos 13 a 16: confirmar los nombres de columna con una exportación real; los datos que Studio oculta en canales chicos; el supuesto que se compara como texto (rangos y sinónimos); los comentarios.
+
+**Documentación y pruebas**
+
+- Capítulo nuevo del tutorial: [19. Tu audiencia](docs/tutorial/19-audiencia.md), con tres exportaciones inventadas y un archivo de tarjetas (`practica/audiencia/`). README: sección 5.18 y la fila de `audiencia`. Capítulo 14: tres errores nuevos.
+- 294 pruebas (antes 281).
+
 ## 0.11.0 (24 de diciembre de 2026)
 
 Lo nuevo de esta versión, explicado parte por parte con diagramas: [reporte visual de la 0.11.0](docs/reports/0.11.0.md) (en inglés). El plan antes del código, con el porqué de cada parte: [diseño de la 0.11 y la 0.12](docs/diseno/0.11.0.md).

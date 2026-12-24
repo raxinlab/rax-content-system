@@ -4,7 +4,7 @@ Lo que hay que arreglar o agregar antes de dar el sistema por terminado. Cada ve
 
 **Estado:** abierto · reducido (hay un arreglo parcial, falta algo) · cerrado.
 
-Última revisión: 0.11.0, 24 de diciembre de 2026.
+Última revisión: 0.12.0, 24 de diciembre de 2026.
 
 ## Relevancia para tu nicho (radar)
 
@@ -130,6 +130,34 @@ Lo que hay que arreglar o agregar antes de dar el sistema por terminado. Cada ve
 - **El problema:** el primer episodio tuvo más tiempo para juntar vistas, así que una serie joven parece retener menos.
 - **Lo que hizo 0.11.0:** cada fila dice "edades distintas", y el reporte explica cómo leerlo.
 - **Arreglo previsto:** usar las lecturas del radar para comparar episodios a la misma edad, como ya hace el inicio normal de la 0.9.
+
+## Tu audiencia (0.12.0)
+
+### 13. Los nombres de columna de Studio sin confirmar
+
+- **Estado:** abierto.
+- **El problema:** los nombres que reconoce `audiencia` salen de lo que muestra Studio en español y en inglés, no de una exportación tuya.
+- **Lo que hizo 0.12.0:** varios nombres por campo; si uno no se reconoce, el error lista las columnas del archivo.
+- **Arreglo previsto:** probar con tu primera exportación real y agregar los nombres que falten.
+
+### 14. Studio oculta datos en canales chicos
+
+- **Estado:** abierto.
+- **El problema:** con pocos espectadores, Studio no muestra la edad, el género o algunas tarjetas.
+- **Lo que hizo 0.12.0:** lo que falta sale como "sin dato", y el error de una exportación vacía lo explica.
+- **Arreglo previsto:** usar periodos más largos (90 días o más) y volver a leer cada mes.
+
+### 15. El supuesto se compara como texto
+
+- **Estado:** abierto.
+- **El problema:** "18-34" no coincide con "18-24 años" aunque lo incluye, y "móvil" no coincide con "Mobile phone".
+- **Arreglo previsto:** leer rangos de edad como números y una lista corta de sinónimos en español e inglés.
+
+### 16. Los comentarios no se leen
+
+- **Estado:** abierto.
+- **El problema:** el diseño pedía contar pedidos en los comentarios ("haz un video de", "parte 2"); no está.
+- **Arreglo previsto:** con la API de YouTube (`commentThreads`, 1 unidad por página), contar solo frases y palabras, sin guardar nombres.
 
 ## Otros pendientes conocidos
 

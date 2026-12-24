@@ -5,6 +5,7 @@
 | [Tutorial](tutorial/README.md) | Aprender a usar el sistema paso a paso, de la instalación a la rutina de cada semana |
 | [README del proyecto](../README.md) | Referencia completa: arquitectura, diagramas UML, fórmulas, modelo de datos y comandos |
 | [Registro de cambios](../CHANGELOG.md) | Qué cambió en cada versión |
+| [Reporte de la 0.12.0](reports/0.12.0.md) | Lo nuevo de la 0.12 (el perfil de tu audiencia), parte por parte, con diagramas. En inglés |
 | [Reporte de la 0.11.0](reports/0.11.0.md) | Lo nuevo de la 0.11 (formatos, series y actualizar), parte por parte, con diagramas. En inglés |
 | [Diseño de la 0.11 y la 0.12](diseno/0.11.0.md) | El plan antes del código: formatos, series, actualizar y perfil de audiencia, con el porqué. En inglés |
 | [Reporte de la 0.10.0](reports/0.10.0.md) | Lo nuevo de la 0.10 (la relevancia para tu nicho en el radar), parte por parte, con diagramas. En inglés |

@@ -12,7 +12,7 @@ import tomllib
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import (__version__, actualizar, analytics, formatos, brief, cache, conocimiento, evergreen, goal, idiomas, ideas, media, outliers, publish,
+from . import (__version__, actualizar, analytics, audiencia, formatos, brief, cache, conocimiento, evergreen, goal, idiomas, ideas, media, outliers, publish,
                radar, relevancia, research, signals, studio)
 from .config import data_dir, load_config, out_dir, resolve_path, template_text, validate_config
 from .db import connect, file_ref, history, now_iso, record, snapshot, upsert_ideas
@@ -855,7 +855,8 @@ def cmd_brief(a, cfg):
     niche = cfg.get("niche", {}).get("description", "")
     saber = conocimiento.seccion(_kb(cfg), "brief", datetime.now(timezone.utc),
                                  "Lo que se sabe de cómo recomienda YouTube", p["video"].get("kind", "evergreen"))
-    (d / "brief.md").write_text(brief.brief_markdown(p, saber), encoding="utf-8")
+    aud = audiencia.brief_lines(audiencia.leer(_db(cfg)))
+    (d / "brief.md").write_text(brief.brief_markdown(p, saber) + ("\n" + "\n".join(aud) if aud else ""), encoding="utf-8")
     (d / "prompt.txt").write_text(brief.llm_prompt(p, niche, a.prompt_lang), encoding="utf-8")
     print(f"Brief en {d / 'brief.md'}; prompt para un modelo en {d / 'prompt.txt'} "
           f"(instrucciones en {'inglés' if a.prompt_lang == 'en' else 'español'}, respuesta en el idioma del video)")
@@ -1277,6 +1278,9 @@ def cmd_formatos(a, cfg):
     juez = None if a.sin_relevancia else _juez(cfg, con, now, _radar_terms(cfg))
     metodo = juez.metodo if juez else "apagada"
     todos = formatos.agrupar(videos, s, juez, now)
+    vistos = audiencia.canales_que_ve(audiencia.leer(con))   # channels your audience watches (0.12)
+    for f in todos:
+        f["audiencia"] = sum(1 for c in f["nombres_canales"] if audiencia.norm(c) in vistos) if vistos else None
     tuyos, fuera = formatos.ordenar(todos, s)
     if a.probar:
         print(formatos.probar(a.probar, todos))
@@ -1343,6 +1347,42 @@ def cmd_series(a, cfg):
     for x in ss[:3]:
         print(f"  · {x['canal']}: {x['nombre']} ({len(x['episodios'])} episodios)")
     print(f"Tabla en {out / 'series.md'}")
+
+
+# ---------- audience ----------
+
+def cmd_audiencia(a, cfg):
+    con = _db(cfg)
+    if a.fecha:
+        try:
+            datetime.fromisoformat(a.fecha)
+        except ValueError:
+            raise UserError(f"--fecha debe ser una fecha AAAA-MM-DD, no '{a.fecha}'")
+    bloques = [audiencia.load_export(f, a.fecha) for f in a.exportacion or []]
+    if a.tarjetas:
+        bloques += audiencia.load_tarjetas(a.tarjetas, a.fecha)
+    if a.busquedas:
+        bloques.append(audiencia.from_busquedas(research.load_audience(a.busquedas), a.fecha))
+    if bloques:
+        n = audiencia.guardar(con, bloques)
+        print(f"Guardé {n} filas de {len(bloques)} campos: " + ", ".join(audiencia.NOMBRES.get(b["campo"], b["campo"]) for b in bloques))
+    perfil = audiencia.leer(con)
+    if not perfil:
+        raise UserError("No hay datos de audiencia: exporta desde Studio > Analytics > Modo avanzado y usa --exportacion (capítulo 19)")
+    supuestos = {k: str(v) for k, v in cfg.get("audiencia", {}).get("supuestos", {}).items()}
+    for s_ in a.supuesto or []:
+        if "=" not in s_:
+            raise UserError(f"--supuesto va como campo=valor, por ejemplo edad=18-24, no '{s_}'")
+        k, v = s_.split("=", 1)
+        supuestos[k.strip()] = v.strip()
+    contraste = audiencia.contrastar(supuestos, perfil)
+    out = out_dir(cfg)
+    (out / "audiencia.md").write_text(audiencia.to_markdown(perfil, contraste), encoding="utf-8")
+    res = audiencia.resumen(perfil)
+    print(res or "Sin campos medidos todavía; las tarjetas y búsquedas copiadas están en el reporte.")
+    for c in contraste:
+        print(f"  · supuesto {c['campo']} = {c['supuesto']}: {c['veredicto']}")
+    print(f"Perfil en {out / 'audiencia.md'}")
 
 
 # ---------- update ----------
@@ -1673,6 +1713,14 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--playlist-rss", action="append", metavar="ARCHIVO", help="RSS de una lista guardado, sin internet")
     s.add_argument("--min-episodios", type=int, help="episodios para ser serie (por defecto 3)")
     s.set_defaults(fn=cmd_series)
+
+    s = sub.add_parser("audiencia", help="perfil de tu audiencia con lo que midió Studio, y tus supuestos contra los datos")
+    s.add_argument("--exportacion", action="append", metavar="CSV", help="CSV de Studio > Analytics > Modo avanzado (país, edad, género, dispositivo…)")
+    s.add_argument("--tarjetas", metavar="CSV", help="tarjetas de la pestaña Audiencia copiadas a mano: tarjeta, elemento[, valor, fecha]")
+    s.add_argument("--busquedas", metavar="CSV", help="búsquedas de tus espectadores de Studio > Investigación (como en investigar --audiencia)")
+    s.add_argument("--supuesto", action="append", metavar="CAMPO=VALOR", help="tu suposición, por ejemplo edad=18-24; se compara con lo medido")
+    s.add_argument("--fecha", help="fecha de los datos (AAAA-MM-DD); por defecto, la del archivo")
+    s.set_defaults(fn=cmd_audiencia)
 
     s = sub.add_parser("actualizar", help="trae la versión nueva de GitHub: git pull, pip install y revisa tu config")
     s.add_argument("--revisar", action="store_true", help="solo compara versiones y tu config; no cambia nada")

@@ -155,6 +155,8 @@ def validate_config(cfg: dict) -> list[str]:
     errs += validate_relevancia(cfg)
     from .formatos import validate as validate_formatos
     errs += validate_formatos(cfg)
+    from .audiencia import validate as validate_audiencia
+    errs += validate_audiencia(cfg)
     topics = cfg.get("topics", {})
     if not isinstance(topics, dict) or any(not isinstance(v, str) for v in topics.values()):
         errs.append("topics debe ser una tabla nombre = \"Artículo de Wikipedia\"")

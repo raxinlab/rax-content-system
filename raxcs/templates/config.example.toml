@@ -134,6 +134,10 @@ fuera_min_canales = 4    # lista 2: formatos de fuera que podrías adaptar
 fuera_min_veces = 2.0
 min_episodios = 3        # episodios para que algo sea serie
 
+# Tus suposiciones sobre tu audiencia (raxcs audiencia; capítulo 19). Se comparan con lo que midió Studio.
+# Campos: paises, edad, genero, dispositivo, suscripcion, trafico, busquedas_youtube.
+[audiencia.supuestos]
+
 [shorts]
 hook_words = []                         # palabras extra que hacen buen gancho en tu nicho
 

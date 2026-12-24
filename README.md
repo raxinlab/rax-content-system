@@ -15,7 +15,7 @@ Empieza por YouTube y está pensado para sumar otras plataformas (TikTok, Reels,
 
 Creado por Raymond Paradell ([@raxinlab](https://github.com/raxinlab), [RaxLab.Tech](https://raxlab.tech)).
 
-**¿Primera vez?** Empieza por el [tutorial](docs/tutorial/README.md): te lleva de la instalación a la rutina semanal con archivos de práctica. Este README es la referencia completa. Los cambios de cada versión están en el [registro de cambios](CHANGELOG.md). Lo nuevo de cada versión, explicado parte por parte con diagramas, está en los reportes visuales (en inglés): [0.10.0](docs/reports/0.10.0.md), [0.9.0](docs/reports/0.9.0.md), [0.8.0](docs/reports/0.8.0.md) y [0.7.0](docs/reports/0.7.0.md).
+**¿Primera vez?** Empieza por el [tutorial](docs/tutorial/README.md): te lleva de la instalación a la rutina semanal con archivos de práctica. Este README es la referencia completa. Los cambios de cada versión están en el [registro de cambios](CHANGELOG.md). Lo nuevo de cada versión, explicado parte por parte con diagramas, está en los reportes visuales (en inglés): [0.12.0](docs/reports/0.12.0.md), [0.11.0](docs/reports/0.11.0.md), [0.10.0](docs/reports/0.10.0.md), [0.9.0](docs/reports/0.9.0.md), [0.8.0](docs/reports/0.8.0.md) y [0.7.0](docs/reports/0.7.0.md).
 
 ---
 
@@ -832,6 +832,19 @@ YouTube recomienda videos a cada espectador, no canales, y un canal puede cambia
 
 `pip install .` copia el código dentro de Python, así que un `git pull` solo no cambia el comando `raxcs`. `raxcs actualizar` compara tu versión con la de GitHub, revisa que el clon no tenga cambios tuyos, hace `git pull --ff-only`, `pip install .` con tus extras y `doctor`, y lista las opciones nuevas del config. Detalles en el [capítulo 1](docs/tutorial/01-instalar.md#actualizar-a-una-versión-nueva).
 
+### 5.18 Tu audiencia (`audiencia.py`)
+
+Desde la 0.12, `raxcs audiencia` guarda lo que midió Studio de tu audiencia, como partes de un total, cada una con su fuente y su fecha. No inventa una persona: lo medido es medido, lo copiado es copiado y tus suposiciones son supuestos. Paso a paso en el [capítulo 19 del tutorial](docs/tutorial/19-audiencia.md); con diagramas, en el [reporte de la 0.12.0](docs/reports/0.12.0.md).
+
+| Paso | Regla | Por qué así |
+|---|---|---|
+| Exportaciones | El campo sale del nombre de la columna (español o inglés). Parte = % de visualizaciones tal cual, o vistas ÷ suma de filas; la fila Total no cuenta | La exportación del modo avanzado no necesita conectar tu cuenta |
+| Tarjetas | `canales`, `contenido`, `formatos`, `horario`, escritas por ti | La pestaña Audiencia no las exporta |
+| Lecturas | Cada campo y fecha se guarda en `audiencia_lecturas`; la misma fecha reemplaza a la anterior | Ver si tu audiencia cambia |
+| Resumen | Solo campos medidos: lo más grande de países, edad, dispositivo y suscripción | Una frase que no mezcla datos con suposiciones |
+| Supuestos | Coincide si uno contiene al otro; sin dato si el campo no se midió | Tus ideas sobre tu audiencia, puestas a prueba |
+| Enlaces | `formatos` cuenta cuántos canales de cada formato ve tu audiencia y desempata con eso; `brief` agrega lo medido | El perfil sirve si cambia lo que haces |
+
 ### 5.9 En qué se basa cada cálculo
 
 | Cálculo | Método | Referencia |
@@ -1278,6 +1291,7 @@ Donde dice `<proyecto>` puedes poner el nombre de una carpeta en `projects/`, la
 | `goal` | `[--csv studio.csv [--period A..B]] [--target n] [--v ...] [--per-month ...] [--growth %] [--hours-week n] [--escenarios]` | Proyección declarada hacia la meta. `--period` dice qué rango exportaste, para medir `v` bien |
 | `conocimiento` | `[--tema texto] [--aplica brief\|publish\|evergreen\|…] [--plataforma youtube\|tiktok\|…] [--tipo oficial\|…] [--revisar-fuentes] [--marcar-revisado FUENTE] [--nota texto] [--guardadas paginas.json] [--offline] [--sin-cache] [--copiar archivo.toml] [--hoy AAAA-MM-DD]` | Lo que se sabe de cómo recomienda YouTube, con fuente, fecha y confianza → `output/conocimiento.md`. Filtra por tema, comando, plataforma o tipo. `--revisar-fuentes` compara las páginas oficiales y el blog con la copia anterior (con `--offline`, desde `--guardadas`); `--marcar-revisado` cierra los cambios de una fuente; `--copiar` hace tu copia editable |
 | `radar` | `[--fuentes youtube hackernews arxiv noticias github wikipedia] [--tema t1 t2] [--tema-en t1 t2] [--horas 48] [--channel @a @b] [--rss a.xml] [--guardado radar-items.json] [--series s.json] [--offline] [--hoy AAAA-MM-DDTHH:MM] [--top 5] [--sin-cache] [--programar] [--cada 4] [--sin-relevancia] [--umbral 0.4] [--probar "título"] [--marcar URL si\|no] [--calibrar [DIAS]]` | Radar de tendencias → `output/radar.md`, `radar-resumen.txt` y `radar-items.json`: videos que despegan, tus temas en varias fuentes, temas emergentes y el pico de ayer en Wikipedia. Cada revisión se compara con las anteriores. `--programar` muestra la línea para correrlo cada `--cada` horas, sin programar nada. Solo cuenta lo de tu nicho (sección 5 y `output/radar-relevancia.csv`); `--sin-relevancia` cuenta todo. `--probar` da el puntaje de un título, `--marcar` enseña con tus decisiones y `--calibrar` compara umbrales con lo ya leído |
+| `audiencia` | `[--exportacion CSV] [--tarjetas tarjetas.csv] [--busquedas audiencia.csv] [--supuesto campo=valor] [--fecha AAAA-MM-DD]` | Perfil de tu audiencia con lo que midió Studio → `output/audiencia.md`: países, edad, género, dispositivo y más de las exportaciones del modo avanzado, las tarjetas de la pestaña Audiencia copiadas a mano y tus búsquedas. Cada lectura queda con su fecha; tus supuestos se comparan con lo medido. Sin opciones, rehace el reporte con lo guardado. `brief` y `formatos` usan lo guardado |
 | `formatos` | `[--studio CSV] [--rss archivo.xml] [--channel @canal] [--csv archivo.csv] [--offline] [--hoy AAAA-MM-DD] [--min-canales 3] [--min-videos 3] [--max-comun 0.4] [--probar "título"] [--sin-relevancia] [--top 15]` | Formatos de título que usan 3 canales o más → `output/formatos.md` y `output/formatos.csv`. Sin fuentes, usa todos tus `studio-import` y el RSS de `sources.youtube_channels`. Dos listas: de tu nicho (encaje con la relevancia de la 0.10) y de fuera para adaptar. `--probar` muestra las frases y el esqueleto de un título |
 | `series` | `[--studio CSV] [--rss archivo.xml] [--channel @canal] [--csv archivo.csv] [--playlist ID] [--playlist-rss archivo.xml] [--min-episodios 3] [--offline] [--hoy AAAA-MM-DD]` | Series de un canal: títulos numerados (parte, ep., día, #) o listas de reproducción → `output/series.md`, con ritmo, si sigue activa y último ÷ primero |
 | `actualizar` | `[--revisar] [--completar-config] [--remoto dueño/repo] [--rama master] [--carpeta ruta] [--sin-pip]` | Trae la versión nueva de GitHub: compara versiones y muestra lo nuevo del CHANGELOG, revisa que el clon no tenga cambios tuyos, `git pull --ff-only`, `pip install .` con los extras que ya tienes y `doctor`. Lista las opciones nuevas del ejemplo que tu `config.toml` no tiene; `--completar-config` agrega las secciones que faltan, con una copia de tu archivo en `privado/`. `--revisar` no cambia nada |

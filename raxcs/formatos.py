@@ -285,8 +285,8 @@ def medir(sk: str, vids: list[dict], s: dict, juez=None, now: datetime | None = 
 def ordenar(formatos: list[dict], s: dict) -> tuple[list[dict], list[dict]]:
     """(yours, to adapt). Written rule, no combined score: channels, then times the usual, then recent.
     Without a relevance judge (encaje None) every format goes to the first list."""
-    def key(f):
-        return (-f["canales"], -(f["veces_mediana"] or 0), -(f["reciente"] or 0))
+    def key(f):  # channels your audience watches (0.12) break ties after channels
+        return (-f["canales"], -(f.get("audiencia") or 0), -(f["veces_mediana"] or 0), -(f["reciente"] or 0))
     tuyos = [f for f in formatos if f["encaje"] is None or f["encaje"] >= s["encaje_min"]]
     fuera = [f for f in formatos if f["encaje"] is not None and f["encaje"] < s["encaje_min"]
              and f["canales"] >= s["fuera_min_canales"] and (f["veces_mediana"] or 0) >= s["fuera_min_veces"]]
@@ -413,12 +413,13 @@ def _veces(f) -> str:
 def _tabla(fs: list[dict], top: int) -> list[str]:
     if not fs:
         return ["_Ninguno._", ""]
-    out = ["| Formato | Canales | Videos | Veces lo habitual (mediana) | Vistas por día (mediana) | Recientes | Encaje |",
-           "|---|---|---|---|---|---|---|"]
+    out = ["| Formato | Canales | Tu audiencia ve | Videos | Veces lo habitual (mediana) | Vistas por día (mediana) | Recientes | Encaje |",
+           "|---|---|---|---|---|---|---|---|"]
     for f in fs[:top]:
         enc = f"{f['encaje']:.0%}" if f["encaje"] is not None else "sin dato"
         rec = f"{f['reciente']:.0%}" if f["reciente"] is not None else "sin dato"
-        out.append(f"| `{f['esqueleto']}` | {f['canales']} | {f['videos']} | {_veces(f)} | {_n(f['vistas_dia_mediana'])} | {rec} | {enc} |")
+        aud = f"{f['audiencia']} de {f['canales']}" if f.get("audiencia") is not None else "sin dato"
+        out.append(f"| `{f['esqueleto']}` | {f['canales']} | {aud} | {f['videos']} | {_veces(f)} | {_n(f['vistas_dia_mediana'])} | {rec} | {enc} |")
     out.append("")
     for f in fs[:top]:
         out.append(f"**`{f['esqueleto']}`**: " + "; ".join(
@@ -433,7 +434,7 @@ def to_markdown(tuyos, fuera, n_videos, n_canales, fuentes, s, metodo, top=15) -
            f"{n_videos} videos de {n_canales} canales. Un formato es una frase de título que usan "
            f"{s['min_canales']} canales o más, en {s['min_videos']} videos o más. `{{n}}` es un número y `…` son de 1 a 3 palabras que cambian.", "",
            "## 1. Formatos de tu nicho", "",
-           f"Encaje de {s['encaje_min']:.0%} o más (relevancia: {metodo}). Orden: canales, luego veces lo habitual, luego recientes.", ""]
+           f"Encaje de {s['encaje_min']:.0%} o más (relevancia: {metodo}). Orden: canales, luego cuántos ve tu audiencia, luego veces lo habitual, luego recientes.", ""]
     out += _tabla(tuyos, top)
     out += ["## 2. Formatos de fuera que podrías adaptar", "",
             f"Encaje bajo, pero {s['fuera_min_canales']} canales o más y {s['fuera_min_veces']:g}x o más: un formato de otro nicho que se puede llevar al tuyo.", ""]

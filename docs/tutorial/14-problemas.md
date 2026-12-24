@@ -152,7 +152,7 @@ Si una columna de `topics` dice `sin dato (hacen falta 12 semanas)` o `sin dato 
 | Algo de tu nicho queda fuera | No tiene ninguna pista en el título | `raxcs radar --probar "título"` dice por qué. Agrega la palabra a `nicho_en`, o a `si` del término en `[radar.sentidos]`, o márcalo con `--marcar URL si` (capítulo 17) |
 | `Veces su inicio normal` siempre "sin dato" | El radar todavía no midió 3 videos del canal a esa edad | Déjalo correr cada pocas horas unas semanas (capítulo 16); mientras, mira "Veces la mediana del canal" |
 
-## Formatos, series y actualizar
+## Formatos, series, audiencia y actualizar
 
 | Mensaje | Qué pasa | Cómo arreglarlo |
 |---|---|---|
@@ -160,6 +160,9 @@ Si una columna de `topics` dice `sin dato (hacen falta 12 semanas)` o `sin dato 
 | `… no parece un CSV de studio-import (faltan title y channel)` | `--studio` recibió otro CSV | Usa el CSV que escribe `studio-import`, o pásalo con `--csv` |
 | `… necesita las columnas title (o titulo) y channel (o canal)` | Tu CSV no tiene esas columnas | Renombra las columnas del CSV |
 | `Formatos: 0 de tu nicho, …` | Pocos videos, o tu relevancia no reconoce sus títulos | Junta más copias de Studio, prueba `--sin-relevancia` o baja `--min-canales` |
+| `No sé de qué trata …: sus columnas son …` | Una exportación de Studio que `audiencia` no reconoce | Exporta una de las dimensiones del capítulo 19, o agrega el nombre de la columna a `CAMPOS` en `audiencia.py` |
+| `… no tiene filas con datos (Studio a veces oculta …)` | Studio no muestra esa dimensión con pocos espectadores | Prueba con un periodo más largo, o deja ese campo para más adelante |
+| `No hay datos de audiencia: …` | Nunca se importó nada | Corre `raxcs audiencia --exportacion archivo.csv` |
 | `No encontré el clon del repositorio …` | `actualizar` no sabe dónde clonaste raxcs | Corre el comando dentro del clon o usa `--carpeta` |
 | `Cambiaste archivos del repositorio: …` | Hay cambios tuyos en archivos de git | Guárdalos aparte o descártalos (`git restore`) antes de actualizar |
 | `git pull --ff-only no pudo avanzar: …` | Tu copia y GitHub tomaron caminos distintos, o no hay conexión | Nada cambió. Revisa `git status`; si hiciste commits propios, pide ayuda antes de seguir |
