@@ -169,6 +169,14 @@ Lo que hay que arreglar o agregar antes de dar el sistema por terminado. Cada ve
 - **Lo que queda:** se probó con un Argos simulado, no con el real (pesa varios cientos de MB). MiniSBD y spaCy descargan un modelo chico la primera vez, así que esa primera corrida necesita internet. Argos 1.9 o anterior no tiene esta opción: hay que actualizarlo.
 - **Arreglo previsto:** correr `raxcs investigar --idiomas es en` en tu computadora con Argos 1.11 y anotar lo que pase.
 
+## Sitios de tu nicho (0.12.2)
+
+### 18. Solo Hacker News trae el sitio de un enlace
+
+- **Estado:** abierto.
+- **El problema:** `dominios` solo actúa cuando un elemento del radar trae el sitio al que enlaza, y hoy solo Hacker News lo trae. Los videos de YouTube, GitHub y arXiv no enlazan afuera. Además el sitio llega en la descripción, así que pesa la mitad (0.3) y solo no basta para que un elemento cuente.
+- **Arreglo previsto:** leer los enlaces de la descripción de los videos de YouTube (ya vienen en la API, sin costo extra) y decidir con tus marcas si un sitio propio debe pesar como una pista del título.
+
 ## Otros pendientes conocidos
 
 - **Probar las fuentes de internet en vivo.** El radar (0.9) y la relevancia (0.10) se probaron con respuestas guardadas. La primera revisión real es la prueba.

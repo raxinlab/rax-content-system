@@ -15,7 +15,7 @@ Empieza por YouTube y está pensado para sumar otras plataformas (TikTok, Reels,
 
 Creado por Raymond Paradell ([@raxinlab](https://github.com/raxinlab), [RaxLab.Tech](https://raxlab.tech)).
 
-**¿Primera vez?** Empieza por el [tutorial](docs/tutorial/README.md): te lleva de la instalación a la rutina semanal con archivos de práctica. Este README es la referencia completa. Los cambios de cada versión están en el [registro de cambios](CHANGELOG.md). Lo nuevo de cada versión, explicado parte por parte con diagramas, está en los reportes visuales (en inglés): [0.12.1](docs/reports/0.12.1.md), [0.12.0](docs/reports/0.12.0.md), [0.11.0](docs/reports/0.11.0.md), [0.10.0](docs/reports/0.10.0.md), [0.9.0](docs/reports/0.9.0.md), [0.8.0](docs/reports/0.8.0.md) y [0.7.0](docs/reports/0.7.0.md).
+**¿Primera vez?** Empieza por el [tutorial](docs/tutorial/README.md): te lleva de la instalación a la rutina semanal con archivos de práctica. Este README es la referencia completa. Los cambios de cada versión están en el [registro de cambios](CHANGELOG.md). Lo nuevo de cada versión, explicado parte por parte con diagramas, está en los reportes visuales (en inglés): [0.12.2](docs/reports/0.12.2.md), [0.12.1](docs/reports/0.12.1.md), [0.12.0](docs/reports/0.12.0.md), [0.11.0](docs/reports/0.11.0.md), [0.10.0](docs/reports/0.10.0.md), [0.9.0](docs/reports/0.9.0.md), [0.8.0](docs/reports/0.8.0.md) y [0.7.0](docs/reports/0.7.0.md).
 
 ---
 
@@ -805,7 +805,7 @@ El radar busca por palabras, y una palabra puede tener varios sentidos: "python"
 |---|---|---|
 | Excluidas y sentidos | `niche.exclude` deja fuera. En `[radar.sentidos]`, una palabra `no` sin ninguna `si` deja fuera; una `si` hace contar | Tú sabes qué otros sentidos tiene tu término; una palabra `si` solo actúa junto a su término |
 | Fuentes de confianza | `confiar_en` (tus canales vigilados y GitHub) cuenta siempre y enseña palabras | Esos canales los elegiste tú; en GitHub todo es código |
-| Pistas | Término claro, palabra declarada (`[niche] keywords`, `nicho_en`, `lexicos`), versión o sitio de tu nicho: 0.6. Palabra aprendida de 2 o más títulos de referencia: 0.3; de uno: 0.15. En la descripción o el resumen: la mitad. Puntaje = 1 − Π(1 − pista) | Indicios independientes (noisy-OR): las palabras neutras no restan. Un término ambiguo no es pista. Un título de referencia no vota por sí mismo |
+| Pistas | Término claro, palabra declarada (`[niche] keywords`, `nicho_en`, `lexicos`), versión o sitio de tu nicho (de `lexicos` o de tu lista `dominios`, desde la 0.12.2): 0.6. El sitio viene en la descripción del enlace, así que en la práctica pesa 0.3. Palabra aprendida de 2 o más títulos de referencia: 0.3; de uno: 0.15. En la descripción o el resumen: la mitad. Puntaje = 1 − Π(1 − pista) | Indicios independientes (noisy-OR): las palabras neutras no restan. Un término ambiguo no es pista. Un título de referencia no vota por sí mismo |
 | Tus marcas | Con 5 marcas `si` y 5 `no`: Bayes ingenuo con suavizado de Laplace y probabilidades previas iguales; puntaje = promedio de pistas y modelo | Aprende de tus decisiones, no de una regla fija |
 | Estado | Cuenta ≥ `umbral` (0.4); dudoso ≥ umbral − `banda` (0.25); fuera, menos. Sin otras palabras: "sin contexto" | Una franja de dudosos en vez de un corte seco; nada se inventa |
 | Nuevo y fuera de tu perfil | Temas emergentes calculados con lo dudoso o fuera (menos lo vetado por otro sentido) | Algo de verdad nuevo no se parece a tu perfil de hoy |

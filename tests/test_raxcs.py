@@ -2429,6 +2429,40 @@ class TestRelevanciaChapter(Workspace):
         self.assertIn("palabra de tu sentido: language", out)
 
 
+class TestDominios(unittest.TestCase):
+    """0.12.2: radar.relevancia.dominios adds your own sites to the starter vocabularies' sites."""
+
+    CFG = {"niche": {"keywords": {}, "description": "Minecraft técnico"},
+           "radar": {"relevancia": {"lexicos": ["programacion"], "dominios": ["https://www.Minecraft.wiki/w/Redstone"]}}}
+
+    def test_dominio_normalizes_an_address(self):
+        self.assertEqual(relevancia.dominio("https://www.Minecraft.wiki/w/Redstone?x=1"), "minecraft.wiki")
+        self.assertEqual(relevancia.dominio("es.minecraft.wiki"), "es.minecraft.wiki")
+        self.assertEqual(relevancia.dominio("minecraft.wiki:443"), "minecraft.wiki")
+
+    def test_your_site_and_its_subdomains_are_a_clue(self):
+        j = relevancia.Juez(relevancia.config(self.CFG), ["redstone"], [], [])
+        r = j.judge("Ask HN: a clock that ticks every 4 seconds", "hackernews", "sitio es.minecraft.wiki")
+        self.assertIn("minecraft.wiki (sitio de tu nicho, en la descripción)", r["pistas"])
+        self.assertEqual((r["valor"], r["estado"]), (0.3, "dudoso"), "el enlace es contexto: pesa la mitad")
+        r = j.judge("Ask HN: redstone clock that ticks every 4 seconds", "hackernews", "sitio minecraft.wiki")
+        self.assertTrue(r["cuenta"], "con una pista más en el título, cuenta")
+        self.assertEqual(j.judge("Ask HN: a clock", "hackernews", "sitio notminecraft.wiki")["pistas"], [])
+
+    def test_without_the_option_nothing_changes(self):
+        cfg = {"niche": {}, "radar": {"relevancia": {"lexicos": ["programacion"]}}}
+        j = relevancia.Juez(relevancia.config(cfg), [], [], [])
+        self.assertEqual(j.judge("Ask HN: a clock", "hackernews", "sitio minecraft.wiki")["pistas"], [])
+        self.assertNotIn("#minecraft", j.huella_texto, "la huella del perfil no cambia sin dominios")
+        self.assertIn("minecraft.wiki", relevancia.Juez(relevancia.config(self.CFG), [], [], []).huella_texto)
+
+    def test_validation(self):
+        bad = lambda v: relevancia.validate({"radar": {"relevancia": {"dominios": v}}})
+        self.assertEqual(bad(["minecraft.wiki", "https://es.minecraft.wiki/"]), [])
+        self.assertTrue(any("lista de textos" in e for e in bad("minecraft.wiki")))
+        self.assertTrue(any("no parece un sitio" in e for e in bad(["minecraft"])))
+
+
 class TestRelevanciaFixes(unittest.TestCase):
     """The five weak spots listed before launch, and what 0.10 does about each."""
 

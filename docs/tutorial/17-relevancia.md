@@ -17,7 +17,7 @@ Lee el título como lo leerías tú: el término solo no basta, importa el resto
    | Un término tuyo claro | 0.6 | Tus términos que no están en `[radar.sentidos]` |
    | Una palabra declarada | 0.6 | Tus palabras clave de `[niche]`, `nicho_en` y los vocabularios de `lexicos` |
    | Un número de versión, como 3.15 | 0.6 | Una serpiente no tiene versiones |
-   | Un sitio de tu nicho | 0.6 | El enlace que da Hacker News, si es de `github.com`, `pypi.org`… |
+   | Un sitio de tu nicho | 0.6 en la regla, 0.3 en la práctica | El enlace que da Hacker News, si es de un sitio de `lexicos` (`github.com`, `pypi.org`…) o de tu lista `dominios`. Ese enlace va en la descripción, así que pesa la mitad: solo, deja el elemento como dudoso; con una pista más en el título, cuenta |
    | Una palabra aprendida | 0.3 | Sale en 2 o más títulos de tus canales y fuentes de confianza |
    | Una palabra aprendida una vez | 0.15 | Sale en 1 de esos títulos |
    | Cualquiera de arriba, pero en la descripción | la mitad | La descripción de un video, el resumen de un paper de arXiv |
@@ -175,6 +175,7 @@ dudosos = "aparte"                # "contar" para que los dudosos cuenten
 lexicos = ["programacion", "fintech"]
 nicho_en = "programming, software, developer, credit scoring"   # palabras o frases tuyas, separadas por comas
 confiar_en = ["youtube", "github"]
+dominios = ["minecraft.wiki"]     # tus sitios; también cuenta es.minecraft.wiki
 sin_contexto = "contar"
 min_marcas = 5
 perfil_viejo_dias = 90            # avisa si tu perfil no cambia en tanto tiempo
@@ -185,6 +186,7 @@ python = { si = ["code", "programming", "pip", "django", "pandas", "library", "l
 ```
 
 - **`lexicos`** son vocabularios de inicio que trae raxcs, en español y en inglés: `programacion` (programación, datos, IA y matemáticas) y `fintech` (crédito, pagos, banca). Están en `raxcs/saber/lexicos.toml`. Son un punto de partida escrito a mano, no datos medidos.
+- **`dominios`** suma tus propios sitios a los de `lexicos`. Puedes escribir el sitio (`minecraft.wiki`) o pegar una dirección completa: raxcs se queda con el sitio y quita `https://`, `www.` y la ruta. Un subdominio cuenta (`es.minecraft.wiki`), un sitio que solo se parece no (`notminecraft.wiki`). Hoy solo los enlaces de Hacker News traen un sitio, así que esta pista aparece poco.
 - **Un término con más de un sentido va en `[radar.sentidos]`,** aunque sea con listas vacías: así deja de contar como pista por sí solo.
 - **El perfil se arma de nuevo en cada revisión** con tu config y con lo que publican tus canales. No hay un perfil guardado que se ponga viejo solo.
 

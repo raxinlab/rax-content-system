@@ -5,6 +5,7 @@
 | [Tutorial](tutorial/README.md) | Aprender a usar el sistema paso a paso, de la instalación a la rutina de cada semana |
 | [README del proyecto](../README.md) | Referencia completa: arquitectura, diagramas UML, fórmulas, modelo de datos y comandos |
 | [Registro de cambios](../CHANGELOG.md) | Qué cambió en cada versión |
+| [Reporte de la 0.12.2](reports/0.12.2.md) | La opción `dominios`: tus propios sitios como pista de nicho en el radar. En inglés |
 | [Reporte de la 0.12.1](reports/0.12.1.md) | El arreglo de la traducción automática con PyTorch 2.6, con el porqué. En inglés |
 | [Reporte de la 0.12.0](reports/0.12.0.md) | Lo nuevo de la 0.12 (el perfil de tu audiencia), parte por parte, con diagramas. En inglés |
 | [Reporte de la 0.11.0](reports/0.11.0.md) | Lo nuevo de la 0.11 (formatos, series y actualizar), parte por parte, con diagramas. En inglés |

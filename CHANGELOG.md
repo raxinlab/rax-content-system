@@ -2,6 +2,31 @@
 
 Los cambios de cada versión de `raxcs`, la más nueva primero. Las versiones siguen el formato MAYOR.MENOR.PARCHE.
 
+## 0.12.2 (24 de diciembre de 2026)
+
+Explicado con el porqué: [reporte de la 0.12.2](docs/reports/0.12.2.md) (en inglés).
+
+**Agregado**
+
+- **`dominios` en `[radar.relevancia]`:** tu lista de sitios que cuentan como pista de tu nicho, además de los que traen los vocabularios de `lexicos`. Ejemplo: `dominios = ["minecraft.wiki"]`. *Por qué:* los sitios de los vocabularios son de programación y fintech (`github.com`, `pypi.org`…), y tu nicho ahora es Minecraft técnico; no había forma de decirle al radar cuáles son tus sitios. Puedes pegar una dirección completa: raxcs se queda con el sitio. Un subdominio cuenta (`es.minecraft.wiki`), un sitio que solo se parece no.
+- La huella de tu perfil incluye tus dominios, así que el aviso de "tu perfil no cambia desde hace 90 días" sabe cuando los cambias. Sin la opción, la huella queda igual que antes.
+
+**Corregido en la documentación**
+
+- El capítulo 17 y el README decían que un sitio de tu nicho vale 0.6. En el código vale 0.6, pero el sitio llega en la descripción del enlace, y la descripción pesa la mitad: en la práctica es 0.3. Un enlace solo deja el elemento como dudoso; con una pista más en el título, cuenta. No cambió el cálculo, solo lo que dice la documentación.
+
+**Lo que no hace, a propósito**
+
+- No lee las páginas de esos sitios. Solo usa el sitio del enlace que ya trae Hacker News.
+
+**Pendiente antes del lanzamiento**
+
+- Punto 18 de [docs/PENDIENTES.md](docs/PENDIENTES.md): hoy solo Hacker News trae el sitio de un enlace, así que esta pista aparece poco.
+
+**Pruebas**
+
+- 306 pruebas (antes 302): el sitio de una dirección pegada, que cuenten los subdominios y no los parecidos, que sin la opción nada cambie y que una entrada mala se avise.
+
 ## 0.12.1 (24 de diciembre de 2026)
 
 Arreglo, explicado con el porqué: [reporte de la 0.12.1](docs/reports/0.12.1.md) (en inglés).

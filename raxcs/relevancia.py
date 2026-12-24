@@ -58,8 +58,18 @@ VERSION = re.compile(r"^v?\d+\.\d+(\.\d+)?$")
 
 DEFAULTS = {"activar": True, "umbral": 0.4, "banda": 0.15, "dudosos": "aparte", "nicho_en": "",
             "confiar_en": ["youtube", "github"], "lexicos": ["programacion"], "sin_contexto": "contar", "min_marcas": 5,
-            "usar_embeddings": False, "umbral_embeddings": 0.35, "perfil_viejo_dias": 90, "aviso_dudosos": 0.2}
+            "usar_embeddings": False, "umbral_embeddings": 0.35, "perfil_viejo_dias": 90, "aviso_dudosos": 0.2,
+            "dominios": []}
 W_CONTEXT = 0.5  # a clue found only in the description or abstract weighs half
+
+
+def dominio(texto: str) -> str:
+    """"https://www.Minecraft.wiki/w/Redstone" -> "minecraft.wiki". The host is what Hacker News
+    links carry, so a pasted address and a bare domain end up the same."""
+    t = texto.strip().lower()
+    t = re.sub(r"^[a-z][a-z0-9+.-]*://", "", t)
+    t = re.split(r"[/?#:]", t, maxsplit=1)[0]
+    return t.removeprefix("www.").strip(".")
 
 
 def lexicons() -> dict:
@@ -108,6 +118,14 @@ def validate(cfg: dict) -> list[str]:
     for k in ("confiar_en", "lexicos"):
         if k in rc and (not isinstance(rc[k], list) or any(not isinstance(x, str) for x in rc[k])):
             errs.append(f"radar.relevancia.{k} debe ser una lista de textos")
+    if "dominios" in rc:
+        if not isinstance(rc["dominios"], list) or any(not isinstance(x, str) for x in rc["dominios"]):
+            errs.append("radar.relevancia.dominios debe ser una lista de textos, como [\"minecraft.wiki\"]")
+        else:
+            for x in rc["dominios"]:
+                d = dominio(x)
+                if "." not in d or " " in d:
+                    errs.append(f"radar.relevancia.dominios: '{x}' no parece un sitio; escribe algo como \"minecraft.wiki\"")
     if isinstance(rc.get("lexicos"), list):
         known = lexicons()
         for x in rc["lexicos"]:
@@ -308,10 +326,13 @@ class Juez:
                     *[w for name in rc.get("lexicos", []) for w in lex.get(name, {}).get("palabras", [])]]
         declared = [d for d in declared if norm(d) not in ambiguous]
         learn = [*refs, rc.get("descripcion", ""), *rc.get("own_titles", [])]
+        # sites of the starter vocabularies, plus your own (radar.relevancia.dominios)
         dominios = [d for name in rc.get("lexicos", []) for d in lex.get(name, {}).get("dominios", [])]
+        dominios += [dominio(d) for d in rc.get("dominios", []) if dominio(d) and dominio(d) not in dominios]
         self.perfil = Perfil(declared, [x for x in learn if x], corpus, clear, dominios)
         self.huella_texto = "|".join(sorted(declared)) + "#" + "|".join(sorted(x for x in learn[len(refs):] if x)) + "#" + \
-            repr(sorted((k, sorted(v.get("si", [])), sorted(v.get("no", []))) for k, v in rc.get("sentidos", {}).items()))
+            repr(sorted((k, sorted(v.get("si", [])), sorted(v.get("no", []))) for k, v in rc.get("sentidos", {}).items())) + \
+            ("#" + "|".join(sorted(dominio(d) for d in rc.get("dominios", []))) if rc.get("dominios") else "")
         self.marcas = Marcas(marks or [], self.remove, rc.get("min_marcas", 5))
         self.embed = embed
         self.metodo = "embeddings (coseno con la descripción del nicho)" if embed else "pistas del título"
