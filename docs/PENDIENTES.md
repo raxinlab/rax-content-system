@@ -4,7 +4,7 @@ Lo que hay que arreglar o agregar antes de dar el sistema por terminado. Cada ve
 
 **Estado:** abierto · reducido (hay un arreglo parcial, falta algo) · cerrado.
 
-Última revisión: 0.12.0, 24 de diciembre de 2026.
+Última revisión: 0.12.1, 24 de diciembre de 2026.
 
 ## Relevancia para tu nicho (radar)
 
@@ -158,6 +158,16 @@ Lo que hay que arreglar o agregar antes de dar el sistema por terminado. Cada ve
 - **Estado:** abierto.
 - **El problema:** el diseño pedía contar pedidos en los comentarios ("haz un video de", "parte 2"); no está.
 - **Arreglo previsto:** con la API de YouTube (`commentThreads`, 1 unidad por página), contar solo frases y palabras, sin guardar nombres.
+
+## Traducción automática (0.12.1)
+
+### 17. El arreglo de Argos sin probar con el modelo real
+
+- **Estado:** reducido en 0.12.1.
+- **El problema:** con PyTorch 2.6 o más nuevo, Argos no carga los modelos de Stanza de sus paquetes de idioma, y la traducción automática fallaba.
+- **Lo que hizo 0.12.1:** pide a Argos partir frases sin Stanza (MiniSBD en la 1.11, spaCy en la 1.10) y avisa una sola vez con el arreglo.
+- **Lo que queda:** se probó con un Argos simulado, no con el real (pesa varios cientos de MB). MiniSBD y spaCy descargan un modelo chico la primera vez, así que esa primera corrida necesita internet. Argos 1.9 o anterior no tiene esta opción: hay que actualizarlo.
+- **Arreglo previsto:** correr `raxcs investigar --idiomas es en` en tu computadora con Argos 1.11 y anotar lo que pase.
 
 ## Otros pendientes conocidos
 

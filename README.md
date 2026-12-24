@@ -15,7 +15,7 @@ Empieza por YouTube y está pensado para sumar otras plataformas (TikTok, Reels,
 
 Creado por Raymond Paradell ([@raxinlab](https://github.com/raxinlab), [RaxLab.Tech](https://raxlab.tech)).
 
-**¿Primera vez?** Empieza por el [tutorial](docs/tutorial/README.md): te lleva de la instalación a la rutina semanal con archivos de práctica. Este README es la referencia completa. Los cambios de cada versión están en el [registro de cambios](CHANGELOG.md). Lo nuevo de cada versión, explicado parte por parte con diagramas, está en los reportes visuales (en inglés): [0.12.0](docs/reports/0.12.0.md), [0.11.0](docs/reports/0.11.0.md), [0.10.0](docs/reports/0.10.0.md), [0.9.0](docs/reports/0.9.0.md), [0.8.0](docs/reports/0.8.0.md) y [0.7.0](docs/reports/0.7.0.md).
+**¿Primera vez?** Empieza por el [tutorial](docs/tutorial/README.md): te lleva de la instalación a la rutina semanal con archivos de práctica. Este README es la referencia completa. Los cambios de cada versión están en el [registro de cambios](CHANGELOG.md). Lo nuevo de cada versión, explicado parte por parte con diagramas, está en los reportes visuales (en inglés): [0.12.1](docs/reports/0.12.1.md), [0.12.0](docs/reports/0.12.0.md), [0.11.0](docs/reports/0.11.0.md), [0.10.0](docs/reports/0.10.0.md), [0.9.0](docs/reports/0.9.0.md), [0.8.0](docs/reports/0.8.0.md) y [0.7.0](docs/reports/0.7.0.md).
 
 ---
 

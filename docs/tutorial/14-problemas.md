@@ -72,6 +72,7 @@ Si una columna de `topics` dice `sin dato (hacen falta 12 semanas)` o `sin dato 
 | La tabla Entre mercados dice `sin traducción` | No hay par, ni enlace de Wikipedia, ni traducción automática | Agrega el par con `raxcs pares --agregar`, o instala Argos Translate (capítulo 5) |
 | La tabla dice `sin validar: no se pudo leer el autocompletar` | No hubo internet o el autocompletar no respondió | Prueba más tarde; nada se rellena mientras tanto |
 | `aviso: [traducción automática] …` | Argos Translate está, pero le falta el paquete de idioma | `argospm update` y `argospm install translate-en_es` |
+| `aviso: [traducción automática] Argos Translate no pudo cargar su modelo de Stanza …` | Tu Argos es anterior a la 1.10 o tiene `ARGOS_CHUNK_TYPE=STANZA`, y tu PyTorch (2.6 o más nuevo) rechaza los modelos viejos de Stanza | `pip install -U argostranslate`, y quita `ARGOS_CHUNK_TYPE` si lo definiste. No desactives la revisión de PyTorch: cargar esos archivos sin ella puede ejecutar código |
 | `aviso: [wikipedia] …` en una traducción | Wikipedia no respondió | El término sigue con el siguiente método; se dice cuál |
 
 ## Proyecto y guion

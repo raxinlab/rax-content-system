@@ -422,6 +422,8 @@ argospm install translate-es_en
 
 Es pesado: trae dependencias grandes, entre ellas PyTorch. `raxcs doctor` dice si está instalado.
 
+Desde la 0.12.1, raxcs le pide a Argos que parta las frases sin Stanza (con MiniSBD en Argos 1.11 o más nuevo), porque PyTorch 2.6 y más nuevo rechaza los modelos viejos de Stanza que traen los paquetes de idioma. Si ya tenías Argos instalado, actualízalo con `pip install -U argostranslate`. Si quieres elegir tú cómo parte las frases, define la variable de entorno `ARGOS_CHUNK_TYPE` antes de correr raxcs y raxcs no la toca (un valor en el `settings.json` de Argos, en cambio, queda debajo del que pone raxcs).
+
 ### Gastar menos: la caché
 
 Todo lo que la investigación descarga de fuentes públicas queda guardado en `data/raxcs.db` con la fecha real de descarga. Si vuelves a preguntar lo mismo antes de que venza, el sistema lo reusa y te dice la fecha original, no la de hoy:

@@ -2,6 +2,32 @@
 
 Los cambios de cada versión de `raxcs`, la más nueva primero. Las versiones siguen el formato MAYOR.MENOR.PARCHE.
 
+## 0.12.1 (24 de diciembre de 2026)
+
+Arreglo, explicado con el porqué: [reporte de la 0.12.1](docs/reports/0.12.1.md) (en inglés).
+
+**Corregido**
+
+- **La traducción automática fallaba en cada término** con un mensaje largo de PyTorch (`weights_only`) y `Cannot load model … stanza … combined.pt`. *Por qué pasaba:* Argos Translate parte el texto en frases antes de traducir, y para el español usa Stanza. Los modelos de Stanza que traen los paquetes de idioma son archivos viejos, y PyTorch 2.6 cambió `torch.load` para cargar solo pesos (`weights_only=True`) por seguridad, así que los rechaza. *Arreglo:* antes de cargar Argos, raxcs le pide otra forma de partir las frases, sin Stanza: MiniSBD en Argos 1.11 o más nuevo, spaCy en la 1.10. Si definiste la variable de entorno `ARGOS_CHUNK_TYPE`, raxcs no la toca (un valor en el `settings.json` de Argos sí queda debajo del de raxcs).
+- **Un solo aviso, no uno por término.** Si Argos falla así, raxcs lo dice una vez con el arreglo (`pip install -U argostranslate`) y sigue la corrida sin traducción automática; los pares, tu audiencia y Wikipedia siguen funcionando. Otro error (falta un paquete de idioma, o la primera descarga de MiniSBD sin internet) también se avisa una vez por par de idiomas, y un `ARGOS_CHUNK_TYPE` que tu Argos no conoce ya no detiene la corrida.
+- El extra `traducir` pide `argostranslate>=1.11`.
+
+**Lo que no hace, a propósito**
+
+- No apaga la revisión de PyTorch (`weights_only=False` o `TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD`): cargar un archivo así puede ejecutar código escondido en él, y la variable afectaría a todo lo que use PyTorch en tu computadora.
+
+**Pendiente antes del lanzamiento**
+
+- Punto 17 de [docs/PENDIENTES.md](docs/PENDIENTES.md): no se probó con Argos y PyTorch reales, y Argos 1.9 o anterior no tiene cómo evitar Stanza.
+
+**Pruebas**
+
+- 302 pruebas (antes 294): la versión de Argos y su forma de partir frases, que tu `ARGOS_CHUNK_TYPE` gana, el aviso único, un aviso por par para otros errores, que un valor desconocido no detiene la corrida y que nunca se apaga la revisión de PyTorch.
+
+**Revisión antes de subir**
+
+- Se revisó el cambio contra el código real de Argos 1.10.0 y 1.11.0 (no instalado, leído): el nombre del ajuste, cuándo se lee, que `MINISBD` rompe la 1.10 y que nada de raxcs carga Argos antes. Encontró tres detalles, ya corregidos: el `settings.json` de Argos (documentado), un `ARGOS_CHUNK_TYPE` desconocido que detenía la corrida, y un error repetido por término sin internet.
+
 ## 0.12.0 (24 de diciembre de 2026)
 
 Lo nuevo de esta versión, explicado parte por parte con diagramas: [reporte visual de la 0.12.0](docs/reports/0.12.0.md) (en inglés). El plan, con el porqué: [diseño, parte B](docs/diseno/0.11.0.md).

@@ -21,7 +21,10 @@ strong in English and have little supply in Spanish. Four rules keep that honest
 from __future__ import annotations
 
 import csv
+import os
+import re
 import sqlite3
+import sys
 from pathlib import Path
 
 from . import signals
@@ -101,16 +104,81 @@ def audience_terms(con: sqlite3.Connection | None) -> set[str]:
 
 # ---------- translation ----------
 
+# Argos Translate splits text into sentences before translating, and it picks how when it is imported,
+# from the ARGOS_CHUNK_TYPE setting. Its default for most language packages is Stanza, and the Stanza
+# model files inside those packages are old pickles that PyTorch 2.6 and newer refuse to load
+# (torch.load now defaults to weights_only=True). raxcs translates short search terms, so it asks
+# Argos for a splitter that does not use Stanza. It never turns PyTorch's check off: loading a pickle
+# with weights_only=False can run code hidden in the file.
+_ARGOS = {"apagado": None, "pares": set()}   # after a failure, the rest of the run skips Argos (or that pair)
+
+
+def argos_chunk_type(version: str | None) -> str | None:
+    """The splitter to ask for: MINISBD from 1.11 (a small ONNX model), SPACY on 1.10 (no MiniSBD
+    there, and an unknown name would break Argos at import), None before 1.10 (no such setting)."""
+    nums = re.findall(r"\d+", version or "")[:2]
+    if len(nums) < 2:
+        return None
+    major, minor = int(nums[0]), int(nums[1])
+    if (major, minor) >= (1, 11):
+        return "MINISBD"
+    if (major, minor) == (1, 10):
+        return "SPACY"
+    return None
+
+
+def _prepare_argos() -> None:
+    """Sets the ARGOS_CHUNK_TYPE environment variable for this process only, before Argos is imported,
+    unless you set it. (A value in Argos's own settings.json is overridden by it: say so in the docs.)"""
+    if "argostranslate" in sys.modules or os.environ.get("ARGOS_CHUNK_TYPE"):
+        return
+    try:
+        from importlib import metadata
+        ct = argos_chunk_type(metadata.version("argostranslate"))
+    except Exception:
+        return
+    if ct:
+        os.environ["ARGOS_CHUNK_TYPE"] = ct
+
+
+def _stanza_torch_error(exc: Exception) -> bool:
+    text = str(exc)
+    return "weights_only" in text or ("stanza" in text.lower() and "Cannot load model" in text)
+
+
+ARGOS_FIX = ("[traducción automática] Argos Translate no pudo cargar su modelo de Stanza: tu PyTorch (2.6 o más "
+             "nuevo) rechaza esos archivos viejos. Actualiza con  pip install -U argostranslate  (la 1.11 parte "
+             "las frases con MiniSBD, sin Stanza) y vuelve a correr. Esta corrida sigue sin traducción automática; "
+             "los pares confirmados, tu audiencia y Wikipedia siguen funcionando (capítulo 14).")
+
+
 def machine_translate(text: str, src: str, dst: str) -> str | None:
-    """Argos Translate (MIT), offline. Returns None when it or its language package is not installed."""
+    """Argos Translate (MIT), offline. Returns None when it or its language package is not installed,
+    or when it already failed in this run with the Stanza/PyTorch problem (one message, not one per term)."""
+    if _ARGOS["apagado"] or (src, dst) in _ARGOS["pares"]:
+        return None
+    _prepare_argos()
     try:
         from argostranslate import translate as argos
     except ImportError:
         return None
+    except Exception as exc:   # e.g. a value of ARGOS_CHUNK_TYPE that this Argos does not know
+        _ARGOS["apagado"] = str(exc)
+        warn(f"[traducción automática] Argos Translate no arrancó ({exc!r}). Revisa ARGOS_CHUNK_TYPE "
+             "o actualiza con  pip install -U argostranslate. Esta corrida sigue sin traducción automática.")
+        return None
     try:
         out = argos.translate(text, src, dst)
-    except Exception as exc:  # missing language package, mostly
-        warn(f"[traducción automática] {text}: {exc}")
+    except Exception as exc:
+        if _stanza_torch_error(exc):
+            _ARGOS["apagado"] = str(exc)
+            warn(ARGOS_FIX)
+            return None
+        # a missing language package, or the first run of MiniSBD/spaCy without internet: the same
+        # error would repeat for every term, so say it once and skip this pair for the rest of the run
+        _ARGOS["pares"].add((src, dst))
+        warn(f"[traducción automática] {src}→{dst}, «{text}»: {exc}. Sigo sin traducción automática {src}→{dst} "
+             "en esta corrida (¿falta el paquete de idioma, o la primera vez no hubo internet?)")
         return None
     return out.strip() if out and out.strip() and norm(out.strip()) != norm(text) else None
 
