@@ -12,7 +12,7 @@ copies the code into Python's own folder, so a `git pull` alone updates the fold
     6. only with --config: append the missing sections, after a backup (append_sections)
 
 Your config.toml, data/, output/, projects/ and privado/ are in .gitignore, so git never touches them.
-`es_mas_nueva` is exercise A (docs/diseno/0.11.0.md): Raymond writes it.
+`es_mas_nueva` was exercise A (docs/diseno/0.11.0.md); Claude wrote it at Raymond's request, with the why in comments.
 """
 from __future__ import annotations
 
@@ -37,6 +37,18 @@ FREE = {"topics", "idiomas.pares", "radar.sentidos"}
 EXTRAS = {"faster_whisper": "transcribe", "sentence_transformers": "embeddings", "argostranslate": "traducir"}
 
 
+def _partes(version: str) -> tuple[int, int, int]:
+    """ "0.10" -> (0, 10, 0). Raises ValueError for anything that is not a version."""
+    trozos = version.strip().split(".")
+    # every part must be only digits: "", "abc", "0.x.1" or an HTML error page all fail here
+    if not 1 <= len(trozos) <= 3 or not all(t.isdigit() for t in trozos):
+        raise ValueError(f"No es una versión MAYOR.MENOR.PARCHE: {version!r}")
+    numeros = [int(t) for t in trozos]
+    # a missing part counts as 0, so "0.11" and "0.11.0" are the same version
+    numeros += [0] * (3 - len(numeros))
+    return numeros[0], numeros[1], numeros[2]
+
+
 def es_mas_nueva(remota: str, local: str) -> bool:
     """True when version `remota` is newer than version `local`.
 
@@ -45,7 +57,9 @@ def es_mas_nueva(remota: str, local: str) -> bool:
     A missing part counts as 0 ("0.11" equals "0.11.0"). Text that is not a version raises
     ValueError, so a broken download never looks like an update.
     """
-    raise NotImplementedError("Ejercicio A: escribe es_mas_nueva() (docs/diseno/0.11.0.md)")
+    # Text compares letter by letter: "0.1" vs "0.9" already decides, so "0.10.0" < "0.9.0".
+    # Tuples of numbers compare part by part, as numbers: (0, 10, 0) > (0, 9, 0).
+    return _partes(remota) > _partes(local)
 
 
 # ---------- 1. versions ----------

@@ -14,19 +14,21 @@ Trabajo en curso. La versión sigue en 0.10.0 hasta que la 0.11.0 esté completa
 - Busca el clon donde estás, donde corriste `pip install .` (lo que pip anota en `direct_url.json`) y donde está tu `config.toml`; `--carpeta` lo dice a mano. *Por qué:* el capítulo 1 instala desde el clon y luego trabaja en otra carpeta.
 - Nunca toca `config.toml`, `data/`, `output/`, `projects/` ni `privado/` (están fuera de git), nunca cambia un valor que escribiste y se detiene sin cambiar nada si tu copia y GitHub tomaron caminos distintos.
 
-**Ejercicios (los escribe Raymond)**
+**Ejercicios resueltos**
 
-- Ejercicio A, `es_mas_nueva()` en `raxcs/actualizar.py`: ¿la versión de GitHub es más nueva que la tuya? Hasta que esté escrito, `raxcs actualizar` se detiene y lo dice. La trampa: como texto, "0.10.0" va antes que "0.9.0".
+Raymond pidió que Claude los completara; cada paso tiene su porqué en un comentario, para estudiarlos.
+
+- Ejercicio A, `es_mas_nueva()` en `raxcs/actualizar.py`: ¿la versión de GitHub es más nueva que la tuya? Convierte cada versión en una tupla de números y compara las tuplas. *Por qué:* como texto, "0.10.0" va antes que "0.9.0", así que comparar textos nunca ofrecería la 0.10. Un texto que no es versión da `ValueError`, para que una descarga rota nunca parezca una actualización.
 - Ejercicio 1, `esqueleto()` en `raxcs/formatos.py`: convierte un título en su patrón, como `construi {x} en minecraft`. Es el primer paso de los formatos de la 0.11.
 
 **Pendiente antes del lanzamiento**
 
-En [docs/PENDIENTES.md](docs/PENDIENTES.md), sección "Actualizar": probarlo en Windows (`raxcs.exe` en uso, git en el PATH) y las opciones sueltas de config que no se agregan solas.
+En [docs/PENDIENTES.md](docs/PENDIENTES.md), sección "Actualizar": probarlo en Windows (`raxcs.exe` en uso, git en el PATH) las opciones sueltas de config que no se agregan solas, y que solo actualiza cuando cambia el número de versión.
 
 **Documentación y pruebas**
 
 - Capítulo 1: sección "Actualizar a una versión nueva". README: fila de `actualizar` en la referencia de comandos.
-- 264 pruebas (antes 246): cada pieza de `actualizar`, una vuelta real de `git pull` con un repositorio local que deja intacto un `config.toml`, y las pruebas de los dos ejercicios, que se saltan hasta que estén escritos.
+- 264 pruebas (antes 246): cada pieza de `actualizar`, una vuelta real de `git pull` con un repositorio local que deja intacto un `config.toml`, y las pruebas de los dos ejercicios.
 
 ## 0.10.0 (20 de diciembre de 2026)
 

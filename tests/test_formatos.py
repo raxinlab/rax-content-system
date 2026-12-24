@@ -1,7 +1,6 @@
 """Tests for exercise 1 (raxcs.formatos.esqueleto). Run: python -m unittest tests.test_formatos -v
 
-They are skipped while esqueleto() still raises NotImplementedError, so the rest of the suite stays
-green. Once you write the function, every case below must pass. Titles are invented examples.
+Titles are invented examples. The skip in setUp only matters if the function is replaced by a stub again.
 """
 import unittest
 

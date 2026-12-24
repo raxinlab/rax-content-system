@@ -1,6 +1,6 @@
 """Tests for exercise A (raxcs.actualizar.es_mas_nueva). Run: python -m unittest tests.test_actualizar -v
 
-Skipped while es_mas_nueva() still raises NotImplementedError."""
+The skip in setUp only matters if the function is replaced by a stub again."""
 import unittest
 
 from raxcs import actualizar

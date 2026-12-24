@@ -92,6 +92,13 @@ Lo que hay que arreglar o agregar antes de dar el sistema por terminado. Cada ve
 - **Por qué importa:** una opción nueva sin escribir usa su valor por defecto sin que lo veas en tu archivo.
 - **Arreglo previsto:** medir si hace falta; si sí, usar `tomlkit`, opcional, que edita TOML sin perder comentarios.
 
+### 8. Solo actualiza cuando cambia el número de versión
+
+- **Estado:** abierto.
+- **El problema:** `raxcs actualizar` compara números de versión. Un cambio subido sin versión nueva (como el trabajo "sin publicar" de la 0.11) no lo ve: dice que ya tienes la última.
+- **Por qué importa:** quien quiera probar lo que está en curso tiene que hacer `git pull` y `pip install .` a mano.
+- **Arreglo previsto:** decidir entre comparar también el commit de GitHub con el tuyo (`--en-curso`) o subir versiones de prueba como 0.11.0.dev1.
+
 ## Otros pendientes conocidos
 
 - **Probar las fuentes de internet en vivo.** El radar (0.9) y la relevancia (0.10) se probaron con respuestas guardadas. La primera revisión real es la prueba.
