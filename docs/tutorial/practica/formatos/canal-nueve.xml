@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- [EJEMPLO] Feed inventado para el tutorial de raxcs. No es un canal real; ningún número es un dato medido. -->
+<feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns:media="http://search.yahoo.com/mrss/" xmlns="http://www.w3.org/2005/Atom">
+  <yt:channelId>UCEJEMPLOseriesxxxxxxx9</yt:channelId>
+  <title>[EJEMPLO] Canal Nueve</title>
+  <entry>
+    <id>yt:video:EJEMPLOser000</id>
+    <yt:videoId>EJEMPLOser000</yt:videoId>
+    <title>[EJEMPLO] Minecraft Hardcore pero soy ingeniero - Día 1: el primer refugio</title>
+    <link rel="alternate" href="https://www.youtube.com/watch?v=EJEMPLOser000"/>
+    <published>2026-10-01T15:00:00+00:00</published>
+    <media:group>
+      <media:title>[EJEMPLO] Minecraft Hardcore pero soy ingeniero - Día 1: el primer refugio</media:title>
+      <media:community>
+        <media:statistics views="52000"/>
+      </media:community>
+    </media:group>
+  </entry>
+  <entry>
+    <id>yt:video:EJEMPLOser001</id>
+    <yt:videoId>EJEMPLOser001</yt:videoId>
+    <title>[EJEMPLO] Minecraft Hardcore pero soy ingeniero - Día 2: encontré diamantes</title>
+    <link rel="alternate" href="https://www.youtube.com/watch?v=EJEMPLOser001"/>
+    <published>2026-10-08T15:00:00+00:00</published>
+    <media:group>
+      <media:title>[EJEMPLO] Minecraft Hardcore pero soy ingeniero - Día 2: encontré diamantes</media:title>
+      <media:community>
+        <media:statistics views="31000"/>
+      </media:community>
+    </media:group>
+  </entry>
+  <entry>
+    <id>yt:video:EJEMPLOser002</id>
+    <yt:videoId>EJEMPLOser002</yt:videoId>
+    <title>[EJEMPLO] Minecraft Hardcore pero soy ingeniero - Día 3: la granja de hierro</title>
+    <link rel="alternate" href="https://www.youtube.com/watch?v=EJEMPLOser002"/>
+    <published>2026-10-15T15:00:00+00:00</published>
+    <media:group>
+      <media:title>[EJEMPLO] Minecraft Hardcore pero soy ingeniero - Día 3: la granja de hierro</media:title>
+      <media:community>
+        <media:statistics views="27000"/>
+      </media:community>
+    </media:group>
+  </entry>
+  <entry>
+    <id>yt:video:EJEMPLOser003</id>
+    <yt:videoId>EJEMPLOser003</yt:videoId>
+    <title>[EJEMPLO] Minecraft Hardcore pero soy ingeniero - Día 4: el nether</title>
+    <link rel="alternate" href="https://www.youtube.com/watch?v=EJEMPLOser003"/>
+    <published>2026-10-22T15:00:00+00:00</published>
+    <media:group>
+      <media:title>[EJEMPLO] Minecraft Hardcore pero soy ingeniero - Día 4: el nether</media:title>
+      <media:community>
+        <media:statistics views="26000"/>
+      </media:community>
+    </media:group>
+  </entry>
+  <entry>
+    <id>yt:video:EJEMPLOser004</id>
+    <yt:videoId>EJEMPLOser004</yt:videoId>
+    <title>[EJEMPLO] Minecraft Hardcore pero soy ingeniero - Día 5: el dragón</title>
+    <link rel="alternate" href="https://www.youtube.com/watch?v=EJEMPLOser004"/>
+    <published>2026-10-29T15:00:00+00:00</published>
+    <media:group>
+      <media:title>[EJEMPLO] Minecraft Hardcore pero soy ingeniero - Día 5: el dragón</media:title>
+      <media:community>
+        <media:statistics views="24000"/>
+      </media:community>
+    </media:group>
+  </entry>
+  <entry>
+    <id>yt:video:EJEMPLOser005</id>
+    <yt:videoId>EJEMPLOser005</yt:videoId>
+    <title>[EJEMPLO] Respondo sus preguntas de redstone</title>
+    <link rel="alternate" href="https://www.youtube.com/watch?v=EJEMPLOser005"/>
+    <published>2026-11-05T15:00:00+00:00</published>
+    <media:group>
+      <media:title>[EJEMPLO] Respondo sus preguntas de redstone</media:title>
+      <media:community>
+        <media:statistics views="8000"/>
+      </media:community>
+    </media:group>
+  </entry>
+</feed>

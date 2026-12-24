@@ -4,7 +4,7 @@ Lo que hay que arreglar o agregar antes de dar el sistema por terminado. Cada ve
 
 **Estado:** abierto · reducido (hay un arreglo parcial, falta algo) · cerrado.
 
-Última revisión: 0.10.0, 20 de diciembre de 2026; sección Actualizar, 24 de diciembre de 2026 (sin publicar).
+Última revisión: 0.11.0, 24 de diciembre de 2026.
 
 ## Relevancia para tu nicho (radar)
 
@@ -75,7 +75,7 @@ Lo que hay que arreglar o agregar antes de dar el sistema por terminado. Cada ve
   - Algo nuevo que sale en una sola fuente sigue sin verse.
   - **Arreglo previsto:** guardar cuántas veces aparece cada palabra nueva y avisar de las que crecen de una revisión a otra, aunque estén en una sola fuente.
 
-## Actualizar (`raxcs actualizar`, sin publicar)
+## Actualizar (`raxcs actualizar`, 0.11.0)
 
 ### 6. Probarlo en Windows
 
@@ -97,7 +97,39 @@ Lo que hay que arreglar o agregar antes de dar el sistema por terminado. Cada ve
 - **Estado:** abierto.
 - **El problema:** `raxcs actualizar` compara números de versión. Un cambio subido sin versión nueva (como el trabajo "sin publicar" de la 0.11) no lo ve: dice que ya tienes la última.
 - **Por qué importa:** quien quiera probar lo que está en curso tiene que hacer `git pull` y `pip install .` a mano.
-- **Arreglo previsto:** decidir entre comparar también el commit de GitHub con el tuyo (`--en-curso`) o subir versiones de prueba como 0.11.0.dev1.
+- **Lo que hay:** cada versión publicada sube su número, así que `actualizar` la ve.
+- **Arreglo previsto:** decidir entre comparar también el commit de GitHub con el tuyo (`--en-curso`) o subir versiones de prueba como 0.12.0.dev1.
+
+## Formatos y series (0.11.0)
+
+### 9. Con pocos videos salen pocos formatos
+
+- **Estado:** abierto.
+- **El problema:** una copia de Studio > Investigación trae casi un video por canal. En una copia real (96 videos de 93 canales) salieron 3 formatos, y los tres eran más tema que formato.
+- **Por qué importa:** con una bolsa chica, la lista dice poco o nada.
+- **Lo que hizo 0.11.0:** usa todos tus `studio-import` juntos y el RSS de tus canales; el resumen dice cuántos videos y canales leyó.
+- **Arreglo previsto:** juntar varias semanas de copias de Studio de RaxLab y medir cuántos formatos salen; si siguen siendo pocos, sumar la búsqueda de la API (`search.list`, 100 unidades cada una).
+
+### 10. La misma idea con otras palabras
+
+- **Estado:** reducido en 0.11.0.
+- **El problema:** "Construí una computadora" y "Hice una computadora" son el mismo formato con dos frases distintas.
+- **Lo que hizo 0.11.0:** los pares con hueco (`construi … minecraft`) juntan títulos con el sujeto distinto en medio.
+- **Lo que queda:** los sinónimos siguen separados.
+- **Arreglo previsto:** una lista corta de sinónimos escrita a mano (construí, hice, armé), o los embeddings opcionales de la 0.10.
+
+### 11. Una frase de tema puede pasar por formato
+
+- **Estado:** abierto.
+- **El problema:** "la ia" o "el juego" son temas, no formatos, pero cuentan si están en menos del 40 % de los títulos (`max_comun`).
+- **Arreglo previsto:** medir el corte con tu bolsa real; probar a descartar las frases que solo tienen sustantivos de tu nicho.
+
+### 12. Último ÷ primero mezcla la edad
+
+- **Estado:** abierto.
+- **El problema:** el primer episodio tuvo más tiempo para juntar vistas, así que una serie joven parece retener menos.
+- **Lo que hizo 0.11.0:** cada fila dice "edades distintas", y el reporte explica cómo leerlo.
+- **Arreglo previsto:** usar las lecturas del radar para comparar episodios a la misma edad, como ya hace el inicio normal de la 0.9.
 
 ## Otros pendientes conocidos
 

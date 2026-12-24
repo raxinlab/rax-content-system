@@ -26,6 +26,7 @@ Cada capítulo tiene dos partes:
 | 15 | [Lo que se sabe de cómo recomienda YouTube](15-conocimiento.md) | `conocimiento` | 15 min |
 | 16 | [Radar de tendencias](16-radar.md) | `radar` | 20 min |
 | 17 | [Relevancia para tu nicho](17-relevancia.md) | `radar --probar`, `--marcar`, `--calibrar` | 20 min |
+| 18 | [Formatos y series](18-formatos.md) | `formatos`, `series` | 15 min |
 
 **Antes de empezar:** el sistema no publica nada ni se conecta a tus cuentas. Todo lo que hace queda en archivos de tu computadora, y tú decides qué subes a YouTube.
 

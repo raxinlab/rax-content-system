@@ -1,6 +1,6 @@
 # 17. Relevancia para tu nicho
 
-[Tutorial](README.md) · Anterior: [Radar de tendencias](16-radar.md)
+[Tutorial](README.md) · Anterior: [Radar de tendencias](16-radar.md) · Siguiente: [Formatos y series](18-formatos.md)
 
 El radar busca por palabras. Si buscas "python", también te llegan noticias de una pitón que se tragó un venado en Florida, y esas noticias inflaban tus menciones, tus temas en varias fuentes y tus temas emergentes. Desde la 0.10, cada elemento del radar recibe un **puntaje de relevancia para tu nicho**, de 0 a 1, con el motivo escrito. Solo cuenta lo que es de tu nicho, y lo demás queda a la vista para que lo revises.
 

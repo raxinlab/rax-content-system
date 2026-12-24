@@ -123,6 +123,17 @@ max_spike_z = 3.0                       # pico máximo del interés del tema
 max_growth_pct = 10.0                   # crecimiento semanal máximo (más es moda, no demanda fija)
 min_lasting = 3                         # videos de más de un año que rinden 3x sus suscriptores
 
+# Formatos y series (raxcs formatos, raxcs series; capítulo 18). Todo opcional.
+[formatos]
+min_canales = 3          # canales distintos para que una frase sea formato
+min_videos = 3           # videos para que una frase sea formato
+max_comun = 0.4          # una frase en más de esta parte de los títulos es el tema, no un formato
+reciente_dias = 90       # la columna "recientes"
+encaje_min = 0.5         # encaje con tu nicho para la lista 1
+fuera_min_canales = 4    # lista 2: formatos de fuera que podrías adaptar
+fuera_min_veces = 2.0
+min_episodios = 3        # episodios para que algo sea serie
+
 [shorts]
 hook_words = []                         # palabras extra que hacen buen gancho en tu nicho
 

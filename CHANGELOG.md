@@ -2,33 +2,53 @@
 
 Los cambios de cada versión de `raxcs`, la más nueva primero. Las versiones siguen el formato MAYOR.MENOR.PARCHE.
 
-## Sin publicar (camino a la 0.11.0)
+## 0.11.0 (24 de diciembre de 2026)
 
-Trabajo en curso. La versión sigue en 0.10.0 hasta que la 0.11.0 esté completa, con su reporte visual. El plan entero, con el porqué de cada parte, está en el [diseño de la 0.11 y la 0.12](docs/diseno/0.11.0.md) (en inglés).
+Lo nuevo de esta versión, explicado parte por parte con diagramas: [reporte visual de la 0.11.0](docs/reports/0.11.0.md) (en inglés). El plan antes del código, con el porqué de cada parte: [diseño de la 0.11 y la 0.12](docs/diseno/0.11.0.md).
 
-**Por qué.** YouTube recomienda videos a cada espectador, no canales, y un canal puede cambiar de tema. La 0.11 va a sacar ideas de formatos que funcionan en varios canales y de series de videos, y la 0.12 va a guardar un perfil de tu audiencia. Para traer cada versión nueva a tu computadora sin pasos a mano, esta parte empieza por `raxcs actualizar`.
+**Por qué.** YouTube recomienda videos a cada espectador, no canales, y un canal puede cambiar de tema. Esta versión saca ideas de formatos que funcionan en varios canales a la vez y de series de videos, y trae cada versión nueva a tu computadora con un comando. El perfil de audiencia queda para la 0.12.
 
 **Nuevo**
 
+- `raxcs formatos`: frases de título que usan 3 canales o más, en 3 videos o más (`construi … minecraft`, `la matematica detras`, `{n} dias en minecraft`) → `output/formatos.md` y `output/formatos.csv`. *Por qué:* el canal es un testigo, no la unidad; un canal que cambia de tema no borra un formato que funcionó en otros cinco.
+- **La bolsa de videos:** tus `studio-import` (con la cifra «Nx» de Studio tal cual), el RSS de tus canales (con la mediana del canal que calcula raxcs) y tus CSV, por ejemplo de vidIQ. El mismo video cuenta una vez. *Por qué:* Studio > Investigación agrupa videos de cualquier canal como tu nicho; es lo más cerca que se puede leer de lo que YouTube ve.
+- **Dos listas, sin puntaje combinado:** de tu nicho (encaje con la relevancia de la 0.10 de 50 % o más) y de fuera para adaptar (encaje bajo, 4 canales o más, 2x o más). Orden: canales, veces lo habitual, recientes. *Por qué:* juntar todo en un número sería inventar pesos, como ya decía el radar.
+- `raxcs formatos --probar "título"`: las frases de un título, su esqueleto y en qué formatos cae. *Por qué:* para escribir un título nuevo con un formato que ya funciona.
+- `raxcs series`: títulos numerados (parte, ep., día, #) de un mismo canal o listas de reproducción (`--playlist`, `--playlist-rss`), con cada cuántos días sale un episodio, si sigue activa y último ÷ primero. *Por qué:* YouTube dice que un episodio nuevo puede hacer subir a los viejos.
 - `raxcs actualizar`: compara tu versión con la de GitHub y muestra lo nuevo del CHANGELOG; revisa que el clon no tenga cambios tuyos; corre `git pull --ff-only`, `pip install .` con los extras que ya tienes y `raxcs doctor`; lista las opciones nuevas del ejemplo que tu `config.toml` no tiene. `--revisar` no cambia nada. `--completar-config` agrega las secciones que faltan, con una copia de tu archivo en `privado/`. *Por qué:* `pip install .` copia el código dentro de Python, así que un `git pull` solo deja el comando `raxcs` en la versión de antes.
-- Busca el clon donde estás, donde corriste `pip install .` (lo que pip anota en `direct_url.json`) y donde está tu `config.toml`; `--carpeta` lo dice a mano. *Por qué:* el capítulo 1 instala desde el clon y luego trabaja en otra carpeta.
-- Nunca toca `config.toml`, `data/`, `output/`, `projects/` ni `privado/` (están fuera de git), nunca cambia un valor que escribiste y se detiene sin cambiar nada si tu copia y GitHub tomaron caminos distintos.
+- Sección `[formatos]` en `config.toml`, toda opcional.
+
+**Cambio de plan, medido**
+
+- El diseño agrupaba títulos por su esqueleto entero. En una copia real de Studio (96 videos de 93 canales) no encontró ningún formato, ni con 2 canales como mínimo: las palabras chicas ("a", "la", "el") quedaban fijas y cada esqueleto salía único. Por eso un formato es una frase compartida. El esqueleto sigue, en `--probar`.
 
 **Ejercicios resueltos**
 
 Raymond pidió que Claude los completara; cada paso tiene su porqué en un comentario, para estudiarlos.
 
-- Ejercicio A, `es_mas_nueva()` en `raxcs/actualizar.py`: ¿la versión de GitHub es más nueva que la tuya? Convierte cada versión en una tupla de números y compara las tuplas. *Por qué:* como texto, "0.10.0" va antes que "0.9.0", así que comparar textos nunca ofrecería la 0.10. Un texto que no es versión da `ValueError`, para que una descarga rota nunca parezca una actualización.
-- Ejercicio 1, `esqueleto()` en `raxcs/formatos.py`: convierte un título en su patrón, como `construi {x} en minecraft`. Es el primer paso de los formatos de la 0.11.
+- `es_mas_nueva()` en `raxcs/actualizar.py`: convierte cada versión en una tupla de números y compara las tuplas. *Por qué:* como texto, "0.10.0" va antes que "0.9.0". Un texto que no es versión da `ValueError`, para que una descarga rota nunca parezca una actualización.
+- `esqueleto()` en `raxcs/formatos.py`: convierte un título en su patrón, como `construi {x} en minecraft`.
 
 **Pendiente antes del lanzamiento**
 
-En [docs/PENDIENTES.md](docs/PENDIENTES.md), sección "Actualizar": probarlo en Windows (`raxcs.exe` en uso, git en el PATH) las opciones sueltas de config que no se agregan solas, y que solo actualiza cuando cambia el número de versión.
+En [docs/PENDIENTES.md](docs/PENDIENTES.md), puntos 6 a 12, todos abiertos:
 
-**Documentación y pruebas**
+6. **`actualizar` sin probar en Windows** (`raxcs.exe` en uso, git en el PATH).
+7. **Las opciones sueltas del config** solo se listan; las secciones enteras sí se agregan.
+8. **`actualizar` solo actúa cuando cambia el número de versión.**
+9. **Con pocos videos salen pocos formatos:** una copia de Studio trae casi un video por canal.
+10. **La misma idea con otras palabras** da dos frases.
+11. **Una frase de tema** puede pasar por formato si está en menos del 40 % de los títulos.
+12. **Último ÷ primero mezcla la edad** de los episodios.
 
-- Capítulo 1: sección "Actualizar a una versión nueva". README: fila de `actualizar` en la referencia de comandos.
-- 264 pruebas (antes 246): cada pieza de `actualizar`, una vuelta real de `git pull` con un repositorio local que deja intacto un `config.toml`, y las pruebas de los dos ejercicios.
+**Documentación**
+
+- Capítulo nuevo del tutorial: [18. Formatos y series](docs/tutorial/18-formatos.md), con 20 videos inventados de 16 canales y un canal con una serie de 5 episodios (`practica/formatos/`).
+- Capítulo 1: sección "Actualizar a una versión nueva". Capítulo 14: errores de formatos, series y actualizar. README: secciones 5.16 y 5.17, filas en la referencia de comandos y en "En qué se basa cada cálculo".
+
+**Pruebas**
+
+- 281 pruebas (antes 246): frases, huecos, uniones, el corte de tema, las dos listas, `--probar`, números de serie, ritmo, activa, listas de reproducción, cada fuente de la bolsa, el config, los dos comandos con la práctica, cada pieza de `actualizar` y una vuelta real de `git pull` con un repositorio local que deja intacto un `config.toml`.
 
 ## 0.10.0 (20 de diciembre de 2026)
 

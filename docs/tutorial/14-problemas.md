@@ -152,6 +152,19 @@ Si una columna de `topics` dice `sin dato (hacen falta 12 semanas)` o `sin dato 
 | Algo de tu nicho queda fuera | No tiene ninguna pista en el título | `raxcs radar --probar "título"` dice por qué. Agrega la palabra a `nicho_en`, o a `si` del término en `[radar.sentidos]`, o márcalo con `--marcar URL si` (capítulo 17) |
 | `Veces su inicio normal` siempre "sin dato" | El radar todavía no midió 3 videos del canal a esa edad | Déjalo correr cada pocas horas unas semanas (capítulo 16); mientras, mira "Veces la mediana del canal" |
 
+## Formatos, series y actualizar
+
+| Mensaje | Qué pasa | Cómo arreglarlo |
+|---|---|---|
+| `No hay videos: corre raxcs studio-import, …` | No hay CSV en `output/studio/` ni canales en el config | Corre `raxcs studio-import` (capítulo 5) o usa `--studio`, `--rss` o `--csv` |
+| `… no parece un CSV de studio-import (faltan title y channel)` | `--studio` recibió otro CSV | Usa el CSV que escribe `studio-import`, o pásalo con `--csv` |
+| `… necesita las columnas title (o titulo) y channel (o canal)` | Tu CSV no tiene esas columnas | Renombra las columnas del CSV |
+| `Formatos: 0 de tu nicho, …` | Pocos videos, o tu relevancia no reconoce sus títulos | Junta más copias de Studio, prueba `--sin-relevancia` o baja `--min-canales` |
+| `No encontré el clon del repositorio …` | `actualizar` no sabe dónde clonaste raxcs | Corre el comando dentro del clon o usa `--carpeta` |
+| `Cambiaste archivos del repositorio: …` | Hay cambios tuyos en archivos de git | Guárdalos aparte o descártalos (`git restore`) antes de actualizar |
+| `git pull --ff-only no pudo avanzar: …` | Tu copia y GitHub tomaron caminos distintos, o no hay conexión | Nada cambió. Revisa `git status`; si hiciste commits propios, pide ayuda antes de seguir |
+| `… pip no pudo instalarlo: …` | En Windows, `raxcs.exe` estaba en uso | Corre `python -m raxcs actualizar` desde la carpeta del clon |
+
 ## Otros
 
 - **`usage: raxcs …` y `error: the following arguments are required`:** faltan argumentos del comando. Corre `raxcs <comando> --help` para ver cuáles.

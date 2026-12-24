@@ -12,7 +12,7 @@ import tomllib
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import (__version__, actualizar, analytics, brief, cache, conocimiento, evergreen, goal, idiomas, ideas, media, outliers, publish,
+from . import (__version__, actualizar, analytics, formatos, brief, cache, conocimiento, evergreen, goal, idiomas, ideas, media, outliers, publish,
                radar, relevancia, research, signals, studio)
 from .config import data_dir, load_config, out_dir, resolve_path, template_text, validate_config
 from .db import connect, file_ref, history, now_iso, record, snapshot, upsert_ideas
@@ -1228,6 +1228,123 @@ def cmd_platforms(a, cfg):
 
 # ---------- parser ----------
 
+# ---------- formats and series ----------
+
+def _pool(a, cfg, now):
+    """Videos for formatos/series. Explicit sources win; with none, your Studio imports and the RSS of
+    sources.youtube_channels (the RSS only with internet)."""
+    videos, fuentes = [], []
+    explicit = bool(a.studio or a.rss or a.csv or a.channel)
+    studio_files = [Path(x) for x in a.studio or []]
+    if not explicit:
+        studio_files = sorted((out_dir(cfg) / "studio").glob("investigacion-*.csv"))
+    for f in studio_files:
+        got = formatos.pool_studio(f)
+        videos += got
+        fuentes.append(f"Studio > Investigación: {file_ref(f)} ({len(got)} videos)")
+    items = []
+    for f in a.rss or []:
+        items += outliers.load_rss(resolve_path(cfg, f) if not Path(f).exists() else f)
+    channels = a.channel or ([] if explicit or a.offline else cfg.get("sources", {}).get("youtube_channels", []))
+    if channels:
+        print(f"Leyendo el RSS de {len(channels)} canales…")
+        items += outliers.fetch_channels(channels)
+    if items:
+        scored = outliers.score(items, now=now)
+        got = formatos.pool_rss(items, scored)
+        videos += got
+        for ref in sorted({i.get("source_ref") or "YouTube RSS" for i in items}):
+            fuentes.append(f"{ref}, leído {(items[0].get('fetched_at') or '')[:10]}")
+    for f in a.csv or []:
+        got = formatos.pool_csv(f)
+        videos += got
+        fuentes.append(f"CSV: {file_ref(f)} ({len(got)} videos)")
+    videos = formatos.dedupe(videos)
+    if not videos:
+        raise UserError("No hay videos: corre raxcs studio-import, agrega sources.youtube_channels o usa --studio, --rss o --csv")
+    return videos, fuentes
+
+
+def cmd_formatos(a, cfg):
+    now = _hoy(a) or datetime.now(timezone.utc)
+    s = formatos.settings(cfg)
+    for k in ("min_canales", "min_videos", "max_comun"):
+        if getattr(a, k) is not None:
+            s[k] = getattr(a, k)
+    videos, fuentes = _pool(a, cfg, now)
+    con = _db(cfg)
+    radar.ensure_schema(con)
+    juez = None if a.sin_relevancia else _juez(cfg, con, now, _radar_terms(cfg))
+    metodo = juez.metodo if juez else "apagada"
+    todos = formatos.agrupar(videos, s, juez, now)
+    tuyos, fuera = formatos.ordenar(todos, s)
+    if a.probar:
+        print(formatos.probar(a.probar, todos))
+        return
+    nuevos = _formatos_vistos(con, todos, now)
+    out = out_dir(cfg)
+    n_canales = len({v["channel"].lower() for v in videos})
+    (out / "formatos.md").write_text(formatos.to_markdown(tuyos, fuera, len(videos), n_canales, fuentes, s, metodo, a.top),
+                                    encoding="utf-8")
+    formatos.to_csv([("tuyo", f) for f in tuyos] + [("adaptar", f) for f in fuera], out / "formatos.csv")
+    print(f"{len(videos)} videos de {n_canales} canales. Formatos: {len(tuyos)} de tu nicho, {len(fuera)} de fuera para adaptar"
+          f" ({nuevos} nuevos desde la última revisión).")
+    for f in tuyos[:3]:
+        print(f"  · {f['esqueleto']}: {f['canales']} canales, {f['videos']} videos")
+    print(f"Tabla en {out / 'formatos.md'}")
+
+
+def _radar_terms(cfg):
+    r = cfg.get("radar", {})
+    return list(dict.fromkeys([*r.get("temas", []), *r.get("temas_en", [])]))
+
+
+def _formatos_vistos(con, todos, now) -> int:
+    con.execute("CREATE TABLE IF NOT EXISTS formatos_vistos (esqueleto TEXT PRIMARY KEY, visto_desde TEXT, "
+                "visto_hasta TEXT, canales INTEGER, videos INTEGER)")
+    ts, nuevos = now.replace(microsecond=0).isoformat(), 0
+    for f in todos:
+        cur = con.execute("UPDATE formatos_vistos SET visto_hasta = ?, canales = ?, videos = ? WHERE esqueleto = ?",
+                          (ts, f["canales"], f["videos"], f["esqueleto"]))
+        if cur.rowcount == 0:
+            con.execute("INSERT INTO formatos_vistos VALUES (?, ?, ?, ?, ?)", (f["esqueleto"], ts, ts, f["canales"], f["videos"]))
+            nuevos += 1
+    con.commit()
+    return nuevos
+
+
+def cmd_series(a, cfg):
+    now = _hoy(a) or datetime.now(timezone.utc)
+    s = formatos.settings(cfg)
+    if a.min_episodios is not None:
+        s["min_episodios"] = a.min_episodios
+    playlists, fuentes_pl = {}, []
+    for f in a.playlist_rss or []:
+        name, vids = formatos.parse_playlist(Path(f).read_bytes(), Path(f).stem)
+        playlists[name] = vids
+        fuentes_pl.append(f"Lista de reproducción guardada: {file_ref(f)}")
+    for pid in [] if a.offline else (a.playlist or []):
+        try:
+            name, vids = formatos.parse_playlist(ideas._get(f"https://www.youtube.com/feeds/videos.xml?playlist_id={pid}"), pid)
+            playlists[name] = vids
+            fuentes_pl.append(f"RSS de la lista {pid}, leído {now.date().isoformat()}")
+        except Exception as exc:
+            ideas.warn(f"[lista] {pid}: {exc}; sigo sin ella")
+    try:
+        videos, fuentes = _pool(a, cfg, now)
+    except UserError:
+        if not playlists:
+            raise
+        videos, fuentes = [], []
+    ss = formatos.series(videos, s, now, playlists)
+    out = out_dir(cfg)
+    (out / "series.md").write_text(formatos.series_markdown(ss, s, fuentes + fuentes_pl), encoding="utf-8")
+    print(f"{len(ss)} series con {s['min_episodios']} episodios o más.")
+    for x in ss[:3]:
+        print(f"  · {x['canal']}: {x['nombre']} ({len(x['episodios'])} episodios)")
+    print(f"Tabla en {out / 'series.md'}")
+
+
 # ---------- update ----------
 
 def cmd_actualizar(a, cfg):
@@ -1307,6 +1424,15 @@ def _config_check(a, cfg, root: Path | None) -> None:
             print("Las opciones sueltas dentro de secciones que ya tienes no se agregan solas: cópialas del ejemplo si las quieres")
     elif secciones:
         print("Para agregar las secciones que faltan, con sus valores por defecto y una copia de tu archivo: raxcs actualizar --completar-config")
+
+
+def _pool_args(s):
+    s.add_argument("--studio", action="append", metavar="CSV", help="CSV de studio-import (por defecto, todos los de output/studio)")
+    s.add_argument("--rss", action="append", metavar="ARCHIVO", help="RSS de un canal guardado")
+    s.add_argument("--channel", action="append", help="canal (@handle o UC…) para leer su RSS")
+    s.add_argument("--csv", action="append", metavar="ARCHIVO", help="tu CSV: title, channel y opcionales views, published, url, veces")
+    s.add_argument("--offline", action="store_true", help="sin internet: no lee el RSS de sources.youtube_channels")
+    s.add_argument("--hoy", help="calcula edades como si hoy fuera esta fecha (AAAA-MM-DD)")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -1530,6 +1656,23 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--copiar", metavar="ARCHIVO", help="copia la base a un archivo tuyo para editarla")
     s.add_argument("--hoy", help="calcula edades como si hoy fuera esta fecha (AAAA-MM-DD)")
     s.set_defaults(fn=cmd_conocimiento)
+
+    s = sub.add_parser("formatos", help="formatos de título que funcionan en varios canales, no en uno solo")
+    _pool_args(s)
+    s.add_argument("--min-canales", type=int, help="canales distintos para ser formato (por defecto 3)")
+    s.add_argument("--min-videos", type=int, help="videos para ser formato (por defecto 3)")
+    s.add_argument("--max-comun", type=float, help="parte de los títulos desde la que una frase es del tema, no un formato (por defecto 0.4)")
+    s.add_argument("--probar", metavar="TÍTULO", help="muestra el esqueleto de un título y en qué formato cae")
+    s.add_argument("--sin-relevancia", action="store_true", help="no mide el encaje con tu nicho")
+    s.add_argument("--top", type=int, default=15, help="formatos por lista")
+    s.set_defaults(fn=cmd_formatos)
+
+    s = sub.add_parser("series", help="series de videos de un canal: títulos numerados o listas de reproducción")
+    _pool_args(s)
+    s.add_argument("--playlist", action="append", metavar="ID", help="id de una lista de reproducción (lee su RSS)")
+    s.add_argument("--playlist-rss", action="append", metavar="ARCHIVO", help="RSS de una lista guardado, sin internet")
+    s.add_argument("--min-episodios", type=int, help="episodios para ser serie (por defecto 3)")
+    s.set_defaults(fn=cmd_series)
 
     s = sub.add_parser("actualizar", help="trae la versión nueva de GitHub: git pull, pip install y revisa tu config")
     s.add_argument("--revisar", action="store_true", help="solo compara versiones y tu config; no cambia nada")

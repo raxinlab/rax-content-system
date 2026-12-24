@@ -815,6 +815,23 @@ El radar busca por palabras, y una palabra puede tener varios sentidos: "python"
 
 Lo que esto todavía no resuelve está en [Pendientes antes del lanzamiento](docs/PENDIENTES.md).
 
+### 5.16 Formatos y series (`formatos.py`)
+
+YouTube recomienda videos a cada espectador, no canales, y un canal puede cambiar de tema. Desde la 0.11, `raxcs formatos` busca frases de título que funcionan en varios canales a la vez, y `raxcs series` busca series dentro de un canal. Paso a paso en el [capítulo 18 del tutorial](docs/tutorial/18-formatos.md); con diagramas, en el [reporte de la 0.11.0](docs/reports/0.11.0.md); el plan con el porqué, en el [diseño](docs/diseno/0.11.0.md).
+
+| Paso | Regla | Por qué así |
+|---|---|---|
+| Bolsa de videos | Tus `studio-import`, el RSS de tus canales, tus CSV; el mismo video cuenta una vez | Studio > Investigación agrupa videos de cualquier canal como tu nicho |
+| Frases | 2 a 4 palabras seguidas, números como `{n}`; pares con 1 a 3 palabras en medio (`construi … minecraft`). No terminan en "de", "la"…; necesitan una palabra con contenido | Un esqueleto de título entero no encontró nada en una copia real de Studio: las palabras chicas hacen único cada título |
+| Formato | 3 canales o más (`min_canales`), 3 videos o más, en 40 % de los títulos o menos (`max_comun`). Frases con los mismos videos: queda la que dice más | El canal es un testigo, no la unidad; lo que está en casi todo es el tema |
+| Medidas | Canales, videos, veces lo habitual (Studio o la mediana del canal, cada una con su fuente), vistas por día, recientes (90 días), encaje con tu nicho | Nada se mezcla en un número |
+| Listas | De tu nicho: encaje ≥ 0.5. De fuera para adaptar: encaje bajo, 4 canales o más, 2x o más. Orden: canales, veces, recientes | Sin pesos inventados |
+| Series | Un canal, la misma marca (parte, ep., día, #) y títulos que comparten palabras; o una lista de reproducción. 3 episodios o más | YouTube dice que un episodio nuevo puede hacer subir a los viejos |
+
+### 5.17 Actualizar (`actualizar.py`)
+
+`pip install .` copia el código dentro de Python, así que un `git pull` solo no cambia el comando `raxcs`. `raxcs actualizar` compara tu versión con la de GitHub, revisa que el clon no tenga cambios tuyos, hace `git pull --ff-only`, `pip install .` con tus extras y `doctor`, y lista las opciones nuevas del config. Detalles en el [capítulo 1](docs/tutorial/01-instalar.md#actualizar-a-una-versión-nueva).
+
 ### 5.9 En qué se basa cada cálculo
 
 | Cálculo | Método | Referencia |
@@ -838,6 +855,8 @@ Lo que esto todavía no resuelve está en [Pendientes antes del lanzamiento](doc
 | Temas en varias fuentes | Conteo de fuentes distintas con el mismo término o palabra en la misma ventana | Idea afín a la detección de temas nuevos en flujos de noticias (Allan, ed., 2002, *Topic Detection and Tracking: Event-based Information Organization*); aquí es un conteo simple, no un modelo de esa literatura. Los cortes (2 fuentes, más de la mitad de los títulos) son ajustes iniciales |
 | Relevancia por pistas | 1 − Π(1 − pᵢ), pesos 0.6 / 0.3 / 0.15, mitad en la descripción | Combinación noisy-OR de indicios independientes (Pearl, 1988, *Probabilistic Reasoning in Intelligent Systems*). Los pesos y el umbral de 0.4 son ajustes iniciales, a recalibrar con `--calibrar` y tus marcas |
 | Tus marcas | Bayes ingenuo multinomial, suavizado de Laplace, previas iguales | Manning, Raghavan y Schütze (2008), *Introduction to Information Retrieval*, cap. 13 |
+| Formatos por frases | Frases de 2 a 4 palabras y pares con hueco, contadas por canales distintos | Minería de frases frecuentes, como las colocaciones de Manning y Schütze (1999), *Foundations of Statistical Natural Language Processing*, cap. 5; aquí es un conteo simple. Los cortes (3 canales, 40 %) son ajustes iniciales |
+| Comparar versiones | Tupla de números (MAYOR, MENOR, PARCHE) | Versionado semántico (semver.org): se compara parte por parte como números |
 | Shorts | densidad de palabras / 3 + 0.3 × palabras gancho + 0.05 × dígitos | Heurística inicial para ordenar candidatos; tú eliges. Las palabras gancho de tu nicho van en `[shorts] hook_words` |
 
 Todo lo marcado como "ajuste inicial" es una decisión de diseño, no un dato. Cuando tengas 10 o más videos con resultados, se pueden recalibrar comparando el puntaje que tuvo cada idea con las vistas que logró.
@@ -1259,6 +1278,8 @@ Donde dice `<proyecto>` puedes poner el nombre de una carpeta en `projects/`, la
 | `goal` | `[--csv studio.csv [--period A..B]] [--target n] [--v ...] [--per-month ...] [--growth %] [--hours-week n] [--escenarios]` | Proyección declarada hacia la meta. `--period` dice qué rango exportaste, para medir `v` bien |
 | `conocimiento` | `[--tema texto] [--aplica brief\|publish\|evergreen\|…] [--plataforma youtube\|tiktok\|…] [--tipo oficial\|…] [--revisar-fuentes] [--marcar-revisado FUENTE] [--nota texto] [--guardadas paginas.json] [--offline] [--sin-cache] [--copiar archivo.toml] [--hoy AAAA-MM-DD]` | Lo que se sabe de cómo recomienda YouTube, con fuente, fecha y confianza → `output/conocimiento.md`. Filtra por tema, comando, plataforma o tipo. `--revisar-fuentes` compara las páginas oficiales y el blog con la copia anterior (con `--offline`, desde `--guardadas`); `--marcar-revisado` cierra los cambios de una fuente; `--copiar` hace tu copia editable |
 | `radar` | `[--fuentes youtube hackernews arxiv noticias github wikipedia] [--tema t1 t2] [--tema-en t1 t2] [--horas 48] [--channel @a @b] [--rss a.xml] [--guardado radar-items.json] [--series s.json] [--offline] [--hoy AAAA-MM-DDTHH:MM] [--top 5] [--sin-cache] [--programar] [--cada 4] [--sin-relevancia] [--umbral 0.4] [--probar "título"] [--marcar URL si\|no] [--calibrar [DIAS]]` | Radar de tendencias → `output/radar.md`, `radar-resumen.txt` y `radar-items.json`: videos que despegan, tus temas en varias fuentes, temas emergentes y el pico de ayer en Wikipedia. Cada revisión se compara con las anteriores. `--programar` muestra la línea para correrlo cada `--cada` horas, sin programar nada. Solo cuenta lo de tu nicho (sección 5 y `output/radar-relevancia.csv`); `--sin-relevancia` cuenta todo. `--probar` da el puntaje de un título, `--marcar` enseña con tus decisiones y `--calibrar` compara umbrales con lo ya leído |
+| `formatos` | `[--studio CSV] [--rss archivo.xml] [--channel @canal] [--csv archivo.csv] [--offline] [--hoy AAAA-MM-DD] [--min-canales 3] [--min-videos 3] [--max-comun 0.4] [--probar "título"] [--sin-relevancia] [--top 15]` | Formatos de título que usan 3 canales o más → `output/formatos.md` y `output/formatos.csv`. Sin fuentes, usa todos tus `studio-import` y el RSS de `sources.youtube_channels`. Dos listas: de tu nicho (encaje con la relevancia de la 0.10) y de fuera para adaptar. `--probar` muestra las frases y el esqueleto de un título |
+| `series` | `[--studio CSV] [--rss archivo.xml] [--channel @canal] [--csv archivo.csv] [--playlist ID] [--playlist-rss archivo.xml] [--min-episodios 3] [--offline] [--hoy AAAA-MM-DD]` | Series de un canal: títulos numerados (parte, ep., día, #) o listas de reproducción → `output/series.md`, con ritmo, si sigue activa y último ÷ primero |
 | `actualizar` | `[--revisar] [--completar-config] [--remoto dueño/repo] [--rama master] [--carpeta ruta] [--sin-pip]` | Trae la versión nueva de GitHub: compara versiones y muestra lo nuevo del CHANGELOG, revisa que el clon no tenga cambios tuyos, `git pull --ff-only`, `pip install .` con los extras que ya tienes y `doctor`. Lista las opciones nuevas del ejemplo que tu `config.toml` no tiene; `--completar-config` agrega las secciones que faltan, con una copia de tu archivo en `privado/`. `--revisar` no cambia nada |
 | `platforms` | | Estado de cada plataforma |
 
