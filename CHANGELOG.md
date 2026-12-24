@@ -2,6 +2,32 @@
 
 Los cambios de cada versión de `raxcs`, la más nueva primero. Las versiones siguen el formato MAYOR.MENOR.PARCHE.
 
+## Sin publicar (camino a la 0.11.0)
+
+Trabajo en curso. La versión sigue en 0.10.0 hasta que la 0.11.0 esté completa, con su reporte visual. El plan entero, con el porqué de cada parte, está en el [diseño de la 0.11 y la 0.12](docs/diseno/0.11.0.md) (en inglés).
+
+**Por qué.** YouTube recomienda videos a cada espectador, no canales, y un canal puede cambiar de tema. La 0.11 va a sacar ideas de formatos que funcionan en varios canales y de series de videos, y la 0.12 va a guardar un perfil de tu audiencia. Para traer cada versión nueva a tu computadora sin pasos a mano, esta parte empieza por `raxcs actualizar`.
+
+**Nuevo**
+
+- `raxcs actualizar`: compara tu versión con la de GitHub y muestra lo nuevo del CHANGELOG; revisa que el clon no tenga cambios tuyos; corre `git pull --ff-only`, `pip install .` con los extras que ya tienes y `raxcs doctor`; lista las opciones nuevas del ejemplo que tu `config.toml` no tiene. `--revisar` no cambia nada. `--completar-config` agrega las secciones que faltan, con una copia de tu archivo en `privado/`. *Por qué:* `pip install .` copia el código dentro de Python, así que un `git pull` solo deja el comando `raxcs` en la versión de antes.
+- Busca el clon donde estás, donde corriste `pip install .` (lo que pip anota en `direct_url.json`) y donde está tu `config.toml`; `--carpeta` lo dice a mano. *Por qué:* el capítulo 1 instala desde el clon y luego trabaja en otra carpeta.
+- Nunca toca `config.toml`, `data/`, `output/`, `projects/` ni `privado/` (están fuera de git), nunca cambia un valor que escribiste y se detiene sin cambiar nada si tu copia y GitHub tomaron caminos distintos.
+
+**Ejercicios (los escribe Raymond)**
+
+- Ejercicio A, `es_mas_nueva()` en `raxcs/actualizar.py`: ¿la versión de GitHub es más nueva que la tuya? Hasta que esté escrito, `raxcs actualizar` se detiene y lo dice. La trampa: como texto, "0.10.0" va antes que "0.9.0".
+- Ejercicio 1, `esqueleto()` en `raxcs/formatos.py`: convierte un título en su patrón, como `construi {x} en minecraft`. Es el primer paso de los formatos de la 0.11.
+
+**Pendiente antes del lanzamiento**
+
+En [docs/PENDIENTES.md](docs/PENDIENTES.md), sección "Actualizar": probarlo en Windows (`raxcs.exe` en uso, git en el PATH) y las opciones sueltas de config que no se agregan solas.
+
+**Documentación y pruebas**
+
+- Capítulo 1: sección "Actualizar a una versión nueva". README: fila de `actualizar` en la referencia de comandos.
+- 264 pruebas (antes 246): cada pieza de `actualizar`, una vuelta real de `git pull` con un repositorio local que deja intacto un `config.toml`, y las pruebas de los dos ejercicios, que se saltan hasta que estén escritos.
+
 ## 0.10.0 (20 de diciembre de 2026)
 
 Lo nuevo de esta versión, explicado parte por parte con diagramas: [reporte visual de la 0.10.0](docs/reports/0.10.0.md) (en inglés).

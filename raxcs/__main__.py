@@ -6,11 +6,13 @@ import json
 import os
 import shutil
 import sqlite3
+import subprocess
 import sys
+import tomllib
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import (__version__, analytics, brief, cache, conocimiento, evergreen, goal, idiomas, ideas, media, outliers, publish,
+from . import (__version__, actualizar, analytics, brief, cache, conocimiento, evergreen, goal, idiomas, ideas, media, outliers, publish,
                radar, relevancia, research, signals, studio)
 from .config import data_dir, load_config, out_dir, resolve_path, template_text, validate_config
 from .db import connect, file_ref, history, now_iso, record, snapshot, upsert_ideas
@@ -1226,6 +1228,87 @@ def cmd_platforms(a, cfg):
 
 # ---------- parser ----------
 
+# ---------- update ----------
+
+def cmd_actualizar(a, cfg):
+    """Brings this copy up to the newest version on GitHub: git pull, pip install, config check."""
+    cands = [Path(a.carpeta)] if a.carpeta else [Path.cwd(), actualizar.installed_from(),
+                                                 None if cfg.get("_example") else Path(cfg["_base"])]
+    remota = actualizar.remote_version(a.remoto, a.rama)
+    try:
+        nueva = actualizar.es_mas_nueva(remota, __version__)
+    except NotImplementedError as exc:
+        raise UserError("Falta el ejercicio A: escribe es_mas_nueva() en raxcs/actualizar.py "
+                        "(docs/diseno/0.11.0.md) y vuelve a correr raxcs actualizar") from exc
+    print(f"Tu versión: {__version__} · en GitHub ({a.remoto}, {a.rama}): {remota}")
+    if nueva:
+        try:
+            log = actualizar._get(actualizar.raw_url("CHANGELOG.md", a.remoto, a.rama))
+            heads = actualizar.changelog_between(log, __version__, remota)
+        except Exception:
+            heads = []
+        if heads:
+            print("Lo nuevo (detalles en CHANGELOG.md):")
+            for h in heads:
+                print(f"  · {h}")
+    else:
+        print("Ya tienes la última versión.")
+    root = None
+    if nueva and not a.revisar:
+        root = actualizar.find_clone(cands)
+        print(f"Clon: {root}")
+        actualizar.check_clone(root, a.remoto)
+        print("git pull --ff-only …")
+        out = actualizar.pull(root, a.rama)
+        print(f"  {out.splitlines()[-1] if out else 'listo'}")
+        if a.sin_pip:
+            print("Sin pip (--sin-pip): usa python -m raxcs desde esta carpeta, o corre pip install . tú")
+        else:
+            target = actualizar.pip_target(actualizar.installed_extras())
+            print(f"python -m pip install \"{target}\" …")
+            r = subprocess.run([sys.executable, "-m", "pip", "install", target], cwd=root, capture_output=True, text=True)
+            if r.returncode != 0:
+                tail = (r.stderr or r.stdout).strip().splitlines()[-3:]
+                raise UserError("El código ya está al día en la carpeta, pero pip no pudo instalarlo: " + " / ".join(tail) +
+                                ". En Windows suele ser raxcs.exe en uso: corre python -m raxcs actualizar desde la carpeta")
+            print("  instalado")
+        r = subprocess.run([sys.executable, "-m", "raxcs", "doctor"], cwd=root, capture_output=True, text=True)
+        print("raxcs doctor:")
+        print("\n".join("  " + ln for ln in (r.stdout or "").splitlines()[:3]))
+        if r.returncode != 0:
+            print("  doctor encontró problemas: corre raxcs doctor para verlos completos")
+    _config_check(a, cfg, root)
+
+
+def _config_check(a, cfg, root: Path | None) -> None:
+    if cfg.get("_example"):
+        print("Config: no tienes config.toml propio, no hay nada que comparar")
+        return
+    # after a pull, the new example is on disk in the clone; this process still runs the old code
+    example_path = root / "raxcs" / "templates" / "config.example.toml" if root else None
+    example_text = (example_path.read_text(encoding="utf-8") if example_path and example_path.is_file()
+                    else template_text())
+    user = {k: v for k, v in cfg.items() if not k.startswith("_")}
+    falta = actualizar.missing_config(user, tomllib.loads(example_text))
+    if not falta:
+        print("Config: tu config.toml ya tiene todas las opciones del ejemplo")
+        return
+    secciones = [f for f in falta if "." not in f]
+    claves = [f for f in falta if "." in f]
+    print(f"Config: el ejemplo trae {len(falta)} opción(es) que tu config.toml no tiene (todas tienen un valor por defecto):")
+    for f in falta:
+        print(f"  · [{f}]" if "." not in f else f"  · {f}")
+    if a.config_nuevo and secciones:
+        path = Path(cfg["_path"])
+        backup = actualizar.append_sections(path, example_text, secciones, Path(cfg["_base"]) / "privado",
+                                            datetime.now().date().isoformat())
+        print(f"Agregué {len(secciones)} sección(es) al final de {path.name}. Tu copia de antes: {backup}")
+        if claves:
+            print("Las opciones sueltas dentro de secciones que ya tienes no se agregan solas: cópialas del ejemplo si las quieres")
+    elif secciones:
+        print("Para agregar las secciones que faltan, con sus valores por defecto y una copia de tu archivo: raxcs actualizar --completar-config")
+
+
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="raxcs", description="Sistema de contenido local y gratis para creadores que programan")
     ap.add_argument("--config", help="ruta a config.toml (por defecto: ./config.toml)")
@@ -1448,6 +1531,16 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--hoy", help="calcula edades como si hoy fuera esta fecha (AAAA-MM-DD)")
     s.set_defaults(fn=cmd_conocimiento)
 
+    s = sub.add_parser("actualizar", help="trae la versión nueva de GitHub: git pull, pip install y revisa tu config")
+    s.add_argument("--revisar", action="store_true", help="solo compara versiones y tu config; no cambia nada")
+    s.add_argument("--completar-config", dest="config_nuevo", action="store_true",
+                   help="agrega al final de tu config.toml las secciones nuevas del ejemplo, con una copia antes")
+    s.add_argument("--remoto", default=actualizar.REPO, help=f"repositorio de GitHub (por defecto {actualizar.REPO})")
+    s.add_argument("--rama", default=actualizar.BRANCH, help=f"rama (por defecto {actualizar.BRANCH})")
+    s.add_argument("--carpeta", help="carpeta del clon (por defecto la busca: donde estás, donde corriste pip install . y la de tu config)")
+    s.add_argument("--sin-pip", action="store_true", help="solo git pull; no reinstala el comando")
+    s.set_defaults(fn=cmd_actualizar)
+
     s = sub.add_parser("platforms", help="plataformas disponibles y su estado")
     s.set_defaults(fn=cmd_platforms)
     return ap
@@ -1462,7 +1555,7 @@ def main(argv=None) -> int:
         if a.cmd == "shorts" and a.render and not a.media:
             raise UserError("--render necesita la grabación: raxcs shorts <proyecto> <grabación> --render")
         cfg = load_config(a.config) if getattr(a, "needs_config", True) else {}
-        if cfg and a.cmd != "doctor":
+        if cfg and a.cmd not in ("doctor", "actualizar"):
             problems = validate_config(cfg)
             if problems:
                 raise UserError(f"Revisa {cfg['_path']}: " + "; ".join(problems))

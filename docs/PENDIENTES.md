@@ -4,7 +4,7 @@ Lo que hay que arreglar o agregar antes de dar el sistema por terminado. Cada ve
 
 **Estado:** abierto · reducido (hay un arreglo parcial, falta algo) · cerrado.
 
-Última revisión: 0.10.0, 20 de diciembre de 2026.
+Última revisión: 0.10.0, 20 de diciembre de 2026; sección Actualizar, 24 de diciembre de 2026 (sin publicar).
 
 ## Relevancia para tu nicho (radar)
 
@@ -74,6 +74,23 @@ Lo que hay que arreglar o agregar antes de dar el sistema por terminado. Cada ve
 - **Lo que queda:**
   - Algo nuevo que sale en una sola fuente sigue sin verse.
   - **Arreglo previsto:** guardar cuántas veces aparece cada palabra nueva y avisar de las que crecen de una revisión a otra, aunque estén en una sola fuente.
+
+## Actualizar (`raxcs actualizar`, sin publicar)
+
+### 6. Probarlo en Windows
+
+- **Estado:** abierto.
+- **El problema:** se probó en Linux con un repositorio local, no en la computadora del creador. En Windows, `raxcs.exe` puede estar en uso mientras pip intenta reemplazarlo, y git tiene que estar en el PATH.
+- **Por qué importa:** si pip falla a mitad, el código de la carpeta queda nuevo y el comando instalado queda viejo.
+- **Lo que hay:** si pip falla, el mensaje lo dice y propone `python -m raxcs actualizar` desde la carpeta del clon; `--sin-pip` hace solo el `git pull`.
+- **Arreglo previsto:** correrlo en Windows con la próxima versión publicada y anotar lo que pase.
+
+### 7. Las opciones sueltas del config no se agregan solas
+
+- **Estado:** abierto.
+- **El problema:** `--completar-config` agrega secciones enteras que faltan, pero una opción nueva dentro de una sección que ya tienes solo se lista. Escribir dentro de un archivo TOML sin una librería que lo edite podría romper tus comentarios.
+- **Por qué importa:** una opción nueva sin escribir usa su valor por defecto sin que lo veas en tu archivo.
+- **Arreglo previsto:** medir si hace falta; si sí, usar `tomlkit`, opcional, que edita TOML sin perder comentarios.
 
 ## Otros pendientes conocidos
 

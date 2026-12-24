@@ -29,6 +29,20 @@ pip install ".[traducir]"       # Argos Translate, traducción automática sin i
 
 Para un borrador de guion con un modelo local, instala [Ollama](https://ollama.com) y descarga un modelo: `ollama pull llama3.1:8b` (capítulo 6).
 
+## Actualizar a una versión nueva
+
+`pip install .` copia el código dentro de Python. Por eso un `git pull` solo pone al día la carpeta: el comando `raxcs` sigue en la versión de antes hasta que vuelvas a correr `pip install .`. `raxcs actualizar` hace los dos pasos en orden:
+
+```bash
+raxcs actualizar --revisar          # compara tu versión con la de GitHub y muestra lo nuevo; no cambia nada
+raxcs actualizar                    # git pull --ff-only, pip install . y raxcs doctor
+raxcs actualizar --completar-config # además agrega a tu config.toml las secciones nuevas, con una copia antes
+```
+
+Busca el clon en la carpeta donde estás, en la carpeta donde corriste `pip install .` y en la de tu `config.toml`; si no lo encuentra, dilo con `--carpeta`. Se detiene sin cambiar nada si modificaste archivos del repositorio o si tu copia y GitHub tomaron caminos distintos. Tu `config.toml`, `data/`, `output/`, `projects/` y `privado/` están fuera de git: el `pull` nunca los toca, y el comando nunca cambia un valor que escribiste.
+
+En Windows, si pip no puede reemplazar `raxcs.exe` porque está en uso, corre `python -m raxcs actualizar` desde la carpeta del clon.
+
 ## Instalar ffmpeg
 
 ffmpeg es gratis y de código abierto. raxcs lo llama por ti; no tienes que aprender sus comandos.
