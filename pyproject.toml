@@ -23,7 +23,8 @@ dependencies = []
 transcribe = ["faster-whisper"]
 embeddings = ["sentence-transformers"]
 traducir = ["argostranslate>=1.11"]
-all = ["faster-whisper", "sentence-transformers", "argostranslate>=1.11"]
+pdf = ["pypdf>=4"]
+all = ["faster-whisper", "sentence-transformers", "argostranslate>=1.11", "pypdf>=4"]
 
 [project.scripts]
 raxcs = "raxcs.__main__:entry"

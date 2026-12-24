@@ -139,6 +139,12 @@ min_episodios = 3        # episodios para que algo sea serie
 # Campos: paises, edad, genero, dispositivo, suscripcion, trafico, busquedas_youtube.
 [audiencia.supuestos]
 
+# Tu biblioteca de hechos (raxcs hechos; capítulo 20). Guarda en la carpeta las páginas que leas:
+# Ctrl+S en el navegador, un PDF o tus notas .md con una línea "Fuente: https://...". No va al repositorio.
+[hechos]
+carpeta = "fuentes"      # relativa a la carpeta de este archivo
+resultados = 8           # pasajes que muestra raxcs hechos buscar
+
 [shorts]
 hook_words = []                         # palabras extra que hacen buen gancho en tu nicho
 

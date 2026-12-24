@@ -1,6 +1,6 @@
 # 19. Tu audiencia
 
-[Tutorial](README.md) · Anterior: [Formatos y series](18-formatos.md)
+[Tutorial](README.md) · Anterior: [Formatos y series](18-formatos.md) · Siguiente: [Biblioteca de hechos](20-hechos.md)
 
 Un "perfil de audiencia" suele ser una persona inventada, con nombre y edad. raxcs no inventa a nadie: guarda lo que **midió YouTube Studio**, como partes de un total (de qué países, qué edades, qué dispositivos), cada una con su fuente y su fecha. Tus suposiciones quedan como suposiciones, y el reporte dice si los datos las confirman.
 

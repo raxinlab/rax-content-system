@@ -82,6 +82,7 @@ raxcs investigar --rss ../rax-content-system/docs/tutorial/practica/canal-cienci
 
 ```
 Investigación: 19 videos; 2 de 2 términos con sugerencias; 1 con oferta; 3 búsquedas de tu audiencia.
+Más vistos al día en YouTube: búsqueda binaria (444). Detalle y tendencia en la sección 2 de la página.
 Página en …/output/investigacion.html. Ábrela en el navegador.
 ```
 
@@ -93,10 +94,20 @@ Las mismas dos tablas de `raxcs outliers`.
 
 ### 2. Búsquedas
 
-Para cada término salen dos cosas:
+Para cada término salen tres cosas:
 
-- **Interés público**, con la misma regla del capítulo 4. En la práctica, "búsqueda binaria" sale con 1,202 vistas al día, estable (evergreen), y "recursión" con 647 vistas al día, pico o crecimiento (tendencia).
+- **Interés en Wikipedia**, con la misma regla del capítulo 4. En la práctica, "búsqueda binaria" sale con 1,202 vistas al día, estable (evergreen), y "recursión" con 647 vistas al día, pico o crecimiento (tendencia). Un término sin artículo en `[topics]` sale "sin dato".
+- **Interés en YouTube** (desde la 0.13), de la búsqueda reciente de la sección 3, sin gastar más cuota. En la práctica: "búsqueda binaria" sale con 444 vistas al día típicas en 6 videos recientes, 5 sugerencias y "sin tendencia aún". "Recursión" sale sin dato, porque el archivo de práctica no trae su búsqueda.
 - **Lo que la gente escribe**, en el orden del autocompletar de YouTube. El orden no es volumen de búsqueda: Google no publica cuántas veces se busca cada frase, y el sistema no lo estima.
+
+**Cómo se calcula el interés en YouTube.** Wikipedia publica cuántas personas abren cada artículo al día; un tema de Minecraft como "reloj de redstone" no tiene un contador así que raxcs pueda leer. Por eso, para cada término:
+
+- **Vistas al día:** para cada video de la búsqueda reciente (los últimos 90 días), vistas ÷ días desde que salió, con un mínimo de 1 día. La mediana de esos números.
+- **Frente a tus términos:** esa mediana ÷ la mediana de todos tus términos que la tienen. Sale con 2 términos o más; "1.8×" quiere decir que ese término se ve casi el doble que el término típico de tu lista.
+- **Sugerencias:** cuántas sugerencias del autocompletar tiene. Más sugerencias, más formas de buscarlo.
+- **Tendencia:** cada corrida que busca en YouTube guarda una lectura por término y por día (una búsqueda leída de un archivo con `--busqueda`, como la de la práctica, no se guarda). Con 2 lecturas anteriores que cubran 14 días o más, compara la de hoy con la mediana de las anteriores: 1.25 veces o más es "sube", 0.8 o menos es "baja", lo demás "estable".
+
+Sus límites: mide lo que la gente vio, no lo que buscó; la búsqueda trae primero los videos más vistos, así que es la mediana de los populares; y un video de pocos días tiene un ritmo que va a bajar. Sirve para comparar tus términos entre sí con la misma regla, no es un volumen de búsqueda. Necesita la clave de la API (abajo).
 
 ### 3. Vacíos de contenido
 
@@ -315,6 +326,7 @@ raxcs investigar --tema "búsqueda binaria" "recursión" --tema-en "big o notati
 
 ```text
 Investigación: sin canales; 5 de 5 términos con sugerencias; 4 con oferta; audiencia sin dato.
+Más vistos al día en YouTube: big o notation [en] (10,000), binary search [en] (2,096), búsqueda binaria (353). Detalle y tendencia en la sección 2 de la página.
 Entre mercados: 2 oportunidades de 3 temas; 1 sin validar en español. Detalle en …/output/entre-mercados.md
 Página en …/output/investigacion.html. Ábrela en el navegador.
 ```

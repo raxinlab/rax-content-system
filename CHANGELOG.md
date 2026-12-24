@@ -2,6 +2,58 @@
 
 Los cambios de cada versión de `raxcs`, la más nueva primero. Las versiones siguen el formato MAYOR.MENOR.PARCHE.
 
+## 0.13.0 (24 de diciembre de 2026)
+
+Lo nuevo, explicado parte por parte con diagramas: [reporte visual de la 0.13.0](docs/reports/0.13.0.md) (en inglés). El plan antes del código: [diseño de la 0.13](docs/diseno/0.13.0.md).
+
+**Por qué.** Un video técnico de Minecraft vive de datos exactos, y la Minecraft Wiki no permite que un programa la lea. Hacía falta una forma de meter en el sistema lo que lees en tu PC y llevarlo al guion con su fuente. Y "Interés público" salía "sin dato" en tus términos, porque Wikipedia no tiene artículos de "reloj de redstone": hacía falta medir el interés donde está tu audiencia, en YouTube.
+
+**Nuevo**
+
+- `raxcs hechos importar`: lee la carpeta `fuentes/` (páginas guardadas con Ctrl+S, notas `.md`/`.txt`, PDF con `pypdf`) y guarda sus pasajes en un índice de búsqueda local (SQLite FTS5). *Por qué:* tú lees y guardas; raxcs recuerda y busca, sin descargar nada.
+- **Dirección, título y licencia** de cada página, de lo que escribe el navegador al guardarla (`saved from url`, `canonical`, `og:url`) o de una línea `Fuente:` en tus notas. *Por qué:* un dato sin dirección no se puede citar, y una licencia NC no permite usar el texto en un canal con ingresos.
+- **Pasajes con su encabezado**, y cada fila de tabla con el nombre de su columna ("Clics: 3 · Retardo: 4 ticks · Segundos: 0,4"). Se saltan scripts, menús, índice, enlaces de edición y cajas de navegación. *Por qué:* la fila de una tabla suele ser el dato exacto, y tiene que entenderse sola.
+- `raxcs hechos buscar palabras`: los mejores pasajes (BM25), sin tildes, singular y plural juntos (relojes encuentra reloj), con los números y sus unidades en negrita → `output/hechos.md`. Si nada tiene todas las palabras, muestra los que tienen alguna.
+- `raxcs hechos usar NÚMERO --proyecto … --texto "tu frase" --seccion "…"`: escribe tu frase con su fuente en `[[facts]]` del `project.toml`, y la fuente en `[[sources]]` si es nueva. Sin `--texto` no escribe nada; si tu frase copia 12 palabras seguidas de la página, avisa. *Por qué:* un dato no tiene dueño, las frases de una página sí.
+- `raxcs hechos lista`: cada fuente con su dirección, su licencia, sus pasajes y su fecha.
+- `raxcs brief` pone los hechos debajo de cada sección del guion y lista las secciones sin hechos. *Por qué:* la estructura del video sale de lo que puedes respaldar.
+- **Interés en YouTube** en la sección 2 de `investigar`: vistas al día típicas de los videos recientes del término, frente a tus otros términos, cuántas sugerencias tiene y una tendencia hecha con tus corridas. Sin cuota extra: usa la búsqueda reciente que ya hace la sección 3. "Interés público" ahora se llama "Interés en Wikipedia".
+- Sección `[hechos]` en `config.toml`, extra `pdf` (`pip install ".[pdf]"`), `fuentes/` en el `.gitignore` y `pypdf` en `raxcs doctor`.
+
+**Corrección de lo dicho en el chat**
+
+- Se dijo que el interés en YouTube costaría "unos 101 unidades por término". No cuesta nada extra: reusa la búsqueda reciente, que ya gasta 2 búsquedas (200 unidades) más 1 a 3.
+
+**Lo que no hace, a propósito**
+
+- No descarga ni lee páginas por ti, y no decide si un dato es verdad.
+- El interés en YouTube no es un volumen de búsqueda: mide lo que se vio, y compara tus términos entre sí.
+
+**Pendiente antes del lanzamiento**
+
+En [docs/PENDIENTES.md](docs/PENDIENTES.md), puntos 19 a 22: probar con una página real de la Minecraft Wiki guardada en tu PC; la búsqueda por palabras y no por significado; los límites del interés en YouTube; y los pasos 4 y 5 del plan (revisar el guion contra los hechos y la lista de lo que hace falta), que quedan para la 0.14.
+
+**Documentación y pruebas**
+
+- Capítulo nuevo: [20. Biblioteca de hechos](docs/tutorial/20-hechos.md), con una página de wiki inventada y unas notas (`practica/hechos/`). Capítulo 5: interés en YouTube. Capítulo 1: el extra `pdf`. README: secciones 5.19 y 5.20 y la fila de `hechos`.
+- Los archivos de práctica `busqueda.json` y `busqueda-bilingue.json` ahora dicen cuándo se "leyeron" (`fetched_at`), para que las vistas al día salgan iguales en cualquier computadora.
+- 337 pruebas (antes 306).
+
+**Revisión antes de subir**
+
+Una revisión del código encontró diez detalles, todos corregidos y con su prueba:
+
+- Una página de Wikipedia guardada salía vacía: la clase `vector-…` de su `<html>` hacía saltar todo. Ahora se comparan nombres de clase enteros.
+- Los superíndices se perdían ("2<sup>31</sup>" quedaba "2"). Ahora quedan como `2^31`; las notas como [1] se siguen saltando.
+- Un PDF dañado detenía toda la importación. Ahora se avisa y se sigue con los demás archivos.
+- Las corridas de práctica (`--busqueda` de un archivo) guardaban lecturas de interés inventadas en tu base. Ahora solo se guardan las búsquedas hechas en YouTube.
+- Un `seccion = 2` en un hecho hacía fallar `brief`. Ahora se avisa al leer el proyecto.
+- Un número de pasaje podía volver a usarse después de importar de nuevo y apuntar a otro texto. Ahora un número nunca se repite (`AUTOINCREMENT`).
+- Un índice creado sin FTS5 quedaba vacío para siempre. Ahora se rehace solo.
+- Tablas dentro de tablas perdían celdas, y una tabla escondida (navbox) podía cambiar los nombres de columna de la siguiente.
+- El aviso de copia en frases cortas comparaba letras sueltas. Ahora compara palabras enteras.
+- "cómo", "más" y otras palabras vacías con tilde no se quitaban de la búsqueda.
+
 ## 0.12.2 (24 de diciembre de 2026)
 
 Explicado con el porqué: [reporte de la 0.12.2](docs/reports/0.12.2.md) (en inglés).

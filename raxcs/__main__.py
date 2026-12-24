@@ -12,7 +12,7 @@ import tomllib
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import (__version__, actualizar, analytics, audiencia, formatos, brief, cache, conocimiento, evergreen, goal, idiomas, ideas, media, outliers, publish,
+from . import (__version__, actualizar, analytics, audiencia, formatos, brief, hechos, interes, cache, conocimiento, evergreen, goal, idiomas, ideas, media, outliers, publish,
                radar, relevancia, research, signals, studio)
 from .config import data_dir, load_config, out_dir, resolve_path, template_text, validate_config
 from .db import connect, file_ref, history, now_iso, record, snapshot, upsert_ideas
@@ -116,7 +116,8 @@ def cmd_doctor(a, cfg):
         opt(False, "ffmpeg", f"falta: lo necesitan cut, volumen, quemar y shorts --render. {media.FFMPEG_INSTALL}")
     for mod, pkg, use in (("faster_whisper", "faster-whisper", "transcribe"),
                           ("sentence_transformers", "sentence-transformers", "use_embeddings = true"),
-                          ("argostranslate", "argostranslate", "la traducción automática de pares e investigar --idiomas")):
+                          ("argostranslate", "argostranslate", "la traducción automática de pares e investigar --idiomas"),
+                          ("pypdf", "pypdf", "hechos importar con archivos PDF")):
         try:
             __import__(mod)
             opt(True, pkg, use)
@@ -755,6 +756,9 @@ def _investigar(a, cfg, con):
         saved = out_dir(cfg) / "busqueda.json"
         saved.write_text(json.dumps(fetched, ensure_ascii=False, indent=1), encoding="utf-8")
         print(f"Oferta guardada en {saved}; para no gastar cuota otra vez: --busqueda {saved}")
+    # readings are saved only for terms searched on YouTube now, never from a --busqueda file
+    yt_interest = interes.resumen(con, interes.lecturas(supply, suggestions, {t: lg for t, (_, lg) in keys.items()}),
+                                  guardar_de=set(fetched)) if supply else {}
     # 4
     audience = []
     if a.audiencia:
@@ -774,7 +778,8 @@ def _investigar(a, cfg, con):
                                 min_views=a.min_views, min_rompen=a.min_rompen, days=a.dias,
                                 evergreen_days=a.evergreen_dias, by=a.orden, top=a.top, title=title, cross=cross,
                                 cross_sources=[f"Traducción de «{p['es_label']}» / «{p['en_label']}»: {p['how']}"
-                                               + (f", {p['detail']}" if p['detail'] else "") for p in pairs])
+                                               + (f", {p['detail']}" if p['detail'] else "") for p in pairs],
+                                yt_interest=yt_interest)
     (out / "investigacion.html").write_text(page, encoding="utf-8")
     if rows:
         (out / "outliers.md").write_text(
@@ -785,6 +790,11 @@ def _investigar(a, cfg, con):
              f"{len(supply)} con oferta" if supply else "oferta sin dato (falta la clave de la API)",
              f"{len(audience)} búsquedas de tu audiencia" if audience else "audiencia sin dato"]
     print("Investigación: " + "; ".join(parts) + ".")
+    if yt_interest:
+        top = sorted(((v["valor"], t) for t, v in yt_interest.items() if v["valor"]), reverse=True)[:3]
+        if top:
+            print("Más vistos al día en YouTube: " + ", ".join(f"{t} ({v:,.0f})" for v, t in top)
+                  + ". Detalle y tendencia en la sección 2 de la página.")
     if cross_rows is not None:
         (out / "entre-mercados.md").write_text(idiomas.cross_markdown(cross_rows, a.dias), encoding="utf-8")
         unval = sum(1 for p in cross_rows if p["es_check"]["status"] != "validado")
@@ -1349,6 +1359,69 @@ def cmd_series(a, cfg):
     print(f"Tabla en {out / 'series.md'}")
 
 
+# ---------- facts library ----------
+
+def cmd_hechos(a, cfg):
+    con = _db(cfg)
+    hs = hechos.settings(cfg)
+    carpeta = resolve_path(cfg, hs["carpeta"])
+    if a.accion == "importar":
+        st = hechos.importar(con, carpeta)
+        print(f"Biblioteca: {st['total_fuentes']} fuentes, {st['total_pasajes']} pasajes "
+              f"({st['nuevos']} nuevas, {st['cambiados']} cambiadas, {st['iguales']} sin cambios, {st['quitados']} quitadas).")
+        for e in st["errores"]:
+            print("  ⚠", e)
+        sin_url = [x for x in hechos.lista(con) if not x["url"]]
+        if sin_url:
+            print(f"  ⚠ {len(sin_url)} sin dirección (no se puede citar): " + ", ".join(x["archivo"] for x in sin_url[:5])
+                  + ". En notas, agrega arriba una línea: Fuente: https://...")
+        if not hechos.ensure(con):
+            print("  ⚠ Tu Python no trae FTS5 de SQLite: la búsqueda cuenta palabras, sin el orden BM25.")
+        return
+    if a.accion == "lista":
+        rows = hechos.lista(con)
+        if not rows:
+            print(f"La biblioteca está vacía. Guarda páginas en {carpeta} y corre raxcs hechos importar.")
+        for x in rows:
+            lic = x["licencia"] or "licencia sin dato"
+            nc = " (no comercial)" if hechos.no_comercial(x["licencia"]) else ""
+            print(f"- {x['archivo']}: {x['titulo']} · {x['url'] or 'SIN DIRECCIÓN'} · {lic}{nc} · {x['pasajes']} pasajes · "
+                  f"guardada {x['guardado']}")
+        return
+    if a.accion == "buscar":
+        consulta = " ".join(a.palabras)
+        res = hechos.buscar(con, consulta, a.n or hs["resultados"])
+        path = out_dir(cfg) / "hechos.md"
+        path.write_text(hechos.to_markdown(res, consulta), encoding="utf-8")
+        if not res["resultados"]:
+            n = con.execute("SELECT COUNT(*) FROM hechos_pasajes").fetchone()[0]
+            print(f"Nada para «{consulta}»." + ("" if n else f" La biblioteca está vacía: guarda páginas en {carpeta} "
+                                                          "y corre raxcs hechos importar."))
+            return
+        if res["modo"] == "alguna":
+            print("Ningún pasaje tiene todas tus palabras; estos tienen alguna.")
+        for r in res["resultados"]:
+            print(f"[{r['id']}] {hechos.fuente_label(r)}" + (f" · {r['seccion']}" if r["seccion"] else ""))
+            print("    " + hechos.marcar(hechos.recorte(r["texto"], res["palabras"])))
+        print(f"Completo, con direcciones y licencias, en {path}. Para usar uno: "
+              "raxcs hechos usar NÚMERO --proyecto projects/tu-video --texto \"tu frase\" --seccion \"sección\"")
+        return
+    if a.accion == "usar":
+        if len(a.palabras) != 1 or not a.palabras[0].isdigit():
+            raise UserError("Di el número del pasaje: raxcs hechos usar 12 --proyecto projects/tu-video --texto \"tu frase\"")
+        if not a.proyecto:
+            raise UserError("Falta --proyecto: la carpeta del video, como projects/reloj-redstone")
+        r = hechos.pasaje(con, int(a.palabras[0]))
+        if not a.texto:
+            print(f"Pasaje {r['id']} de {hechos.fuente_label(r)}:")
+            print("    " + hechos.marcar(r["texto"]))
+            raise UserError("Escribe el hecho con tus palabras en --texto; raxcs no copia el texto de la página")
+        out = hechos.usar(_project_path(cfg, a.proyecto), r, a.texto, a.seccion or "")
+        print(f"Hecho agregado a {out['archivo']}" + (" con su fuente en [[sources]]" if out["nueva_fuente"] else "") + ".")
+        for w in out["avisos"]:
+            print("  ⚠", w)
+
+
 # ---------- audience ----------
 
 def cmd_audiencia(a, cfg):
@@ -1721,6 +1794,16 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--supuesto", action="append", metavar="CAMPO=VALOR", help="tu suposición, por ejemplo edad=18-24; se compara con lo medido")
     s.add_argument("--fecha", help="fecha de los datos (AAAA-MM-DD); por defecto, la del archivo")
     s.set_defaults(fn=cmd_audiencia)
+
+    s = sub.add_parser("hechos", help="biblioteca de hechos: páginas que guardaste en tu PC, búsqueda y hechos para un video")
+    s.add_argument("accion", choices=["importar", "buscar", "usar", "lista"],
+                   help="importar la carpeta de fuentes; buscar palabras; usar un pasaje en un video; lista de fuentes")
+    s.add_argument("palabras", nargs="*", help="para buscar: las palabras; para usar: el número del pasaje")
+    s.add_argument("--proyecto", help="para usar: la carpeta del video (projects/...)")
+    s.add_argument("--texto", help="para usar: el hecho con tus palabras")
+    s.add_argument("--seccion", help="para usar: el título de la sección del guion donde va")
+    s.add_argument("-n", type=int, help="pasajes que muestra buscar (por defecto hechos.resultados, 8)")
+    s.set_defaults(fn=cmd_hechos)
 
     s = sub.add_parser("actualizar", help="trae la versión nueva de GitHub: git pull, pip install y revisa tu config")
     s.add_argument("--revisar", action="store_true", help="solo compara versiones y tu config; no cambia nada")

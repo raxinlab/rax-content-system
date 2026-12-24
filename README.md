@@ -15,7 +15,7 @@ Empieza por YouTube y está pensado para sumar otras plataformas (TikTok, Reels,
 
 Creado por Raymond Paradell ([@raxinlab](https://github.com/raxinlab), [RaxLab.Tech](https://raxlab.tech)).
 
-**¿Primera vez?** Empieza por el [tutorial](docs/tutorial/README.md): te lleva de la instalación a la rutina semanal con archivos de práctica. Este README es la referencia completa. Los cambios de cada versión están en el [registro de cambios](CHANGELOG.md). Lo nuevo de cada versión, explicado parte por parte con diagramas, está en los reportes visuales (en inglés): [0.12.2](docs/reports/0.12.2.md), [0.12.1](docs/reports/0.12.1.md), [0.12.0](docs/reports/0.12.0.md), [0.11.0](docs/reports/0.11.0.md), [0.10.0](docs/reports/0.10.0.md), [0.9.0](docs/reports/0.9.0.md), [0.8.0](docs/reports/0.8.0.md) y [0.7.0](docs/reports/0.7.0.md).
+**¿Primera vez?** Empieza por el [tutorial](docs/tutorial/README.md): te lleva de la instalación a la rutina semanal con archivos de práctica. Este README es la referencia completa. Los cambios de cada versión están en el [registro de cambios](CHANGELOG.md). Lo nuevo de cada versión, explicado parte por parte con diagramas, está en los reportes visuales (en inglés): [0.13.0](docs/reports/0.13.0.md), [0.12.2](docs/reports/0.12.2.md), [0.12.1](docs/reports/0.12.1.md), [0.12.0](docs/reports/0.12.0.md), [0.11.0](docs/reports/0.11.0.md), [0.10.0](docs/reports/0.10.0.md), [0.9.0](docs/reports/0.9.0.md), [0.8.0](docs/reports/0.8.0.md) y [0.7.0](docs/reports/0.7.0.md).
 
 ---
 
@@ -845,6 +845,30 @@ Desde la 0.12, `raxcs audiencia` guarda lo que midió Studio de tu audiencia, co
 | Supuestos | Coincide si uno contiene al otro; sin dato si el campo no se midió | Tus ideas sobre tu audiencia, puestas a prueba |
 | Enlaces | `formatos` cuenta cuántos canales de cada formato ve tu audiencia y desempata con eso; `brief` agrega lo medido | El perfil sirve si cambia lo que haces |
 
+### 5.19 Biblioteca de hechos (`hechos.py`)
+
+Desde la 0.13, `raxcs hechos` guarda las páginas que leíste en tu PC y te deja buscar en ellas, para que cada dato de un video tenga su fuente. raxcs no descarga páginas: muchas wikis, la de Minecraft entre ellas, no permiten que un programa las lea. Paso a paso en el [capítulo 20 del tutorial](docs/tutorial/20-hechos.md); con diagramas, en el [reporte de la 0.13.0](docs/reports/0.13.0.md).
+
+| Paso | Regla | Por qué así |
+|---|---|---|
+| Fuentes | Carpeta `hechos.carpeta` (`fuentes/`): `.html` guardado con Ctrl+S, `.md`/`.txt` con una línea `Fuente: https://…`, `.pdf` con `pypdf`. Fuera de git | Tu lectura, en tu PC; las copias de páginas ajenas no van al repositorio |
+| Dirección y licencia | La dirección sale de lo que escribe el navegador al guardar (`saved from url`, `canonical`, `og:url`); la licencia, del texto de la página (`CC BY-NC-SA 3.0`…) | Un dato sin dirección no se puede citar; una licencia NC no permite usar el texto en un canal con ingresos |
+| Pasajes | Párrafos, elementos de lista y filas de tabla ("Clics: 3 · Retardo: 4 ticks"), cada uno con su encabezado; menos de 40 caracteres se une al siguiente, más de 700 se corta en un punto | La fila de una tabla suele ser el dato exacto |
+| Búsqueda | SQLite FTS5 sin tildes, orden BM25 (texto 1, sección 0.5, título 0.3); sin palabras vacías; si nada tiene todas las palabras, alguna. Sin FTS5, cuenta palabras | Gratis, sin internet y sin modelos |
+| Usar | `[[facts]]` con tu frase, el pasaje, la fuente y la sección en `project.toml`, y la fuente en `[[sources]]`. Avisa si tu frase copia 12 palabras seguidas o más | El hecho se dice con tus palabras |
+| Brief | Cada sección muestra sus hechos; las que no tienen salen en una lista | La estructura del video sale de lo que puedes respaldar |
+
+### 5.20 Interés en YouTube (`interes.py`)
+
+Desde la 0.13, la sección 2 de `investigar` muestra, además del interés en Wikipedia, uno medido en YouTube con la búsqueda reciente que ya hace la sección 3, sin gastar más cuota. Detalle en el [capítulo 5](docs/tutorial/05-investigacion.md).
+
+| Paso | Regla | Por qué así |
+|---|---|---|
+| Vistas al día | Por video de los últimos 90 días: vistas ÷ días desde que salió (mínimo 1); la mediana | Lo que la gente ve ahora de ese tema |
+| Frente a tus términos | Esa mediana ÷ la mediana de tus términos con dato (2 o más) | Ordena tus términos con la misma regla; no es un volumen |
+| Sugerencias | Cuántas sugerencias del autocompletar tiene | Más formas de buscarlo |
+| Tendencia | Una lectura por término y día en `interes_youtube`, solo de búsquedas hechas en YouTube (no de `--busqueda`). Con 2 lecturas anteriores en 14 días o más: hoy ÷ mediana de las anteriores; ≥ 1.25 sube, ≤ 0.8 baja | Una línea como la de Wikipedia, hecha con tus corridas |
+
 ### 5.9 En qué se basa cada cálculo
 
 | Cálculo | Método | Referencia |
@@ -1291,6 +1315,7 @@ Donde dice `<proyecto>` puedes poner el nombre de una carpeta en `projects/`, la
 | `goal` | `[--csv studio.csv [--period A..B]] [--target n] [--v ...] [--per-month ...] [--growth %] [--hours-week n] [--escenarios]` | Proyección declarada hacia la meta. `--period` dice qué rango exportaste, para medir `v` bien |
 | `conocimiento` | `[--tema texto] [--aplica brief\|publish\|evergreen\|…] [--plataforma youtube\|tiktok\|…] [--tipo oficial\|…] [--revisar-fuentes] [--marcar-revisado FUENTE] [--nota texto] [--guardadas paginas.json] [--offline] [--sin-cache] [--copiar archivo.toml] [--hoy AAAA-MM-DD]` | Lo que se sabe de cómo recomienda YouTube, con fuente, fecha y confianza → `output/conocimiento.md`. Filtra por tema, comando, plataforma o tipo. `--revisar-fuentes` compara las páginas oficiales y el blog con la copia anterior (con `--offline`, desde `--guardadas`); `--marcar-revisado` cierra los cambios de una fuente; `--copiar` hace tu copia editable |
 | `radar` | `[--fuentes youtube hackernews arxiv noticias github wikipedia] [--tema t1 t2] [--tema-en t1 t2] [--horas 48] [--channel @a @b] [--rss a.xml] [--guardado radar-items.json] [--series s.json] [--offline] [--hoy AAAA-MM-DDTHH:MM] [--top 5] [--sin-cache] [--programar] [--cada 4] [--sin-relevancia] [--umbral 0.4] [--probar "título"] [--marcar URL si\|no] [--calibrar [DIAS]]` | Radar de tendencias → `output/radar.md`, `radar-resumen.txt` y `radar-items.json`: videos que despegan, tus temas en varias fuentes, temas emergentes y el pico de ayer en Wikipedia. Cada revisión se compara con las anteriores. `--programar` muestra la línea para correrlo cada `--cada` horas, sin programar nada. Solo cuenta lo de tu nicho (sección 5 y `output/radar-relevancia.csv`); `--sin-relevancia` cuenta todo. `--probar` da el puntaje de un título, `--marcar` enseña con tus decisiones y `--calibrar` compara umbrales con lo ya leído |
+| `hechos` | `importar` · `buscar palabras… [-n 8]` · `usar NÚMERO --proyecto projects/… --texto "tu frase" [--seccion "título"]` · `lista` | Biblioteca de hechos de las páginas que guardaste en `fuentes/` (Ctrl+S, PDF o notas): `importar` lee la carpeta; `buscar` muestra los mejores pasajes con los números en negrita → `output/hechos.md`; `usar` escribe tu frase con su fuente en `[[facts]]` del proyecto; `lista` muestra las fuentes y lo que les falta |
 | `audiencia` | `[--exportacion CSV] [--tarjetas tarjetas.csv] [--busquedas audiencia.csv] [--supuesto campo=valor] [--fecha AAAA-MM-DD]` | Perfil de tu audiencia con lo que midió Studio → `output/audiencia.md`: países, edad, género, dispositivo y más de las exportaciones del modo avanzado, las tarjetas de la pestaña Audiencia copiadas a mano y tus búsquedas. Cada lectura queda con su fecha; tus supuestos se comparan con lo medido. Sin opciones, rehace el reporte con lo guardado. `brief` y `formatos` usan lo guardado |
 | `formatos` | `[--studio CSV] [--rss archivo.xml] [--channel @canal] [--csv archivo.csv] [--offline] [--hoy AAAA-MM-DD] [--min-canales 3] [--min-videos 3] [--max-comun 0.4] [--probar "título"] [--sin-relevancia] [--top 15]` | Formatos de título que usan 3 canales o más → `output/formatos.md` y `output/formatos.csv`. Sin fuentes, usa todos tus `studio-import` y el RSS de `sources.youtube_channels`. Dos listas: de tu nicho (encaje con la relevancia de la 0.10) y de fuera para adaptar. `--probar` muestra las frases y el esqueleto de un título |
 | `series` | `[--studio CSV] [--rss archivo.xml] [--channel @canal] [--csv archivo.csv] [--playlist ID] [--playlist-rss archivo.xml] [--min-episodios 3] [--offline] [--hoy AAAA-MM-DD]` | Series de un canal: títulos numerados (parte, ep., día, #) o listas de reproducción → `output/series.md`, con ritmo, si sigue activa y último ÷ primero |

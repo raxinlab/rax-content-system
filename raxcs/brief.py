@@ -77,6 +77,8 @@ def validate_project(p: dict) -> list[str]:
         if "cues" in sec and not isinstance(sec["cues"], list):
             errs.append(f"la sección {i}: cues debe ser una lista de palabras")
         last = st
+    from .hechos import validate_facts
+    errs += validate_facts(p)
     for i, src in enumerate(p.get("sources", []), 1):
         if not src.get("label") or not str(src.get("url", "")).startswith(("http://", "https://")):
             errs.append(f"la fuente {i} necesita label y una url http(s)")
@@ -108,13 +110,23 @@ def brief_markdown(p: dict, saber: list[str] | None = None) -> str:
     if problems:
         out += ["> **Antes de grabar:** " + "; ".join(problems), ""]
     out += ["## Gancho (primeros 30 segundos)", "", v.get("hook", "_Escribe el gancho: un caso concreto y el resultado antes de explicar._"), ""]
+    from .hechos import fact_line, por_seccion
+    grupos, sueltos, vacias = por_seccion(p)
     out += ["## Estructura", ""]
+    if p.get("facts") and vacias:
+        out += [f"> **Secciones sin hechos ({len(vacias)} de {len(p.get('sections', []))}):** " + "; ".join(vacias)
+                + ". Busca con `raxcs hechos buscar` o di en pantalla que es tu opinión.", ""]
     for s in p.get("sections", []):
         out.append(f"### {_fmt(s['start'])} · {s['title']}")
         out.append(s.get("notes", ""))
         if s.get("show"):
             out.append(f"_En pantalla:_ {s['show']}")
+        if grupos.get(s["title"]):
+            out += ["", "_Hechos:_"] + [fact_line(f) for f in grupos[s["title"]]]
         out.append("")
+    if sueltos:
+        out += ["## Hechos sin sección", "", "Ponles `seccion` con el título de una sección del guion.", ""] + \
+            [fact_line(f) for f in sueltos] + [""]
     srcs = p.get("sources", [])
     if srcs:
         out += ["## Fuentes a citar", ""] + [f"- [{s['label']}]({s['url']})" for s in srcs] + [""]

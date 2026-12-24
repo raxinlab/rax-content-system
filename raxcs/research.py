@@ -285,7 +285,7 @@ def _outlier_table(rows, kind, min_x, min_views, top) -> str:
 
 def render_page(*, outlier_rows, outlier_note, terms, interests, suggestions, supply, audience,
                 min_x, min_views, min_rompen, days, evergreen_days, by, top, title, cross: str | None = None,
-                cross_sources: list[str] | None = None) -> str:
+                cross_sources: list[str] | None = None, yt_interest: dict | None = None) -> str:
     srcs: list[str] = []
     # 1
     if outlier_rows:
@@ -305,13 +305,21 @@ def render_page(*, outlier_rows, outlier_note, terms, interests, suggestions, su
         sug, it = suggestions.get(t), interests.get(t, {"text": "sin dato", "source": None})
         lis = ("".join(f"<li>{_e(s)}</li>" for s in sug["suggestions"]) or "<li>Sin sugerencias</li>") if sug else \
             "<li>sin dato (no se leyó el autocompletar)</li>"
-        blocks.append(f"<h3>{_e(t)}</h3><p>Interés público: {_e(it['text'])}</p><p>Lo que la gente escribe, "
+        yt = (yt_interest or {}).get(t)
+        yt_txt = yt["text"] if yt else "sin dato (sin búsqueda reciente: falta la clave de la API o no se buscó)"
+        blocks.append(f"<h3>{_e(t)}</h3><p>Interés en Wikipedia: {_e(it['text'])}</p>"
+                      f"<p>Interés en YouTube: {_e(yt_txt)}</p><p>Lo que la gente escribe, "
                       f"en el orden de Google (no es volumen):</p><ol>{lis}</ol>")
+        if yt and yt.get("source"):
+            srcs.append(f"Interés en YouTube de «{t}»: {yt['source']}")
         if sug:
             srcs.append(f"Sugerencias de «{t}»: {sug['source']}, {sug['fetched_at'][:10]}")
         if it.get("source"):
             srcs.append(f"Interés de «{t}»: {it['source']}")
     s2 = "".join(blocks) or "<p>No hay términos: usa --tema o research.terms en el config.</p>"
+    if yt_interest:
+        from .interes import NOTA
+        s2 += f"<p><small>{_e(NOTA)}</small></p>"
     # 3
     if supply:
         trs = []

@@ -4,6 +4,7 @@ data/
 output/
 projects/
 privado/
+fuentes/
 REQUISITOS.md
 *.db
 *.db-journal

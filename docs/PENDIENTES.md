@@ -177,6 +177,32 @@ Lo que hay que arreglar o agregar antes de dar el sistema por terminado. Cada ve
 - **El problema:** `dominios` solo actúa cuando un elemento del radar trae el sitio al que enlaza, y hoy solo Hacker News lo trae. Los videos de YouTube, GitHub y arXiv no enlazan afuera. Además el sitio llega en la descripción, así que pesa la mitad (0.3) y solo no basta para que un elemento cuente.
 - **Arreglo previsto:** leer los enlaces de la descripción de los videos de YouTube (ya vienen en la API, sin costo extra) y decidir con tus marcas si un sitio propio debe pesar como una pista del título.
 
+## Biblioteca de hechos e interés en YouTube (0.13)
+
+### 19. Sin probar con una página real de la Minecraft Wiki
+
+- **Estado:** abierto.
+- **El problema:** el sitio no se pudo abrir desde donde se hizo la 0.13, así que el lector de HTML se probó con una página inventada con la forma de MediaWiki. Una página real puede traer otras cajas (infobox, notas, menús) que se cuelen como pasajes.
+- **Arreglo previsto:** guardar con Ctrl+S dos o tres páginas reales, correr `raxcs hechos importar` y `raxcs hechos buscar`, y ajustar lo que se salta.
+
+### 20. La búsqueda es por palabras, no por significado
+
+- **Estado:** abierto.
+- **El problema:** "temporizador" no encuentra "reloj". El corte de plurales es simple (relojes → reloj) y puede juntar palabras distintas que empiezan igual.
+- **Arreglo previsto:** una lista corta de sinónimos de tu nicho en el config, y embeddings opcionales como en la relevancia.
+
+### 21. El interés en YouTube compara, no mide volumen
+
+- **Estado:** abierto.
+- **El problema:** mide lo que la gente vio, no lo que buscó; la búsqueda trae primero los más vistos; un video de pocos días tiene un ritmo que va a bajar; y la tendencia necesita semanas de corridas.
+- **Arreglo previsto:** con unas semanas de lecturas, comparar el orden de tus términos con las búsquedas de tu audiencia en Studio y con vidIQ, y decir cuánto coinciden.
+
+### 22. Faltan los pasos 4 y 5 del plan
+
+- **Estado:** abierto, para la 0.14.
+- **El problema:** el plan tenía cinco pasos. La 0.13 hace los tres primeros (traer, buscar, estructurar). Faltan revisar el guion contra los hechos (avisar de un número sin fuente) y la lista de lo que hace falta para grabar (mundos, piezas, grabaciones de pantalla).
+- **Arreglo previsto:** 0.14.
+
 ## Otros pendientes conocidos
 
 - **Probar las fuentes de internet en vivo.** El radar (0.9) y la relevancia (0.10) se probaron con respuestas guardadas. La primera revisión real es la prueba.
